@@ -24,12 +24,16 @@ engine = create_engine(
 
 SessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=engine)
 Base = declarative_base()
+_tables_initialized = False
 
 def get_db():
-    try:
-        Base.metadata.create_all(bind=engine)
-    except Exception as e:
-        print("DB table creation warning:", e)
+    global _tables_initialized
+    if not _tables_initialized:
+        try:
+            Base.metadata.create_all(bind=engine)
+            _tables_initialized = True
+        except Exception as e:
+            print("DB table creation warning:", e)
     db = SessionLocal()
     try:
         yield db
