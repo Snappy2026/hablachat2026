@@ -91,6 +91,7 @@ DEFAULT_WIZARD_DATA = {
     "style": "flirty",
     "signoff": "thanks babe x",
     "about_me": "",
+    "alert_phone": "",
     "extra_notes": ""
 }
 
@@ -179,6 +180,8 @@ def save_reply_wizard(payload: dict, db: DBSession = Depends(get_db)):
     set_db_setting(db, "system_prompt", compiled_prompt)
     if merged.get("signoff"):
         set_db_setting(db, "custom_signature", merged["signoff"])
+    if "alert_phone" in merged:
+        set_db_setting(db, "alert_phone", (merged.get("alert_phone") or "").strip())
     tone_map = {
         "flirty": "Flirty & Warm (Hi babe x)",
         "direct": "Short & Direct",

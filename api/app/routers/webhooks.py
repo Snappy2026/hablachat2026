@@ -272,6 +272,24 @@ async def process_inbound_message(
                 "booking_time": booking.booking_time
             })
 
+            # Send instant SMS alert to the girl's real phone if configured
+            alert_phone = (get_setting(db, "alert_phone", "") or os.getenv("ALERT_PHONE_NUMBER", "")).strip()
+            if alert_phone and alert_phone.replace(" ", "") != session_obj.phone_number.replace(" ", ""):
+                alert_text = (
+                    f"📅 New Booking Alert!\n"
+                    f"Client: {session_obj.phone_number} ({session_obj.channel.upper()})\n"
+                    f"Time: {booking.booking_date} @ {booking.booking_time}\n"
+                    f"Duration: {booking.duration_minutes} mins"
+                )
+                try:
+                    dispatch_sms(
+                        to_number=alert_phone,
+                        body=alert_text,
+                        from_number=from_sim_number
+                    )
+                except Exception as alert_err:
+                    logger.warning(f"Booking alert SMS failed: {alert_err}")
+
         # Broadcast message to PWA
         await ws_manager.broadcast("MESSAGE_RECEIVED", {
             "session_id": session_obj.id,

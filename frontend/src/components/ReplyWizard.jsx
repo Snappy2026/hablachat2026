@@ -36,6 +36,7 @@ const WIZARD_COPY = {
         title: 'Where & how do clients arrive?',
         spoken: 'Step 2. What is your door or flat number, and what should clients do when they arrive outside?',
         door: 'Door / Flat number',
+        alertPhone: 'My real phone (for booking SMS alerts)',
         arrival: 'Arrival instructions',
         arrivalPresets: [
           'Message when in the street and buzz when at the door.',
@@ -102,6 +103,7 @@ const WIZARD_COPY = {
         title: '¿Cómo llegan los clientes?',
         spoken: 'Paso 2. ¿Cuál es tu número de puerta o piso, y qué debe hacer el cliente al llegar?',
         door: 'Puerta / Piso',
+        alertPhone: 'Mi teléfono real (alertas de reservas por SMS)',
         arrival: 'Instrucciones de llegada',
         arrivalPresets: [
           'Escríbeme cuando estés en la calle y toca el timbre al llegar.',
@@ -168,6 +170,7 @@ const WIZARD_COPY = {
         title: 'Como os clientes chegam?',
         spoken: 'Passo 2. Qual é o número da sua porta ou apartamento, e o que o cliente faz ao chegar?',
         door: 'Porta / Apartamento',
+        alertPhone: 'Meu telefone real (alertas de reserva por SMS)',
         arrival: 'Instruções de chegada',
         arrivalPresets: [
           'Mande mensagem quando estiver na rua e toque o interfone.',
@@ -239,6 +242,8 @@ export default function ReplyWizard({ modelName = '', onSaved = () => {}, compac
     boundaries: 'Protected only, respectful clients only.',
     style: 'flirty',
     signoff: 'thanks babe x',
+    about_me: '',
+    alert_phone: '',
     extra_notes: '',
     photo_urls: [],
   });
@@ -693,15 +698,27 @@ export default function ReplyWizard({ modelName = '', onSaved = () => {}, compac
         {/* Step 2: Door & Arrival */}
         {step === 1 && (
           <div className="space-y-3">
-            <div>
-              <label className="block text-[11px] text-[#bfb0b9] mb-1">{currentStep.door}</label>
-              <input
-                value={form.door_number}
-                onFocus={() => handleFieldFocus('door_number')}
-                onChange={(e) => setForm({ ...form, door_number: e.target.value })}
-                placeholder="Door 5"
-                className={fieldClass('door_number')}
-              />
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+              <div>
+                <label className="block text-[11px] text-[#bfb0b9] mb-1">{currentStep.door}</label>
+                <input
+                  value={form.door_number}
+                  onFocus={() => handleFieldFocus('door_number')}
+                  onChange={(e) => setForm({ ...form, door_number: e.target.value })}
+                  placeholder="Door 5"
+                  className={fieldClass('door_number')}
+                />
+              </div>
+              <div>
+                <label className="block text-[11px] text-[#bfb0b9] mb-1">{currentStep.alertPhone}</label>
+                <input
+                  value={form.alert_phone}
+                  onFocus={() => handleFieldFocus('alert_phone')}
+                  onChange={(e) => setForm({ ...form, alert_phone: e.target.value })}
+                  placeholder="+447..."
+                  className={fieldClass('alert_phone')}
+                />
+              </div>
             </div>
             <div>
               <label className="block text-[11px] text-[#bfb0b9] mb-1.5">{currentStep.arrival}</label>
