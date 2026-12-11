@@ -1,12 +1,14 @@
 import datetime
+import json
 import logging
+import os
 import re
 from typing import Optional
 from fastapi import APIRouter, Depends, Form, Request, HTTPException
 from sqlalchemy.orm import Session as DBSession
 
 from app.database import get_db
-from app.models import Session, Message, ReviewItem, Booking, BotSetting
+from app.models import Session, Message, ReviewItem, Booking, BotSetting, Client
 from app.schemas import SimulatorRequest
 from app.services.claude_engine import claude_engine
 from app.services.httpsms_service import dispatch_sms
@@ -114,14 +116,31 @@ async def process_inbound_message(
         role = "assistant" if m.sender in ["bot", "manager"] else "user"
         formatted_history.append({"role": role, "content": m.content})
 
-    # 4. Claude (Haiku 4.5) Analysis
+    # Check uploaded photos (from active Client or reply_wizard_json)
+    photo_urls = []
+    try:
+        wizard_raw = get_setting(db, "reply_wizard_json", "")
+        if wizard_raw:
+            photo_urls = json.loads(wizard_raw).get("photo_urls") or []
+    except Exception:
+        pass
+    if not photo_urls:
+        try:
+            active_client = db.query(Client).filter(Client.status == "active").order_by(Client.id.desc()).first()
+            if active_client and active_client.photo_urls:
+                photo_urls = json.loads(active_client.photo_urls)
+        except Exception:
+            pass
+
+    # 4. Venice AI Analysis
     analysis = claude_engine.analyze_message(
         message_body=message_body,
         history=formatted_history,
         custom_prompt=system_prompt if system_prompt else None,
         language=language_setting,
         tone=tone_setting,
-        signature=signature_setting
+        signature=signature_setting,
+        has_photos=bool(photo_urls)
     )
 
     client_msg.intent = analysis.intent
@@ -188,11 +207,22 @@ async def process_inbound_message(
         db.commit()
         db.refresh(bot_msg)
 
+        # Attach photo if client asked for a photo/pic and photos are uploaded
+        photo_keywords = ("photo", "pic", "picture", "selfie", "foto", "imagem", "image")
+        attachments = None
+        if photo_urls and any(k in message_body.lower() for k in photo_keywords):
+            base_host = os.getenv("PUBLIC_BASE_URL", "https://hablachat2026.vercel.app").rstrip("/")
+            first_photo = photo_urls[0]
+            if first_photo.startswith("/"):
+                first_photo = f"{base_host}{first_photo}"
+            attachments = [first_photo]
+
         # Send via httpSMS (or Zernio fallback)
         twilio_sid = dispatch_sms(
             to_number=session_obj.phone_number,
             body=analysis.reply_text,
-            from_number=from_sim_number
+            from_number=from_sim_number,
+            attachments=attachments
         )
         bot_msg.twilio_sid = twilio_sid
         db.commit()

@@ -22,15 +22,22 @@ class HttpSmsService:
         key = self._get_api_key()
         return bool(key and not key.startswith("your_"))
 
-    def send_message(self, to_number: str, body: str, from_number: str = None, api_key: str = None) -> str:
-        """Send SMS via httpSMS (POST /v1/messages/send)."""
+    def send_message(
+        self,
+        to_number: str,
+        body: str,
+        from_number: str = None,
+        api_key: str = None,
+        attachments: list = None
+    ) -> str:
+        """Send SMS/MMS via httpSMS (POST /v1/messages/send)."""
         key = api_key or self._get_api_key()
         sender = (from_number or self._get_from_number()).replace(" ", "")
         recipient = to_number.replace(" ", "")
 
         if not key or key.startswith("your_"):
             mock_id = f"HTTPSMS_MOCK_{uuid.uuid4().hex[:10]}"
-            logger.info(f"[MOCK HTTPSMS SEND] To: {recipient} | Body: {body}")
+            logger.info(f"[MOCK HTTPSMS SEND] To: {recipient} | Body: {body} | Attachments: {attachments}")
             return mock_id
 
         if not sender:
@@ -38,10 +45,13 @@ class HttpSmsService:
             return f"HTTPSMS_NO_SENDER_{uuid.uuid4().hex[:8]}"
 
         try:
+            payload = {"from": sender, "to": recipient, "content": body}
+            if attachments:
+                payload["attachments"] = attachments
             res = requests.post(
                 f"{self.base_url}/messages/send",
                 headers={"x-api-key": key, "Content-Type": "application/json"},
-                json={"from": sender, "to": recipient, "content": body},
+                json=payload,
                 timeout=12,
             )
             if res.status_code in (200, 201):
@@ -58,8 +68,13 @@ class HttpSmsService:
 httpsms_service = HttpSmsService()
 
 
-def dispatch_sms(to_number: str, body: str, from_number: str = None) -> str:
-    """Send SMS via httpSMS (central SIM hub) if configured, otherwise Zernio."""
+def dispatch_sms(to_number: str, body: str, from_number: str = None, attachments: list = None) -> str:
+    """Send SMS/MMS via httpSMS (central SIM hub) if configured, otherwise Zernio."""
     if httpsms_service.is_configured():
-        return httpsms_service.send_message(to_number=to_number, body=body, from_number=from_number)
+        return httpsms_service.send_message(
+            to_number=to_number,
+            body=body,
+            from_number=from_number,
+            attachments=attachments
+        )
     return zernio_service.send_message(to_number=to_number, body=body, from_number=from_number)

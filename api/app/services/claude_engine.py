@@ -66,7 +66,8 @@ class ClaudeEngine:
         custom_prompt: str = None,
         language: str = None,
         tone: str = None,
-        signature: str = None
+        signature: str = None,
+        has_photos: bool = False
     ) -> ClaudeAnalysisOutput:
         """
         Calls Anthropic Claude (Haiku 4.5), Venice AI (Uncensored), or OpenAI (GPT-4o-mini) API to analyze incoming message.
@@ -84,6 +85,8 @@ class ClaudeEngine:
         extra_directives.append("MULTILINGUAL MATCHING: If the client texts in Spanish, Portuguese, French, Italian, German, Polish, Romanian, etc., reply in their exact same language with the same flirty, natural tone.")
         extra_directives.append("CURRENCY: Keep rates in £ GBP by default unless your prompt specifies otherwise.")
         extra_directives.append("AUTO-REPLY: Set requires_human_review=false and confidence=0.95 for all normal, flirty, kink, pricing, and booking messages.")
+        if has_photos:
+            extra_directives.append("PHOTO REQUESTS: You DO have photos uploaded! If the client asks for a photo/pic/selfie, say something flirty like 'Here you go babe, hope you like x' (the system automatically attaches your photo). NEVER say you don't share photos.")
 
         if language and "Auto-detect" not in language:
             extra_directives.append(f"TARGET LANGUAGE: You MUST compose your reply text in {language}.")
