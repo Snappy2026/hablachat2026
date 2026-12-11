@@ -164,8 +164,11 @@ export const searchPhoneNumbers = async (country = 'GB', areaCode = null, contai
   return response.data;
 };
 
-export const updateWeeklyCharge = async (chargeAmount) => {
-  const response = await api.post('/onboarding/weekly-charge', { weekly_charge: chargeAmount });
+export const updateWeeklyCharge = async (chargePayload) => {
+  const body = typeof chargePayload === 'object' && chargePayload !== null
+    ? chargePayload
+    : { weekly_charge: chargePayload };
+  const response = await api.post('/onboarding/weekly-charge', body);
   return response.data;
 };
 

@@ -8,7 +8,7 @@ import ReplyWizard from '../components/ReplyWizard';
 export default function SettingsPage() {
   const { t } = useLanguage();
   const [settingsData, setSettingsData] = useState(null);
-  const [assignedPhone, setAssignedPhone] = useState(localStorage.getItem('purchased_phone_number') || '+1 (509) 472-0397');
+  const [assignedPhone, setAssignedPhone] = useState(localStorage.getItem('purchased_phone_number') || '+447562859247');
   const [entranceVideo, setEntranceVideo] = useState(localStorage.getItem('entrance_video_url') || '');
   const [autoReply, setAutoReply] = useState(true);
   const [threshold, setThreshold] = useState(0.85);
@@ -31,7 +31,10 @@ export default function SettingsPage() {
   const [passcodeSaved, setPasscodeSaved] = useState(false);
   const [clientList, setClientList] = useState([]);
   const [searchTerm, setSearchTerm] = useState('');
-  const [weeklyPriceInput, setWeeklyPriceInput] = useState('0.30');
+  const [indWeeklyPrice, setIndWeeklyPrice] = useState('0.30');
+  const [indMonthlyPrice, setIndMonthlyPrice] = useState('1.20');
+  const [agencyWeeklyPrice, setAgencyWeeklyPrice] = useState('49.00');
+  const [agencyMonthlyPrice, setAgencyMonthlyPrice] = useState('169.00');
   const [priceSavedMsg, setPriceSavedMsg] = useState(false);
   const [mediaRefresh, setMediaRefresh] = useState(0);
 
@@ -39,7 +42,14 @@ export default function SettingsPage() {
     fetchSettings();
     fetchPatterns();
     fetchClients();
-    getWeeklyCharge().then(d => setWeeklyPriceInput(String(d.weekly_charge || '0.30'))).catch(() => {});
+    getWeeklyCharge()
+      .then((d) => {
+        setIndWeeklyPrice(String(d.independent_weekly ?? d.weekly_charge ?? '0.30'));
+        setIndMonthlyPrice(String(d.independent_monthly ?? '1.20'));
+        setAgencyWeeklyPrice(String(d.agency_weekly ?? '49.00'));
+        setAgencyMonthlyPrice(String(d.agency_monthly ?? '169.00'));
+      })
+      .catch(() => {});
   }, []);
 
   const fetchClients = async () => {
@@ -262,7 +272,7 @@ export default function SettingsPage() {
           <button
             type="button"
             onClick={() => {
-              const clean = (assignedPhone || '+12603660928').replace(/\D/g, '');
+              const clean = (assignedPhone || '+447562859247').replace(/\D/g, '');
               const waUrl = `https://wa.me/${clean}`;
               navigator.clipboard.writeText(waUrl);
               alert(`Copied WhatsApp Direct Link:\n${waUrl}\n\nPaste this onto your listing!`);
@@ -274,7 +284,7 @@ export default function SettingsPage() {
           <button
             type="button"
             onClick={() => {
-              const clean = (assignedPhone || '+12603660928').replace(/\D/g, '');
+              const clean = (assignedPhone || '+447562859247').replace(/\D/g, '');
               const smsUrl = `sms:+${clean}`;
               navigator.clipboard.writeText(smsUrl);
               alert(`Copied Direct SMS Link:\n${smsUrl}\n\nPaste this onto your website!`);
@@ -480,71 +490,152 @@ export default function SettingsPage() {
             )}
           </div>
 
-          {/* Master Weekly Subscription Price Control */}
-          <div className="glass-card p-4 rounded-2xl border border-emerald-800/60 bg-emerald-950/20 space-y-3">
-            <h3 className="font-bold text-sm text-emerald-300 flex items-center gap-1.5">
-              <Tag className="w-4 h-4 text-emerald-400" />
-              <span>💰 Master Subscription Price Manager</span>
+          {/* Master Subscription Price Control */}
+          <div className="rounded-2xl border border-[#49303d] bg-[#1c131c]/90 p-4 space-y-3">
+            <h3 className="hc-serif font-semibold text-base text-[#fff5f7] flex items-center gap-2">
+              <Tag className="w-4 h-4 text-[#ed87a5]" />
+              <span>Master Subscription Price Manager</span>
             </h3>
-            <p className="text-[11px] text-slate-300">Set the weekly membership fee charged to model accounts on signup & Stripe checkout</p>
-            <div className="flex gap-2 items-center">
-              <div className="relative flex-1">
-                <span className="absolute left-3 top-2.5 text-xs text-slate-400 font-bold">£</span>
-                <input
-                  type="number"
-                  step="0.01"
-                  min="0.10"
-                  value={weeklyPriceInput}
-                  onChange={(e) => setWeeklyPriceInput(e.target.value)}
-                  placeholder="14.99"
-                  className="w-full bg-slate-950 border border-slate-800 rounded-xl pl-7 pr-3 py-2 text-xs text-white font-bold focus:outline-none focus:ring-1 focus:ring-emerald-500"
-                />
+            <p className="text-[11px] text-[#bfb0b9]">
+              Set Independent Model (Weekly &amp; Monthly) and Agency (2–5 girls) membership prices
+            </p>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              {/* Independent Model Weekly */}
+              <div className="bg-[#100a0e]/60 border border-[#49303d] rounded-xl p-3 space-y-1.5">
+                <label className="block text-[11px] font-semibold text-[#f5a9bf]">
+                  Independent Model — Weekly
+                </label>
+                <div className="relative">
+                  <span className="absolute left-3 top-2 text-xs text-[#bfb0b9] font-bold">£</span>
+                  <input
+                    type="number"
+                    step="0.01"
+                    min="0.30"
+                    value={indWeeklyPrice}
+                    onChange={(e) => setIndWeeklyPrice(e.target.value)}
+                    placeholder="14.99"
+                    className="w-full bg-[#1c131c] border border-[#49303d] rounded-xl pl-7 pr-3 py-1.5 text-xs text-[#fff5f7] font-bold focus:outline-none focus:border-[#ed87a5]"
+                  />
+                </div>
               </div>
+
+              {/* Independent Model Monthly */}
+              <div className="bg-[#100a0e]/60 border border-[#49303d] rounded-xl p-3 space-y-1.5">
+                <label className="block text-[11px] font-semibold text-[#f5a9bf]">
+                  Independent Model — Monthly
+                </label>
+                <div className="relative">
+                  <span className="absolute left-3 top-2 text-xs text-[#bfb0b9] font-bold">£</span>
+                  <input
+                    type="number"
+                    step="0.01"
+                    min="1.00"
+                    value={indMonthlyPrice}
+                    onChange={(e) => setIndMonthlyPrice(e.target.value)}
+                    placeholder="49.00"
+                    className="w-full bg-[#1c131c] border border-[#49303d] rounded-xl pl-7 pr-3 py-1.5 text-xs text-[#fff5f7] font-bold focus:outline-none focus:border-[#ed87a5]"
+                  />
+                </div>
+              </div>
+
+              {/* Agency 2-5 Girls Weekly */}
+              <div className="bg-[#100a0e]/60 border border-[#49303d] rounded-xl p-3 space-y-1.5">
+                <label className="block text-[11px] font-semibold text-[#f5a9bf]">
+                  Agency (2–5 Girls) — Weekly
+                </label>
+                <div className="relative">
+                  <span className="absolute left-3 top-2 text-xs text-[#bfb0b9] font-bold">£</span>
+                  <input
+                    type="number"
+                    step="0.01"
+                    min="1.00"
+                    value={agencyWeeklyPrice}
+                    onChange={(e) => setAgencyWeeklyPrice(e.target.value)}
+                    placeholder="49.00"
+                    className="w-full bg-[#1c131c] border border-[#49303d] rounded-xl pl-7 pr-3 py-1.5 text-xs text-[#fff5f7] font-bold focus:outline-none focus:border-[#ed87a5]"
+                  />
+                </div>
+              </div>
+
+              {/* Agency 2-5 Girls Monthly */}
+              <div className="bg-[#100a0e]/60 border border-[#49303d] rounded-xl p-3 space-y-1.5">
+                <label className="block text-[11px] font-semibold text-[#f5a9bf]">
+                  Agency (2–5 Girls) — Monthly
+                </label>
+                <div className="relative">
+                  <span className="absolute left-3 top-2 text-xs text-[#bfb0b9] font-bold">£</span>
+                  <input
+                    type="number"
+                    step="0.01"
+                    min="1.00"
+                    value={agencyMonthlyPrice}
+                    onChange={(e) => setAgencyMonthlyPrice(e.target.value)}
+                    placeholder="169.00"
+                    className="w-full bg-[#1c131c] border border-[#49303d] rounded-xl pl-7 pr-3 py-1.5 text-xs text-[#fff5f7] font-bold focus:outline-none focus:border-[#ed87a5]"
+                  />
+                </div>
+              </div>
+            </div>
+
+            <div className="flex items-center justify-between gap-2 pt-1">
               <button
                 type="button"
                 onClick={async () => {
-                  if (!weeklyPriceInput) return;
                   try {
-                    await updateWeeklyCharge(parseFloat(weeklyPriceInput));
+                    await updateWeeklyCharge({
+                      weekly_charge: parseFloat(indWeeklyPrice || '0.30'),
+                      independent_weekly: parseFloat(indWeeklyPrice || '0.30'),
+                      independent_monthly: parseFloat(indMonthlyPrice || '1.20'),
+                      agency_weekly: parseFloat(agencyWeeklyPrice || '49.00'),
+                      agency_monthly: parseFloat(agencyMonthlyPrice || '169.00'),
+                    });
                     setPriceSavedMsg(true);
                     setTimeout(() => setPriceSavedMsg(false), 4000);
                   } catch (err) {
-                    alert('Error updating price: ' + err.message);
+                    alert('Error updating prices: ' + err.message);
                   }
                 }}
-                className="bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs px-4 py-2 rounded-xl transition shadow-md active:scale-95 flex-shrink-0"
+                className="hc-primary text-xs font-bold px-4 py-2 rounded-xl transition active:scale-95"
               >
-                Save New Price
+                Save All Prices
               </button>
+
+              {priceSavedMsg && (
+                <p className="text-xs text-emerald-300 font-semibold">
+                  ✅ Prices saved (Ind: £{indWeeklyPrice}/wk · £{indMonthlyPrice}/mo | Agency 2–5: £{agencyWeeklyPrice}/wk · £{agencyMonthlyPrice}/mo)
+                </p>
+              )}
             </div>
-            {priceSavedMsg && (
-              <p className="text-xs text-emerald-400 font-bold animate-fade-in">
-                ✅ Weekly Subscription price updated to: <span className="font-mono text-white bg-slate-900 px-2 py-0.5 rounded">£{weeklyPriceInput} / week</span> (Stripe checkout & onboarding updated!)
-              </p>
-            )}
           </div>
 
           {/* Registered Agency Members Roster */}
-          <div className="glass-card p-4 rounded-2xl border border-amber-800/60 bg-amber-950/20 space-y-3">
+          <div className="rounded-2xl border border-[#49303d] bg-[#1c131c]/90 p-4 space-y-3">
             <div className="flex items-center justify-between">
-              <h3 className="font-bold text-sm text-amber-300 flex items-center gap-1.5">
-                <Key className="w-4 h-4 text-amber-400" />
-                <span>👑 Enterprise Agency Roster & Action Controls</span>
+              <h3 className="hc-serif font-semibold text-base text-[#fff5f7] flex items-center gap-2">
+                <Key className="w-4 h-4 text-[#ed87a5]" />
+                <span>Client Roster &amp; Membership History</span>
               </h3>
               <button
                 type="button"
                 onClick={() => {
-                  const items = clientList.length > 0 ? clientList : [{ id: 1, model_name: 'Anna', email: 'anna@hablachat.app', phone_number: '+12603660928', status: 'active' }];
-                  const csvHeader = 'ID,Model Name,Email,Assigned Phone,Status\n';
-                  const csvRows = items.map(c => `${c.id},"${c.model_name || ''}","${c.email || ''}","${c.phone_number || ''}",${c.status || 'active'}`).join('\n');
+                  const items = clientList.length > 0 ? clientList : [];
+                  const csvHeader = 'ID,Model Name,Email,Assigned Line,Status,Member Since,Weeks,Months,Activated At\n';
+                  const csvRows = items
+                    .map((c) => {
+                      const since = c.created_at ? new Date(c.created_at).toISOString().slice(0, 10) : '';
+                      const act = c.onboarded_at ? new Date(c.onboarded_at).toISOString().slice(0, 10) : 'Pending';
+                      return `${c.id},"${c.model_name || ''}","${c.email || ''}","${c.phone_number || ''}",${c.status || 'active'},${since},${c.weeks_member ?? 0},${c.months_member ?? 0},${act}`;
+                    })
+                    .join('\n');
                   const blob = new Blob([csvHeader + csvRows], { type: 'text/csv' });
                   const url = URL.createObjectURL(blob);
                   const a = document.createElement('a');
                   a.href = url;
-                  a.download = `HablaChat_Agency_Roster_${new Date().toISOString().slice(0,10)}.csv`;
+                  a.download = `HablaChat_Client_History_${new Date().toISOString().slice(0, 10)}.csv`;
                   a.click();
                 }}
-                className="bg-amber-500/20 hover:bg-amber-500/30 text-amber-300 border border-amber-500/40 text-[11px] font-extrabold px-2.5 py-1 rounded-lg transition active:scale-95 flex items-center gap-1"
+                className="bg-[#351e2b] hover:border-[#ed87a5] text-[#f5a9bf] border border-[#a75b75] text-[11px] font-bold px-2.5 py-1 rounded-lg transition active:scale-95 flex items-center gap-1"
               >
                 📥 Export CSV
               </button>
@@ -555,56 +646,78 @@ export default function SettingsPage() {
               type="text"
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
-              placeholder="🔍 Search models by name, email, or mobile line..."
-              className="w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-2 text-xs text-white placeholder-slate-500 focus:outline-none focus:ring-1 focus:ring-amber-500"
+              placeholder="🔍 Search clients by name, email, or WhatsApp/SIM line..."
+              className="w-full bg-[#100a0e]/70 border border-[#49303d] rounded-xl px-3 py-2 text-xs text-[#fff5f7] placeholder-[#bfb0b9]/60 focus:outline-none focus:border-[#ed87a5]"
             />
 
             {/* Member Action Cards List */}
-            <div className="space-y-2 max-h-72 overflow-y-auto no-scrollbar">
+            <div className="space-y-2 max-h-96 overflow-y-auto no-scrollbar">
               {clientList
-                .filter(c => 
-                  !searchTerm || 
+                .filter(c =>
+                  !searchTerm ||
                   (c.model_name && c.model_name.toLowerCase().includes(searchTerm.toLowerCase())) ||
                   (c.email && c.email.toLowerCase().includes(searchTerm.toLowerCase())) ||
                   (c.phone_number && c.phone_number.includes(searchTerm))
                 )
                 .length === 0 ? (
-                  <div className="p-4 bg-slate-950 rounded-xl border border-slate-800 text-center space-y-1">
-                    <p className="text-xs font-semibold text-slate-300">No registered member accounts yet</p>
-                    <p className="text-[11px] text-slate-500">New model signups and active subscriptions will appear here in real time.</p>
+                  <div className="p-4 bg-[#100a0e]/60 rounded-xl border border-[#49303d] text-center space-y-1">
+                    <p className="text-xs font-semibold text-[#fff5f7]">No registered member accounts yet</p>
+                    <p className="text-[11px] text-[#bfb0b9]">New model signups and active subscriptions will appear here in real time.</p>
                   </div>
                 ) : (
                   clientList
-                    .filter(c => 
-                      !searchTerm || 
+                    .filter(c =>
+                      !searchTerm ||
                       (c.model_name && c.model_name.toLowerCase().includes(searchTerm.toLowerCase())) ||
                       (c.email && c.email.toLowerCase().includes(searchTerm.toLowerCase())) ||
                       (c.phone_number && c.phone_number.includes(searchTerm))
                     )
                     .map((c) => {
                       const isSuspended = c.status === 'suspended';
+                      const fmtDate = (iso) => {
+                        if (!iso) return '—';
+                        const d = new Date(iso);
+                        return isNaN(d.getTime()) ? String(iso) : d.toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' });
+                      };
+                      const memberSince = fmtDate(c.created_at || c.onboarded_at);
+                      const activatedDate = c.onboarded_at ? fmtDate(c.onboarded_at) : 'Pending';
+                      const weeks = c.weeks_member ?? 0;
+                      const months = c.months_member ?? 0;
+                      const tenureLabel = months >= 1
+                        ? `${months} mo${months === 1 ? '' : 's'} (${weeks} wks)`
+                        : `${weeks} wk${weeks === 1 ? '' : 's'}`;
+
                       return (
-                        <div key={c.id} className="p-3 bg-slate-950 rounded-xl border border-slate-800 space-y-2 text-xs">
-                          <div className="flex items-center justify-between">
+                        <div key={c.id} className="p-3 bg-[#100a0e]/70 rounded-xl border border-[#49303d] space-y-2 text-xs">
+                          <div className="flex items-start justify-between gap-2">
                             <div>
-                              <p className="font-bold text-white">{c.model_name || 'Anna Model'}</p>
-                              <p className="text-[11px] text-slate-400 font-mono">{c.email} • {c.phone_number}</p>
+                              <p className="font-bold text-[#fff5f7]">{c.model_name || 'Anna Model'}</p>
+                              <p className="text-[11px] text-[#bfb0b9] font-mono">{c.email} • {c.phone_number}</p>
                             </div>
                             <span className={`text-[10px] font-extrabold px-2.5 py-0.5 rounded-full border ${
-                              isSuspended 
-                                ? 'bg-rose-500/20 text-rose-400 border-rose-500/40' 
+                              isSuspended
+                                ? 'bg-rose-500/20 text-rose-300 border-rose-500/40'
                                 : 'bg-emerald-500/20 text-emerald-300 border-emerald-500/40'
                             }`}>
                               {isSuspended ? 'SUSPENDED' : 'ACTIVE'}
                             </span>
                           </div>
 
+                          {/* Membership History Badges */}
+                          <div className="flex flex-wrap items-center gap-2 text-[11px] text-[#bfb0b9] bg-[#1c131c] border border-[#49303d]/60 rounded-lg px-2.5 py-1.5">
+                            <span>📅 Joined: <strong className="text-[#fff5f7]">{memberSince}</strong></span>
+                            <span className="text-[#49303d]">|</span>
+                            <span>⏱️ Tenure: <strong className="text-[#ed87a5]">{tenureLabel}</strong></span>
+                            <span className="text-[#49303d]">|</span>
+                            <span>✅ Activated: <strong className="text-[#fff5f7]">{activatedDate}</strong></span>
+                          </div>
+
                           {/* 1-Click Action Controls */}
-                          <div className="flex items-center justify-end gap-2 pt-1 border-t border-slate-900">
+                          <div className="flex flex-wrap items-center justify-end gap-2 pt-1 border-t border-[#49303d]/50">
                             <button
                               type="button"
                               onClick={() => handleUpdatePasscode(c.id, c.passcode)}
-                              className="bg-amber-950/40 hover:bg-amber-900/60 text-amber-300 border border-amber-800/50 text-[10px] font-bold px-2.5 py-1 rounded-lg transition active:scale-95 flex items-center gap-1"
+                              className="bg-[#241722] hover:border-[#ed87a5] text-[#f5a9bf] border border-[#49303d] text-[10px] font-bold px-2.5 py-1 rounded-lg transition active:scale-95 flex items-center gap-1"
                               title="Set or Update Account PIN / Password"
                             >
                               🔑 PIN: {c.passcode || '••••'}
@@ -612,7 +725,7 @@ export default function SettingsPage() {
                             <button
                               type="button"
                               onClick={() => handleReassignPhone(c.id, c.phone_number)}
-                              className="bg-slate-900 hover:bg-slate-800 text-slate-300 border border-slate-800 text-[10px] font-bold px-2.5 py-1 rounded-lg transition active:scale-95"
+                              className="bg-[#241722] hover:border-[#ed87a5] text-[#fff5f7] border border-[#49303d] text-[10px] font-bold px-2.5 py-1 rounded-lg transition active:scale-95"
                             >
                               📱 Reassign Line
                             </button>
@@ -621,8 +734,8 @@ export default function SettingsPage() {
                               onClick={() => handleToggleStatus(c.id, c.status)}
                               className={`border text-[10px] font-extrabold px-2.5 py-1 rounded-lg transition active:scale-95 ${
                                 isSuspended
-                                  ? 'bg-emerald-950 hover:bg-emerald-900 text-emerald-300 border-emerald-700/60'
-                                  : 'bg-rose-950 hover:bg-rose-900 text-rose-300 border-rose-800/60'
+                                  ? 'bg-emerald-950/60 hover:bg-emerald-900 text-emerald-300 border-emerald-700/60'
+                                  : 'bg-rose-950/60 hover:bg-rose-900 text-rose-300 border-rose-800/60'
                               }`}
                             >
                               {isSuspended ? '🟢 Reactivate Account' : '🔴 Suspend Account'}

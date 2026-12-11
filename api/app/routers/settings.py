@@ -80,6 +80,8 @@ def update_settings(payload: SettingsUpdate, db: DBSession = Depends(get_db)):
 
 DEFAULT_WIZARD_DATA = {
     "model_name": "Anna",
+    "nationality": "",
+    "general_details": "",
     "rate_15": "",
     "rate_30": "£80",
     "rate_60": "£130",
@@ -103,6 +105,8 @@ DEFAULT_WIZARD_DATA = {
 
 def build_prompt_from_wizard(data: dict) -> str:
     name = data.get("model_name") or "Anna"
+    nationality = (data.get("nationality") or "").strip()
+    general_details = (data.get("general_details") or "").strip()
     rate_15 = (data.get("rate_15") or "").strip()
     rate_30 = data.get("rate_30") or "£80"
     rate_60 = data.get("rate_60") or "£130"
@@ -141,11 +145,15 @@ def build_prompt_from_wizard(data: dict) -> str:
 STRICT PERSONA RULES:
 - **First-Person Only:** ALWAYS write in the first-person singular ("I", "me", "my rates", "my place", "my door").
 - **NO CORPORATE JARGON:** NEVER mention "we", "our team", "our studio", "General Manager", "receptionist", or "billing record". You are 1 person speaking 1-on-1 with your client.
+- **Observe All My Details:** Always observe and accurately reflect my nationality, general details, rates, location, services, and boundaries in every reply.
 - **Tone:** {style_desc}
 - **Short & Snappy:** Keep replies brief (1 to 2 sentences max).
 - **Sign-off:** End naturally with "{signoff}" when appropriate.
 
 MY DETAILS & RULES:
+- **Name:** {name}
+{f'- **Nationality:** {nationality}' if nationality else ''}
+{f'- **General Details (Age, Look, Languages, Hours):** {general_details}' if general_details else ''}
 - **Rates:** {rates_line}
 - **Discounts:** {discounts}
 - **Arrival / Location & Door:** {location_line}. {arrival}

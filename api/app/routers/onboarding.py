@@ -41,26 +41,49 @@ def get_onboarding_status(db: DBSession = Depends(get_db)):
 
 @router.get("/weekly-charge")
 def get_weekly_charge(db: DBSession = Depends(get_db)):
-    """Get the admin-configured weekly subscription charge."""
-    charge = get_setting(db, "weekly_charge", "0.30")
-    val = float(charge)
-    if val < 0.30:
-        val = 0.30
-    return {"weekly_charge": val, "currency": "GBP", "symbol": "£"}
+    """Get the admin-configured subscription charges (Independent Weekly/Monthly & Agency 2-5 Girls)."""
+    def _num(key: str, default: float) -> float:
+        try:
+            v = float(get_setting(db, key, str(default)))
+            return v if v > 0 else default
+        except Exception:
+            return default
+
+    ind_weekly = _num("weekly_charge", 0.30)
+    ind_monthly = _num("independent_monthly", round(ind_weekly * 4, 2))
+    agency_weekly = _num("agency_weekly", 49.00)
+    agency_monthly = _num("agency_monthly", 169.00)
+    return {
+        "weekly_charge": ind_weekly,
+        "independent_weekly": ind_weekly,
+        "independent_monthly": ind_monthly,
+        "agency_weekly": agency_weekly,
+        "agency_monthly": agency_monthly,
+        "currency": "GBP",
+        "symbol": "£",
+    }
 
 
 @router.post("/weekly-charge")
 def update_weekly_charge(payload: dict, db: DBSession = Depends(get_db)):
-    """Master Admin: Set weekly subscription charge."""
-    new_charge = str(payload.get("weekly_charge", "0.50"))
-    setting = db.query(BotSetting).filter(BotSetting.key == "weekly_charge").first()
-    if not setting:
-        setting = BotSetting(key="weekly_charge", value=new_charge)
-        db.add(setting)
-    else:
-        setting.value = new_charge
+    """Master Admin: Set Independent (weekly/monthly) & Agency (2-5 girls weekly/monthly) subscription prices."""
+    mapping = {
+        "weekly_charge": payload.get("independent_weekly", payload.get("weekly_charge")),
+        "independent_monthly": payload.get("independent_monthly"),
+        "agency_weekly": payload.get("agency_weekly"),
+        "agency_monthly": payload.get("agency_monthly"),
+    }
+    for key, val in mapping.items():
+        if val is None or val == "":
+            continue
+        str_val = str(val)
+        setting = db.query(BotSetting).filter(BotSetting.key == key).first()
+        if not setting:
+            db.add(BotSetting(key=key, value=str_val))
+        else:
+            setting.value = str_val
     db.commit()
-    return {"status": "ok", "weekly_charge": float(new_charge)}
+    return {"status": "ok", **get_weekly_charge(db)}
 
 
 @router.post("/register", response_model=ClientOut)
@@ -161,21 +184,35 @@ def get_current_client(db: DBSession = Depends(get_db)):
 
 @router.get("/clients")
 def get_all_clients(db: DBSession = Depends(get_db)):
-    """Master Admin: Get list of all registered clients and models."""
+    """Master Admin: Get list of all registered clients and models with membership history."""
+    import os
+    from datetime import datetime, timezone
+    default_sim = os.getenv("HTTPSMS_FROM_NUMBER", "+447562859247")
     clients = db.query(Client).order_by(Client.id.desc()).all()
-    return [
-        {
+    now = datetime.now(timezone.utc)
+    result = []
+    for c in clients:
+        joined = c.created_at or c.onboarded_at
+        days_member = 0
+        if joined:
+            j_aware = joined if joined.tzinfo else joined.replace(tzinfo=timezone.utc)
+            days_member = max(0, (now - j_aware).days)
+        weeks_member = round(days_member / 7, 1) if days_member else 0
+        months_member = round(days_member / 30.44, 1) if days_member else 0
+        result.append({
             "id": c.id,
             "model_name": c.model_name,
             "email": c.email,
-            "phone_number": c.phone_number or "+1 (260) 366-0928",
+            "phone_number": c.phone_number or default_sim,
             "status": c.status,
-            "onboarded_at": c.onboarded_at.isoformat() if c.onboarded_at else "Pending Payment",
+            "onboarded_at": c.onboarded_at.isoformat() if c.onboarded_at else None,
             "created_at": c.created_at.isoformat() if c.created_at else None,
-            "passcode": c.passcode or "197666666"
-        }
-        for c in clients
-    ]
+            "days_member": days_member,
+            "weeks_member": weeks_member,
+            "months_member": months_member,
+            "passcode": c.passcode or "197666666",
+        })
+    return result
 
 
 @router.post("/clients/{client_id}/status")

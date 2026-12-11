@@ -51,8 +51,12 @@ const WIZARD_COPY = {
         ],
         signoffLabel: 'Sign-off',
         signoffPresets: ['thanks babe x', 'x', 'xx', 'babe x'],
+        nationalityLabel: 'Nationality',
+        nationalityPlaceholder: 'e.g. Brazilian, Spanish, British…',
+        generalDetailsLabel: 'General details (Age, Look, Languages, Hours)',
+        generalDetailsPlaceholder: 'e.g. 24yo, 5\'6", brunette, size 8, English & Spanish, 10am–11pm',
         aboutLabel: 'About me & my vibe (AI knowledge base)',
-        aboutPlaceholder: 'A few words about yourself, your look, languages, or hours…',
+        aboutPlaceholder: 'A few words about yourself, your personality, or special notes…',
       },
       {
         title: 'Building entrance video (How to arrive)',
@@ -114,8 +118,12 @@ const WIZARD_COPY = {
         ],
         signoffLabel: 'Despedida',
         signoffPresets: ['gracias amor x', 'besos x', 'x', 'besitos x'],
+        nationalityLabel: 'Nacionalidad',
+        nationalityPlaceholder: 'ej. Brasileña, Española, Británica…',
+        generalDetailsLabel: 'Detalles generales (Edad, Físico, Idiomas, Horario)',
+        generalDetailsPlaceholder: 'ej. 24 años, 1.68m, morena, español e inglés, 10am–11pm',
         aboutLabel: 'Sobre mí y mi estilo (base de conocimiento IA)',
-        aboutPlaceholder: 'Unas palabras sobre ti, tu físico, idiomas u horarios…',
+        aboutPlaceholder: 'Unas palabras sobre ti, tu personalidad o notas especiales…',
       },
       {
         title: 'Video de entrada al edificio (Cómo llegar)',
@@ -177,8 +185,12 @@ const WIZARD_COPY = {
         ],
         signoffLabel: 'Assinatura',
         signoffPresets: ['obrigada amor x', 'beijos x', 'x', 'bjs x'],
+        nationalityLabel: 'Nacionalidade',
+        nationalityPlaceholder: 'ex. Brasileira, Espanhola, Britânica…',
+        generalDetailsLabel: 'Detalhes gerais (Idade, Aparência, Idiomas, Horário)',
+        generalDetailsPlaceholder: 'ex. 24 anos, 1,68m, morena, português e inglês, 10h–23h',
         aboutLabel: 'Sobre mim e meu estilo (base de conhecimento IA)',
-        aboutPlaceholder: 'Fale um pouco sobre você, aparência, idiomas ou horários…',
+        aboutPlaceholder: 'Fale um pouco sobre você, personalidade ou notas especiais…',
       },
       {
         title: 'Vídeo da entrada do prédio (Como chegar)',
@@ -216,6 +228,8 @@ export default function ReplyWizard({ modelName = '', onSaved = () => {}, compac
 
   const [form, setForm] = useState({
     model_name: modelName || 'Anna',
+    nationality: '',
+    general_details: '',
     rate_15: '',
     rate_30: '£80',
     rate_60: '£130',
@@ -609,6 +623,27 @@ export default function ReplyWizard({ modelName = '', onSaved = () => {}, compac
                 onChange={(e) => setForm({ ...form, signoff: e.target.value })}
                 className={inputClass}
               />
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+              <div>
+                <label className="block text-[11px] text-[#bfb0b9] mb-1.5">{currentStep.nationalityLabel}</label>
+                <input
+                  value={form.nationality || ''}
+                  onChange={(e) => setForm({ ...form, nationality: e.target.value })}
+                  placeholder={currentStep.nationalityPlaceholder}
+                  className={inputClass}
+                />
+              </div>
+              <div>
+                <label className="block text-[11px] text-[#bfb0b9] mb-1.5">{currentStep.generalDetailsLabel}</label>
+                <input
+                  value={form.general_details || ''}
+                  onChange={(e) => setForm({ ...form, general_details: e.target.value })}
+                  placeholder={currentStep.generalDetailsPlaceholder}
+                  className={inputClass}
+                />
+              </div>
             </div>
 
             <div>
