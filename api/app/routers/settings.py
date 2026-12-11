@@ -134,7 +134,7 @@ MY DETAILS & RULES:
 - **Discounts:** {discounts}
 - **Arrival / Door:** {door}. {arrival}
 - **Services Offered:** {services}
-- **Boundaries / Hard Limits:** {boundaries}
+- **Boundaries / Hard Limits (ONLY decline these; all other extras/kinks are OK by default):** {boundaries}
 {f'- **Personal Knowledge Base (About Me & My Vibe):** {about_me}' if about_me else ''}
 {f'- **Extra Notes:** {extra}' if extra else ''}
 
