@@ -246,24 +246,56 @@ async def process_inbound_message(
         bot_msg.twilio_sid = twilio_sid
         db.commit()
 
-        # Handle Extracted Booking if present
+        # Handle Extracted Booking if present (update existing pending booking for this session instead of duplicating)
         if analysis.extracted_booking:
             eb = analysis.extracted_booking
-            booking = Booking(
-                session_id=session_obj.id,
-                client_name=eb.client_name or session_obj.client_name or "Valued Guest",
-                phone_number=session_obj.phone_number,
-                service_name=eb.service_type or "Deep Tissue Massage",
-                booking_date=eb.requested_date or "Tomorrow",
-                booking_time=eb.requested_time or "3:00 PM",
-                duration_minutes=eb.duration_minutes or 60,
-                party_size=eb.party_size or 1,
-                status="pending",
-                notes=eb.notes
+            new_date = eb.requested_date or "Today"
+            new_time = eb.requested_time or "TBD"
+            new_dur = eb.duration_minutes or 60
+
+            existing_booking = (
+                db.query(Booking)
+                .filter(Booking.session_id == session_obj.id, Booking.status == "pending")
+                .order_by(Booking.id.desc())
+                .first()
             )
-            db.add(booking)
-            db.commit()
-            
+            should_alert = False
+            if existing_booking:
+                changed = (
+                    existing_booking.booking_time != new_time
+                    or existing_booking.duration_minutes != new_dur
+                )
+                if eb.client_name:
+                    existing_booking.client_name = eb.client_name
+                if eb.requested_date:
+                    existing_booking.booking_date = new_date
+                if eb.requested_time and eb.requested_time.lower() != "unspecified":
+                    existing_booking.booking_time = new_time
+                if eb.duration_minutes:
+                    existing_booking.duration_minutes = new_dur
+                if eb.notes:
+                    existing_booking.notes = eb.notes
+                db.commit()
+                booking = existing_booking
+                should_alert = changed and existing_booking.booking_time.lower() not in ("unspecified", "tbd")
+            else:
+                booking = Booking(
+                    session_id=session_obj.id,
+                    client_name=eb.client_name or session_obj.client_name or "Valued Guest",
+                    phone_number=session_obj.phone_number,
+                    service_name=eb.service_type or "Massage Session",
+                    booking_date=new_date,
+                    booking_time=new_time,
+                    duration_minutes=new_dur,
+                    party_size=eb.party_size or 1,
+                    status="pending",
+                    notes=eb.notes
+                )
+                db.add(booking)
+                db.commit()
+                db.refresh(booking)
+                should_alert = True
+
             await ws_manager.broadcast("BOOKING_CREATED", {
                 "booking_id": booking.id,
                 "client_name": booking.client_name,
@@ -274,7 +306,7 @@ async def process_inbound_message(
 
             # Send instant SMS alert to the girl's real phone if configured
             alert_phone = (get_setting(db, "alert_phone", "") or os.getenv("ALERT_PHONE_NUMBER", "")).strip()
-            if alert_phone and alert_phone.replace(" ", "") != session_obj.phone_number.replace(" ", ""):
+            if should_alert and alert_phone and alert_phone.replace(" ", "") != session_obj.phone_number.replace(" ", ""):
                 alert_text = (
                     f"📅 New Booking Alert!\n"
                     f"Client: {session_obj.phone_number} ({session_obj.channel.upper()})\n"

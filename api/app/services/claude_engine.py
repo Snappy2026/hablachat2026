@@ -1,3 +1,4 @@
+import datetime
 import json
 import logging
 from typing import List, Dict, Optional
@@ -82,6 +83,7 @@ class ClaudeEngine:
         extra_directives.append("EXTRAS & BOUNDARIES: Any extras or special requests are OK by default (flirt/tease and say yes) UNLESS explicitly forbidden in your Boundaries / Hard Limits. If forbidden, decline playfully and steer back to booking.")
         extra_directives.append("NO REPEATED GREETINGS OR SIGNOFFS: Only use a greeting like 'Hi babe' on the very first message of a thread. Do NOT force 'thanks babe x' onto every reply—use 'x' or a casual signoff naturally.")
         extra_directives.append("DOOR NUMBER RULE: ONLY share the door number if the client says they are outside or in the street right now. Never send door instructions in response to a sexual or general question.")
+        extra_directives.append(f"TODAY'S DATE: {datetime.date.today().isoformat()}. NEVER use past years like 2021 or 2023 in extracted_booking.requested_date.")
         extra_directives.append("BOOKING EXTRACTION: Whenever the client agrees to a time, gives a timeframe (e.g. 'in 20 mins', '7pm', 'tonight'), or confirms a duration (e.g. '1hr', '30 mins'), you MUST populate extracted_booking with requested_time and duration_minutes (do not leave extracted_booking null when a time/booking is confirmed).")
         extra_directives.append("MULTILINGUAL MATCHING: If the client texts in Spanish, Portuguese, French, Italian, German, Polish, Romanian, etc., reply in their exact same language with the same flirty, natural tone.")
         extra_directives.append("CURRENCY: Keep rates in £ GBP by default unless your prompt specifies otherwise.")
