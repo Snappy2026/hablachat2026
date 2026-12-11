@@ -23,10 +23,17 @@ async def process_inbound_message(
     phone_number: str,
     message_body: str,
     channel: str = "sms",
-    client_name: Optional[str] = None
+    client_name: Optional[str] = None,
+    external_msg_id: Optional[str] = None
 ):
     # Normalize phone number
     clean_phone = phone_number.replace("whatsapp:", "").strip()
+
+    # Deduplicate webhook retries
+    if external_msg_id:
+        existing_msg = db.query(Message).filter(Message.twilio_sid == external_msg_id).first()
+        if existing_msg:
+            return {"status": "duplicate_ignored", "message_id": existing_msg.id}
     
     # 1. Lookup or Create Session
     session_obj = db.query(Session).filter(Session.phone_number == clean_phone).first()
@@ -51,7 +58,8 @@ async def process_inbound_message(
         session_id=session_obj.id,
         sender="client",
         content=message_body,
-        status="received"
+        status="received",
+        twilio_sid=external_msg_id
     )
     db.add(client_msg)
     db.commit()
@@ -65,10 +73,10 @@ async def process_inbound_message(
     tone_setting = get_setting(db, "tone", "Warm & Luxurious Spa")
     signature_setting = get_setting(db, "custom_signature", "thanks babe x")
 
-    # Retrieve conversation history
-    history_msgs = db.query(Message).filter(Message.session_id == session_obj.id).order_by(Message.timestamp.desc()).limit(6).all()
+    # Retrieve conversation history (exclude the just-inserted client_msg at index 0)
+    history_msgs = db.query(Message).filter(Message.session_id == session_obj.id).order_by(Message.id.desc()).limit(11).all()
     formatted_history = []
-    for m in reversed(history_msgs[:-1]):
+    for m in reversed(history_msgs[1:]):
         role = "assistant" if m.sender in ["bot", "manager"] else "user"
         formatted_history.append({"role": role, "content": m.content})
 
@@ -244,6 +252,7 @@ async def zernio_webhook(
         text_body = msg.get("text") or data.get("text", "")
         platform = msg.get("platform") or "sms"
         sender_name = sender.get("name") or None
+        ext_id = msg.get("id") or msg.get("platformMessageId") or None
 
         if from_num and text_body:
             res = await process_inbound_message(
@@ -251,7 +260,8 @@ async def zernio_webhook(
                 phone_number=from_num,
                 message_body=text_body,
                 channel=platform,
-                client_name=sender_name
+                client_name=sender_name,
+                external_msg_id=ext_id
             )
             return {"status": "ok", "result": res}
     except Exception as e:
