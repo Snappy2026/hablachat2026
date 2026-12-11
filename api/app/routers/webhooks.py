@@ -143,7 +143,8 @@ async def process_inbound_message(
         language=language_setting,
         tone=tone_setting,
         signature=signature_setting,
-        has_photos=bool(photo_urls)
+        has_photos=bool(photo_urls),
+        channel=channel
     )
 
     client_msg.intent = analysis.intent
@@ -210,10 +211,10 @@ async def process_inbound_message(
         db.commit()
         db.refresh(bot_msg)
 
-        # Attach photo if client asked for a photo/pic and photos are uploaded
+        # Attach photo on WhatsApp when client asks for a photo/pic (SMS redirects to WhatsApp)
         photo_keywords = ("photo", "pic", "picture", "selfie", "foto", "imagem", "image")
         attachments = None
-        if photo_urls and any(k in message_body.lower() for k in photo_keywords):
+        if channel == "whatsapp" and photo_urls and any(k in message_body.lower() for k in photo_keywords):
             base_host = os.getenv("PUBLIC_BASE_URL", "https://hablachat2026.vercel.app").rstrip("/")
             first_photo = photo_urls[0]
             if first_photo.startswith("/"):
