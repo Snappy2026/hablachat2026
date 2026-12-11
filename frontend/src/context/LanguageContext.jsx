@@ -5,13 +5,22 @@ const LanguageContext = createContext();
 
 export function LanguageProvider({ children }) {
   const [language, setLanguageState] = useState(() => {
-    return localStorage.getItem('app_language') || 'en';
+    const saved = localStorage.getItem('app_language') || localStorage.getItem('hc-lang');
+    if (saved && dictionaries[saved]) return saved;
+    const browserLang = (navigator.language || 'en').slice(0, 2).toLowerCase();
+    return dictionaries[browserLang] ? browserLang : 'en';
   });
+
+  useEffect(() => {
+    document.documentElement.lang =
+      language === 'pt' ? 'pt-BR' : language === 'es' ? 'es-419' : language;
+  }, [language]);
 
   const setLanguage = (langCode) => {
     if (dictionaries[langCode]) {
       setLanguageState(langCode);
       localStorage.setItem('app_language', langCode);
+      localStorage.setItem('hc-lang', langCode);
     }
   };
 

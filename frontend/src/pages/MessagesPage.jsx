@@ -58,16 +58,16 @@ export default function MessagesPage() {
     return (
       <div className="flex flex-col h-[calc(100vh-140px)] pb-16">
         {/* Chat Header */}
-        <div className="glass-panel p-3 rounded-2xl border border-slate-800 flex items-center gap-3 mb-3">
+        <div className="glass-panel p-3 rounded-2xl border border-[#49303d] flex items-center gap-3 mb-3">
           <button
             onClick={() => setSelectedSession(null)}
-            className="p-1.5 text-slate-400 hover:text-white rounded-lg hover:bg-slate-800"
+            className="p-1.5 text-[#bfb0b9] hover:text-[#fff5f7] rounded-lg hover:bg-[#351e2b]"
           >
             <ArrowLeft className="w-5 h-5" />
           </button>
           <div>
-            <h3 className="font-bold text-white text-sm">{selectedSession.client_name || 'Client'}</h3>
-            <p className="text-[11px] text-slate-400 font-mono">
+            <h3 className="font-bold text-[#fff5f7] text-sm">{selectedSession.client_name || 'Client'}</h3>
+            <p className="text-[11px] text-[#bfb0b9] font-mono">
               {selectedSession.phone_number} • {selectedSession.channel.toUpperCase()}
             </p>
           </div>
@@ -91,18 +91,18 @@ export default function MessagesPage() {
                   <div
                     className={`max-w-[85%] rounded-2xl p-3 text-xs leading-relaxed ${
                       isClient
-                        ? 'bg-slate-800 text-slate-100 border border-slate-700/60 rounded-tl-none'
+                        ? 'bg-[#2a202c] text-[#fff5f7] border border-[#49303d] rounded-tl-none'
                         : isBot
-                        ? 'bg-emerald-950/80 text-emerald-100 border border-emerald-500/30 rounded-tr-none'
-                        : 'bg-teal-900/80 text-teal-100 border border-teal-500/40 rounded-tr-none'
+                        ? 'bg-[#4d2b42] text-[#fff5f7] border border-[#a75b75]/50 rounded-tr-none'
+                        : 'bg-[#351e2b] text-[#fff5f7] border border-[#ed87a5]/40 rounded-tr-none'
                     }`}
                   >
                     {/* Sender Header */}
                     <div className="flex items-center gap-1.5 text-[10px] font-semibold mb-1 opacity-80">
-                      {isClient && <User className="w-3 h-3 text-slate-300" />}
-                      {isBot && <Sparkles className="w-3 h-3 text-emerald-400" />}
-                      {isManager && <UserCheck className="w-3 h-3 text-teal-300" />}
-                      <span>{isClient ? 'Client' : isBot ? 'Claude AI' : 'Manager Override'}</span>
+                      {isClient && <User className="w-3 h-3 text-[#bfb0b9]" />}
+                      {isBot && <Sparkles className="w-3 h-3 text-[#ed87a5]" />}
+                      {isManager && <UserCheck className="w-3 h-3 text-[#f5a9bf]" />}
+                      <span>{isClient ? 'Client' : isBot ? 'HablaChat AI' : 'Manager Override'}</span>
                     </div>
 
                     <p>{m.content}</p>
@@ -110,7 +110,7 @@ export default function MessagesPage() {
                     {/* Footer Status Tag */}
                     <div className="flex items-center justify-end gap-1 text-[9px] opacity-60 mt-1">
                       <span>{new Date(m.timestamp).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</span>
-                      {m.twilio_sid && <span className="font-mono">✓ Telnyx</span>}
+                      {m.twilio_sid && <span className="font-mono">✓✓</span>}
                     </div>
                   </div>
                 </div>
@@ -120,18 +120,18 @@ export default function MessagesPage() {
         </div>
 
         {/* Input Bar */}
-        <form onSubmit={handleSendManualReply} className="mt-2 glass-panel p-2 rounded-2xl border border-slate-800 flex gap-2">
+        <form onSubmit={handleSendManualReply} className="mt-2 glass-panel p-2 rounded-2xl border border-[#49303d] flex gap-2">
           <input
             type="text"
             value={replyContent}
             onChange={(e) => setReplyContent(e.target.value)}
             placeholder={t('messages.typeMessage')}
-            className="flex-1 bg-slate-950 border border-slate-800 rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:ring-1 focus:ring-emerald-500"
+            className="flex-1 bg-[#100a0e] border border-[#49303d] rounded-xl px-3 py-2 text-xs text-[#fff5f7] placeholder-[#bfb0b9]/60 focus:outline-none focus:border-[#ed87a5]"
           />
           <button
             type="submit"
             disabled={!replyContent.trim()}
-            className="bg-emerald-600 hover:bg-emerald-500 disabled:opacity-50 text-white p-2.5 rounded-xl transition"
+            className="hc-primary disabled:opacity-50 p-2.5 rounded-xl transition"
           >
             <Send className="w-4 h-4" />
           </button>
@@ -142,39 +142,39 @@ export default function MessagesPage() {
 
   return (
     <div className="space-y-4 pb-20">
-      <div className="glass-panel p-4 rounded-2xl border border-slate-800">
-        <h2 className="font-bold text-base text-white flex items-center gap-2">
-          <MessageCircle className="w-5 h-5 text-emerald-400" />
+      <div className="glass-panel p-4 rounded-2xl border border-[#49303d]">
+        <h2 className="hc-serif font-semibold text-lg text-[#fff5f7] flex items-center gap-2">
+          <MessageCircle className="w-5 h-5 text-[#ed87a5]" />
           <span>{t('messages.title')}</span>
         </h2>
-        <p className="text-xs text-slate-400 mt-0.5">{t('messages.noChatSelected')}</p>
+        <p className="text-xs text-[#bfb0b9] mt-0.5">{t('messages.noChatSelected')}</p>
       </div>
 
       <div className="space-y-2">
         {sessions.length === 0 ? (
-          <div className="text-center py-8 text-xs text-slate-400">{t('messages.noClientsFound')}</div>
+          <div className="text-center py-8 text-xs text-[#bfb0b9]">{t('messages.noClientsFound')}</div>
         ) : (
           sessions.map((sess) => (
             <button
               key={sess.id}
               onClick={() => handleSelectSession(sess)}
-              className="w-full text-left glass-card p-3.5 rounded-2xl border border-slate-800 hover:border-emerald-500/40 transition flex items-center justify-between"
+              className="w-full text-left glass-card p-3.5 rounded-2xl border border-[#49303d] hover:border-[#ed87a5]/70 transition flex items-center justify-between"
             >
               <div className="flex items-center gap-3">
-                <div className="w-10 h-10 rounded-xl bg-slate-800 flex items-center justify-center font-bold text-white text-sm border border-slate-700">
+                <div className="w-10 h-10 rounded-full bg-[#382330] border border-[#573847] flex items-center justify-center font-bold text-[#fff5f7] text-sm">
                   {sess.client_name?.charAt(0) || 'C'}
                 </div>
                 <div>
-                  <h4 className="font-bold text-xs text-white">{sess.client_name || 'Client'}</h4>
-                  <p className="text-[11px] text-slate-400 font-mono">{sess.phone_number}</p>
+                  <h4 className="font-bold text-xs text-[#fff5f7]">{sess.client_name || 'Client'}</h4>
+                  <p className="text-[11px] text-[#bfb0b9] font-mono">{sess.phone_number}</p>
                 </div>
               </div>
 
               <div className="text-right">
-                <span className="text-[10px] text-slate-400 uppercase font-semibold bg-slate-800 px-2 py-0.5 rounded border border-slate-700">
+                <span className="text-[10px] text-[#ed87a5] uppercase font-semibold bg-[#351e2b] px-2 py-0.5 rounded-full border border-[#a75b75]/40">
                   {sess.channel}
                 </span>
-                <p className="text-[10px] text-slate-400 mt-1">
+                <p className="text-[10px] text-[#bfb0b9] mt-1">
                   {new Date(sess.last_message_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
                 </p>
               </div>

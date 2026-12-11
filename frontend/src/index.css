@@ -9,19 +9,100 @@
   }
 }
 
+:root {
+  color-scheme: dark;
+  --hc-bg: #100a0e;
+  --hc-panel: #1c131c;
+  --hc-line: #49303d;
+  --hc-rose: #ed87a5;
+  --hc-soft: #fff5f7;
+  --hc-muted: #bfb0b9;
+}
+
 /* Custom Utilities */
 .glass-panel {
-  background: rgba(15, 23, 42, 0.75);
+  background: rgba(28, 19, 28, 0.85);
   backdrop-filter: blur(12px);
   -webkit-backdrop-filter: blur(12px);
-  border: 1px solid rgba(255, 255, 255, 0.08);
+  border: 1px solid rgba(73, 48, 61, 0.85);
 }
 
 .glass-card {
-  background: rgba(30, 41, 59, 0.6);
+  background: rgba(36, 23, 34, 0.72);
   backdrop-filter: blur(8px);
   -webkit-backdrop-filter: blur(8px);
-  border: 1px solid rgba(255, 255, 255, 0.07);
+  border: 1px solid rgba(73, 48, 61, 0.7);
+}
+
+/* ─── HablaChat Landing Theme ─── */
+.hc-serif {
+  font-family: Georgia, 'Times New Roman', serif;
+}
+
+.hc-hero {
+  position: relative;
+  overflow: hidden;
+  background: radial-gradient(ellipse at 80% 30%, #482234 0%, transparent 60%), #100a0e;
+}
+.hc-hero::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(90deg, #100a0e 5%, rgba(16, 10, 14, 0.55) 55%, rgba(16, 10, 14, 0.08)), url('/hero.jpg') center right / cover no-repeat;
+  opacity: 0.9;
+  pointer-events: none;
+}
+@media (max-width: 650px) {
+  .hc-hero::before {
+    background: linear-gradient(90deg, rgba(16, 10, 14, 0.14), rgba(16, 10, 14, 0.08)), linear-gradient(0deg, #100a0e 20%, transparent 70%), url('/hero.jpg') top right / auto 520px no-repeat;
+  }
+}
+
+.hc-primary {
+  background: linear-gradient(135deg, #f9a4bc, #d96d97);
+  border: 1px solid #f3a3b9;
+  color: #200f19;
+  font-weight: 700;
+  box-shadow: 0 12px 40px rgba(186, 77, 112, 0.2);
+}
+.hc-primary:hover {
+  filter: brightness(1.07);
+}
+
+.hc-outline {
+  border: 1px solid #a75b75;
+  color: #f5a9bf;
+  background: #351e2b;
+}
+.hc-outline:hover {
+  border-color: #ed87a5;
+}
+
+.hc-device {
+  padding: 13px;
+  border: 1px solid #9d7b8d;
+  border-radius: 38px;
+  box-shadow: 0 0 0 5px #1e1520, 0 36px 70px rgba(0, 0, 0, 0.6);
+  background: #100a0e;
+  transform: rotate(2deg);
+}
+@media (max-width: 650px) {
+  .hc-device {
+    transform: none;
+  }
+}
+
+.hc-screen {
+  border-radius: 26px;
+  padding: 20px 16px;
+  background: linear-gradient(160deg, #38212e, #150f17 75%);
+  border: 1px solid #49303d;
+}
+
+.hc-tile {
+  border: 1px solid #49303d;
+  background: linear-gradient(140deg, #2a1825, #181119);
+  border-radius: 22px;
 }
 
 /* Hide scrollbars for clean app feel */

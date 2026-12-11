@@ -1,9 +1,13 @@
 import datetime
+import json
+import os
+import re
+import requests
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.orm import Session as DBSession
 
 from app.database import get_db
-from app.models import BotSetting
+from app.models import BotSetting, Client
 from app.schemas import SettingsOut, SettingsUpdate
 from app.config import settings as env_settings
 from app.services.claude_engine import DEFAULT_SYSTEM_PROMPT
@@ -72,3 +76,185 @@ def update_settings(payload: SettingsUpdate, db: DBSession = Depends(get_db)):
         set_db_setting(db, "custom_signature", payload.custom_signature)
 
     return get_settings(db)
+
+
+DEFAULT_WIZARD_DATA = {
+    "model_name": "Anna",
+    "rate_30": "£80",
+    "rate_60": "£130",
+    "rate_overnight": "",
+    "discounts": "No discounts (only in person for 1h+)",
+    "door_number": "Door 5",
+    "arrival_note": "Message me when you are in the street and buzz when you get to the door.",
+    "services": ["Incall", "GFE", "Massage"],
+    "boundaries": "Protected only, respectful clients only.",
+    "style": "flirty",
+    "signoff": "thanks babe x",
+    "about_me": "",
+    "extra_notes": ""
+}
+
+
+def build_prompt_from_wizard(data: dict) -> str:
+    name = data.get("model_name") or "Anna"
+    rate_30 = data.get("rate_30") or "£80"
+    rate_60 = data.get("rate_60") or "£130"
+    rate_overnight = data.get("rate_overnight") or ""
+    discounts = data.get("discounts") or "No discounts"
+    door = data.get("door_number") or "Door 5"
+    arrival = data.get("arrival_note") or "Just buzz when you get to the door."
+    services = ", ".join(data.get("services") or []) or "Standard companionship & massage"
+    boundaries = data.get("boundaries") or "Respectful clients only."
+    style = data.get("style") or "flirty"
+    signoff = data.get("signoff") or "thanks babe x"
+    about_me = (data.get("about_me") or "").strip()
+    extra = data.get("extra_notes") or ""
+
+    style_desc = {
+        "flirty": "Warm, casual, flirty, direct text message style. Use 'Hi babe', 'hiya babe'.",
+        "direct": "Short, confident, direct text message style. Friendly but straight to the point.",
+        "polite": "Warm, polite, discreet, and feminine text message style."
+    }.get(style, "Warm, casual, flirty, direct text message style.")
+
+    rates_line = f"30 mins ({rate_30}), 60 mins ({rate_60})"
+    if rate_overnight:
+        rates_line += f", Overnight ({rate_overnight})"
+
+    return f"""You are replying directly to your client on WhatsApp/SMS as an independent model ({name}).
+
+STRICT PERSONA RULES:
+- **First-Person Only:** ALWAYS write in the first-person singular ("I", "me", "my rates", "my place", "my door").
+- **NO CORPORATE JARGON:** NEVER mention "we", "our team", "our studio", "General Manager", "receptionist", or "billing record". You are 1 person speaking 1-on-1 with your client.
+- **Tone:** {style_desc}
+- **Short & Snappy:** Keep replies brief (1 to 2 sentences max).
+- **Sign-off:** End naturally with "{signoff}" when appropriate.
+
+MY DETAILS & RULES:
+- **Rates:** {rates_line}
+- **Discounts:** {discounts}
+- **Arrival / Door:** {door}. {arrival}
+- **Services Offered:** {services}
+- **Boundaries / Hard Limits:** {boundaries}
+{f'- **Personal Knowledge Base (About Me & My Vibe):** {about_me}' if about_me else ''}
+{f'- **Extra Notes:** {extra}' if extra else ''}
+
+YOU MUST ALWAYS RESPOND IN VALID JSON WITH THIS EXACT STRUCTURE:
+{{
+  "reply_text": "short casual response message",
+  "intent": "booking_inquiry|reschedule|cancellation|pricing|complaint|custom_request|general_faq",
+  "confidence": 0.95,
+  "requires_human_review": false,
+  "review_reason": "Explanation of why human review is required or null",
+  "extracted_booking": {{
+    "client_name": "extracted name or null",
+    "service_type": "Massage Session",
+    "requested_date": "YYYY-MM-DD or string description",
+    "requested_time": "HH:MM AM/PM",
+    "duration_minutes": 60,
+    "party_size": 1,
+    "notes": "any extra notes or null"
+  }}
+}}
+If no booking is requested, set "extracted_booking": null.
+"""
+
+
+@router.get("/reply-wizard")
+def get_reply_wizard(db: DBSession = Depends(get_db)):
+    raw = get_db_setting(db, "reply_wizard_json", "")
+    if raw:
+        try:
+            saved = json.loads(raw)
+            return {**DEFAULT_WIZARD_DATA, **saved}
+        except Exception:
+            pass
+    return DEFAULT_WIZARD_DATA
+
+
+@router.post("/reply-wizard")
+def save_reply_wizard(payload: dict, db: DBSession = Depends(get_db)):
+    merged = {**DEFAULT_WIZARD_DATA, **payload}
+    set_db_setting(db, "reply_wizard_json", json.dumps(merged))
+    compiled_prompt = build_prompt_from_wizard(merged)
+    set_db_setting(db, "system_prompt", compiled_prompt)
+    if merged.get("signoff"):
+        set_db_setting(db, "custom_signature", merged["signoff"])
+    tone_map = {
+        "flirty": "Flirty & Warm (Hi babe x)",
+        "direct": "Short & Direct",
+        "polite": "Polite & Discreet"
+    }
+    set_db_setting(db, "tone", tone_map.get(merged.get("style", "flirty"), "Flirty & Warm (Hi babe x)"))
+    if isinstance(payload.get("photo_urls"), list) and len(payload["photo_urls"]) > 0:
+        try:
+            active_client = db.query(Client).filter(Client.status == "active").order_by(Client.id.desc()).first()
+            if active_client:
+                active_client.photo_urls = json.dumps(payload["photo_urls"][:5])
+                db.commit()
+        except Exception:
+            db.rollback()
+    return {"status": "ok", "wizard": merged, "system_prompt": compiled_prompt}
+
+
+@router.post("/voice-wizard")
+def parse_voice_wizard(payload: dict):
+    """Parse spoken setup transcript (EN/ES/PT) into structured wizard fields using Venice AI."""
+    transcript = (payload.get("transcript") or "").strip()
+    if not transcript:
+        raise HTTPException(status_code=400, detail="Transcript is required")
+
+    ven_key = os.getenv("VENICE_API_KEY", getattr(env_settings, "VENICE_API_KEY", ""))
+    ven_base = os.getenv("VENICE_BASE_URL", getattr(env_settings, "VENICE_BASE_URL", "https://api.venice.ai/api/v1"))
+    ven_model = os.getenv("VENICE_MODEL", getattr(env_settings, "VENICE_MODEL", "venice-uncensored-1-2"))
+
+    if ven_key and not ven_key.startswith("your_"):
+        try:
+            extraction_prompt = """Extract the escort/model's setup preferences from her spoken transcript (which may be in English, Spanish, or Portuguese).
+Return ONLY valid JSON with these keys (omit or null any field not mentioned):
+{
+  "rate_30": "e.g. £80 or null",
+  "rate_60": "e.g. £130 or null",
+  "rate_overnight": "e.g. £600 or null",
+  "discounts": "e.g. No discounts or null",
+  "door_number": "e.g. Door 5 or Flat 2 or null",
+  "arrival_note": "short instruction in English or null",
+  "services": ["Incall", "Outcall", "GFE", "OWO", "Couples", "Massage"],
+  "boundaries": "short summary of limits or null",
+  "style": "flirty|direct|polite",
+  "signoff": "e.g. thanks babe x or null",
+  "extra_notes": "any other rule mentioned or null"
+}"""
+            resp = requests.post(
+                f"{ven_base.rstrip('/')}/chat/completions",
+                headers={"Authorization": f"Bearer {ven_key}", "Content-Type": "application/json"},
+                json={
+                    "model": ven_model,
+                    "response_format": {"type": "json_object"},
+                    "temperature": 0.1,
+                    "venice_parameters": {"include_venice_system_prompt": False} if "api.venice.ai" in ven_base else None,
+                    "messages": [
+                        {"role": "system", "content": extraction_prompt},
+                        {"role": "user", "content": transcript}
+                    ]
+                },
+                timeout=20
+            )
+            if resp.status_code == 200:
+                content = resp.json()["choices"][0]["message"]["content"].strip()
+                if "```" in content:
+                    content = content.split("```")[1]
+                    if content.startswith("json"):
+                        content = content[4:].strip()
+                parsed = json.loads(content)
+                return {"status": "ok", "extracted": {k: v for k, v in parsed.items() if v is not None}}
+        except Exception:
+            pass
+
+    # Lightweight regex fallback if API is offline
+    nums = re.findall(r"(?:£|€|\$)?\s?(\d{2,4})", transcript)
+    extracted = {"extra_notes": transcript}
+    if len(nums) >= 1:
+        extracted["rate_30"] = f"£{nums[0]}"
+    if len(nums) >= 2:
+        extracted["rate_60"] = f"£{nums[1]}"
+    return {"status": "ok", "extracted": extracted}

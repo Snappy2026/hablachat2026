@@ -85,6 +85,25 @@ export const updateSettings = async (settingsData) => {
   return response.data;
 };
 
+export const getReplyWizard = async () => {
+  const response = await api.get('/settings/reply-wizard');
+  return response.data;
+};
+
+export const saveReplyWizard = async (wizardData) => {
+  const response = await api.post('/settings/reply-wizard', wizardData);
+  return response.data;
+};
+
+export const parseVoiceWizard = async (transcript, language = 'en', modelName = '') => {
+  const response = await api.post('/settings/voice-wizard', {
+    transcript,
+    language,
+    model_name: modelName,
+  });
+  return response.data;
+};
+
 export const getReplyPatterns = async () => {
   const response = await api.get('/reply-library');
   return response.data;

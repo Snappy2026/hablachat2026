@@ -111,21 +111,25 @@ class ClaudeEngine:
                 oai_key = os.getenv("OPENAI_API_KEY", self.openai_key)
                 ven_key = os.getenv("VENICE_API_KEY", self.venice_key)
 
-                # Check if using Venice AI API key (Uncensored Cloud LLM)
+                # Check if using Venice AI / OpenAI-compatible Uncensored LLM (e.g. Dolphin-Mistral-24B-Venice-Edition)
                 if ven_key and not ven_key.startswith("your_"):
                     headers = {
                         "Authorization": f"Bearer {ven_key}",
                         "Content-Type": "application/json"
                     }
-                    endpoint = f"{settings.VENICE_BASE_URL.rstrip('/')}/chat/completions"
+                    ven_base_url = os.getenv("VENICE_BASE_URL", getattr(settings, "VENICE_BASE_URL", "https://api.venice.ai/api/v1")) or "https://api.venice.ai/api/v1"
+                    ven_model = os.getenv("VENICE_MODEL", getattr(settings, "VENICE_MODEL", "venice-uncensored-1-2")) or "venice-uncensored-1-2"
+                    endpoint = f"{ven_base_url.rstrip('/')}/chat/completions"
                     venice_messages = [{"role": "system", "content": system_prompt}] + formatted_messages
                     payload = {
-                        "model": getattr(settings, "VENICE_MODEL", "llama-3.3-70b") or "llama-3.3-70b",
+                        "model": ven_model,
                         "response_format": {"type": "json_object"},
                         "temperature": 0.3,
                         "messages": venice_messages
                     }
-                    response = requests.post(endpoint, headers=headers, json=payload, timeout=15)
+                    if "api.venice.ai" in ven_base_url:
+                        payload["venice_parameters"] = {"include_venice_system_prompt": False}
+                    response = requests.post(endpoint, headers=headers, json=payload, timeout=20)
                     if response.status_code == 200:
                         resp_data = response.json()
                         content_text = resp_data["choices"][0]["message"]["content"].strip()
@@ -135,9 +139,11 @@ class ClaudeEngine:
                                 content_text = content_text[4:].strip()
                         data = json.loads(content_text)
                         return ClaudeAnalysisOutput(**data)
+                    else:
+                        logger.warning(f"Venice/Uncensored LLM API returned {response.status_code}: {response.text[:300]}")
 
-                # Check if using Anthropic API key
-                if anth_key and not anth_key.startswith("your_"):
+                # Check if using Anthropic API key (only when Venice is not configured)
+                elif anth_key and not anth_key.startswith("your_"):
                     headers = {
                         "x-api-key": anth_key,
                         "anthropic-version": "2023-06-01",
@@ -162,10 +168,10 @@ class ClaudeEngine:
                         data = json.loads(content_text)
                         return ClaudeAnalysisOutput(**data)
 
-                # Check if using OpenAI API key
-                if self.openai_key and not self.openai_key.startswith("your_"):
+                # Check if using OpenAI API key (only when Venice and Anthropic are not configured)
+                elif oai_key and not oai_key.startswith("your_"):
                     headers = {
-                        "Authorization": f"Bearer {self.openai_key}",
+                        "Authorization": f"Bearer {oai_key}",
                         "Content-Type": "application/json"
                     }
                     endpoint = "https://api.openai.com/v1/chat/completions"

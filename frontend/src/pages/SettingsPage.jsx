@@ -3,6 +3,7 @@ import { Settings, Sliders, Sparkles, Key, CheckCircle, AlertCircle, Save, Globe
 import { getSettings, updateSettings, getReplyPatterns, createReplyPattern, deleteReplyPattern, getOnboardingStatus, getAllClients, updateClientStatus, updateClientPhone, updateClientPasscode, getWeeklyCharge, updateWeeklyCharge, uploadPhoto, uploadVideo } from '../services/api';
 
 import { useLanguage } from '../context/LanguageContext';
+import ReplyWizard from '../components/ReplyWizard';
 
 export default function SettingsPage() {
   const { language: backofficeLang, setLanguage: setBackofficeLang, t, supportedLanguages } = useLanguage();
@@ -246,6 +247,14 @@ export default function SettingsPage() {
           </div>
         </div>
       </div>
+
+      {/* Voice & Guided Reply Setup Wizard */}
+      <ReplyWizard
+        onSaved={(res) => {
+          if (res?.system_prompt) setSystemPrompt(res.system_prompt);
+          if (res?.wizard?.signoff) setSignature(res.wizard.signoff);
+        }}
+      />
 
       {/* Active AI Mobile Line Display Card */}
       <div className="glass-card p-4 rounded-2xl border border-red-800/60 bg-red-950/30 shadow-xl space-y-3">

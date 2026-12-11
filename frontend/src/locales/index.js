@@ -18,10 +18,10 @@ export const dictionaries = {
 
 export const SUPPORTED_LANGUAGES = [
   { code: 'en', name: 'English', flag: '🇬🇧' },
-  { code: 'es', name: 'Español', flag: '🇪🇸' },
+  { code: 'es', name: 'Español (LatAm)', flag: '🇪🇸' },
+  { code: 'pt', name: 'Português (Brasil)', flag: '🇧🇷' },
   { code: 'de', name: 'Deutsch', flag: '🇩🇪' },
   { code: 'fr', name: 'Français', flag: '🇫🇷' },
   { code: 'it', name: 'Italiano', flag: '🇮🇹' },
-  { code: 'pt', name: 'Português', flag: '🇵🇹' },
   { code: 'ro', name: 'Română', flag: '🇷🇴' }
 ];

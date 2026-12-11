@@ -192,14 +192,12 @@ export default function App() {
   // ─── Loading Screen ───
   if (appView === 'loading') {
     return (
-      <div className="min-h-screen bg-slate-950 flex items-center justify-center">
+      <div className="min-h-screen bg-[#100a0e] flex items-center justify-center">
         <div className="text-center">
-          <div className="w-12 h-12 rounded-2xl bg-gradient-to-tr from-red-600 to-rose-500 flex items-center justify-center shadow-lg shadow-red-950/40 mx-auto mb-4 animate-pulse">
-            <svg className="w-7 h-7 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 3v4M3 5h4M6 17v4m-2-2h4m5-16l2.286 6.857L21 12l-5.714 2.143L13 21l-2.286-6.857L5 12l5.714-2.143L13 3z" />
-            </svg>
+          <div className="w-12 h-12 rounded-2xl hc-primary flex items-center justify-center shadow-lg mx-auto mb-4 animate-pulse text-xl">
+            ✦
           </div>
-          <p className="text-slate-500 text-xs">Loading...</p>
+          <p className="text-[#bfb0b9] text-xs">Loading...</p>
         </div>
       </div>
     );
@@ -208,7 +206,7 @@ export default function App() {
   // ─── Landing Page ───
   if (appView === 'landing') {
     return (
-      <div className="min-h-screen bg-slate-950 max-w-md mx-auto relative shadow-2xl">
+      <div className="min-h-screen bg-[#100a0e] relative">
         <LandingPage
           onGetStarted={() => switchView('onboarding')}
           onOpenAdmin={() => switchView('dashboard')}
@@ -217,13 +215,13 @@ export default function App() {
 
         {/* PIN Security Modal */}
         {isPinModalOpen && (
-          <div className="fixed inset-0 z-50 bg-slate-950/80 backdrop-blur-md flex items-center justify-center p-4">
-            <div className="glass-card w-full max-w-xs p-6 rounded-3xl border border-slate-800 text-center animate-fade-in-up shadow-2xl">
-              <div className="w-12 h-12 rounded-2xl bg-red-950/50 border border-red-800/50 flex items-center justify-center mx-auto mb-3">
-                <span className="text-xl">🔒</span>
+          <div className="fixed inset-0 z-50 bg-[#100a0e]/85 backdrop-blur-md flex items-center justify-center p-4">
+            <div className="glass-card w-full max-w-xs p-6 rounded-3xl border border-[#49303d] text-center animate-fade-in-up shadow-2xl">
+              <div className="w-12 h-12 rounded-2xl bg-[#351e2b] border border-[#a75b75]/60 flex items-center justify-center mx-auto mb-3 text-[#ed87a5] text-xl">
+                ✦
               </div>
-              <h3 className="font-extrabold text-base text-white mb-1">Manager Passcode</h3>
-              <p className="text-xs text-slate-400 mb-4">Enter passcode to access Manager Dashboard</p>
+              <h3 className="hc-serif font-semibold text-lg text-[#fff5f7] mb-1">Manager Passcode</h3>
+              <p className="text-xs text-[#bfb0b9] mb-4">Enter passcode to access HablaChat Backoffice</p>
 
               <form onSubmit={handlePinSubmit} className="space-y-3">
                 <input
@@ -235,25 +233,25 @@ export default function App() {
                     setPinError(false);
                   }}
                   placeholder="Enter passcode"
-                  className="w-full text-center text-xl font-bold tracking-widest bg-slate-900 border border-slate-800 rounded-xl py-3 text-white focus:outline-none focus:ring-2 focus:ring-rose-500/50"
+                  className="w-full text-center text-xl font-bold tracking-widest bg-[#100a0e] border border-[#49303d] rounded-xl py-3 text-[#fff5f7] focus:outline-none focus:border-[#ed87a5]"
                   autoFocus
                 />
 
                 {pinError && (
-                  <p className="text-rose-400 text-xs font-semibold">Incorrect passcode. Please try again.</p>
+                  <p className="text-[#ed87a5] text-xs font-semibold">Incorrect passcode. Please try again.</p>
                 )}
 
                 <div className="flex gap-2 pt-1">
                   <button
                     type="button"
                     onClick={() => setIsPinModalOpen(false)}
-                    className="flex-1 bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-bold py-3 rounded-xl transition"
+                    className="flex-1 bg-[#241722] hover:border-[#ed87a5] border border-[#49303d] text-[#bfb0b9] text-xs font-bold py-3 rounded-xl transition"
                   >
                     Cancel
                   </button>
                   <button
                     type="submit"
-                    className="flex-1 bg-gradient-to-r from-red-600 to-rose-600 hover:from-red-500 hover:to-rose-500 text-white text-xs font-bold py-3 rounded-xl shadow-lg transition"
+                    className="flex-1 hc-primary text-xs py-3 rounded-xl shadow-lg transition"
                   >
                     Unlock
                   </button>
@@ -283,7 +281,7 @@ export default function App() {
 
   // ─── Main Dashboard ───
   return (
-    <div className="min-h-screen bg-slate-950 text-slate-100 flex flex-col max-w-md md:max-w-7xl mx-auto relative shadow-2xl transition-all duration-300">
+    <div className="min-h-screen bg-[#100a0e] text-[#fff5f7] flex flex-col max-w-md md:max-w-7xl mx-auto relative shadow-2xl transition-all duration-300">
       {/* Top Navbar */}
       <Navbar
         isConnected={isConnected}

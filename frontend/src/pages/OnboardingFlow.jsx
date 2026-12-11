@@ -7,6 +7,7 @@ import {
   registerBusiness, uploadVideo, searchPhoneNumbers,
   purchasePhoneNumber, completeOnboarding, getWeeklyCharge, processCheckout, createStripeCheckoutSession
 } from '../services/api';
+import ReplyWizard from '../components/ReplyWizard';
 
 const STEPS = [
   { id: 1, label: 'Your Details' },
@@ -396,13 +397,15 @@ export default function OnboardingFlow({ onComplete, onBack }) {
           </form>
         )}
 
-        {/* ═══════════ STEP 2: Entrance Video & Model Photos ═══════════ */}
+        {/* ═══════════ STEP 2: Voice Reply Setup, Entrance Video & Model Photos ═══════════ */}
         {currentStep === 2 && (
           <div className="space-y-6 animate-fade-in-up">
             <div className="text-center mb-4">
-              <h2 className="text-xl font-bold text-white mb-1">Entrance Video & Model Photos</h2>
-              <p className="text-xs text-slate-400">Add optional entrance video and model photos for AI auto-sending</p>
+              <h2 className="hc-serif text-2xl font-semibold text-[#fff5f7] mb-1">Set Up Your Replies & Media</h2>
+              <p className="text-xs text-[#bfb0b9]">Speak or tap your rates & rules, then add optional video & photos</p>
             </div>
+
+            <ReplyWizard compact modelName={modelName} />
 
             {/* Section A: Building Entrance Video */}
             <div className="glass-card p-4 rounded-2xl border border-slate-800 space-y-3 bg-slate-900/40">

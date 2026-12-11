@@ -1,337 +1,654 @@
 import React, { useState } from 'react';
-import { Sparkles, MessageSquare, Calendar, ListChecks, User, Wrench, Rocket, ChevronDown } from 'lucide-react';
+import { Globe, Mail, Shield, User, ChevronRight, CheckCheck } from 'lucide-react';
+import { useLanguage } from '../context/LanguageContext';
 
-const LANGUAGES = [
-  { code: 'en', flag: '🇬🇧', label: 'English' },
-  { code: 'es', flag: '🇪🇸', label: 'Español' },
-  { code: 'fr', flag: '🇫🇷', label: 'Français' },
-  { code: 'de', flag: '🇩🇪', label: 'Deutsch' },
-  { code: 'it', flag: '🇮🇹', label: 'Italiano' },
-  { code: 'pt', flag: '🇵🇹', label: 'Português' },
-  { code: 'pl', flag: '🇵🇱', label: 'Polski' },
-  { code: 'ro', flag: '🇷🇴', label: 'Română' },
-];
-
-const TRANSLATIONS = {
+const HC_STRINGS = {
   en: {
-    heroBadge: "Specialist Client Chat",
-    heroTitle: "Customer Messaging",
-    heroSub: "Automated customer enquiry management 24/7. Instant responses, booking management, and a review queue — all from your phone.",
-    feature1Title: "Instant Auto-Reply",
-    feature2Title: "Smart Booking Management",
-    feature3Title: "Manager Review Queue",
-    howItWorks: "How It Works",
-    step1Title: "1. Sign Up",
-    step1Desc: "Enter your details and get your own mobile phone number",
-    step2Title: "2. Set Up Assistant",
-    step2Desc: "Customise your tone, services, and pricing",
-    step3Title: "3. Go Live",
-    step3Desc: "Customers text your number, system handles the rest",
-    readyTitle: "Ready to get started?",
-    getStartedNow: "Get Started Now",
+    h1: 'Your messages.',
+    h2: 'Your rules.',
+    h3: 'Your time.',
+    sub: 'Monitor your conversations, protect your privacy, and stay in control of every interaction.',
+    demo: 'Explore the demo',
+    getStarted: 'Get Started Now',
+    login: 'Login',
+    monitor: 'AI Monitoring: Active',
+    inbox: 'Inbox',
+    take: 'Take Over Control',
+    privacy: 'Privacy by design',
+    control: 'Always in your control',
+    language: 'Multilingual inbox',
+    previewRows: [
+      { name: 'Daniel', msg: 'Thanks for the info!', time: '10:24 AM' },
+      { name: 'Marco', msg: 'Got it, appreciate you!', time: '9:57 AM' },
+      { name: 'Andrés', msg: 'Sounds good, talk soon!', time: '9:21 AM' },
+    ],
+    sim: 'Simulation only · No live messages are sent.',
+    interactive: 'Interactive product preview',
+    demoTitle: 'Meet your inbox.',
+    demoDesc: 'Try a fictional conversation, simulate a routine acknowledgement or take over a sensitive enquiry.',
+    search: 'Search conversations',
+    pause: 'Pause all',
+    resume: 'Resume all',
+    active: 'Demo active',
+    paused: 'Paused',
+    manual: 'You are in control',
+    attention: 'Needs your attention',
+    watch: 'The assistant is monitoring this demo conversation.',
+    write: 'Write your message…',
+    send: 'Send in demo',
+    simulate: 'Simulate message',
+    sensitive: 'Test privacy alert',
+    back: 'Inbox',
+    ai: 'AI assistant · demo',
+    you: 'You · demo',
+    contact: 'Contact',
+    howTag: 'Simple by design',
+    howTitle: 'Three steps to your own space.',
+    step1: 'Choose your language',
+    step1d: 'Set your preferred interface language.',
+    step2: 'Set your boundaries',
+    step2d: 'Decide when to pause and protect personal details.',
+    step3: 'Monitor your inbox',
+    step3d: 'Review activity or take control whenever needed.',
+    end: 'Your inbox. Your space.',
+    endDesc: 'Start with your dedicated UK number and uncensored AI assistant.',
+    footer: 'Powered by HablaChat · Discreet AI Messaging',
+    received: 'Hi, did you receive my message?',
+    ack: 'Hello, I’m the automated assistant. Your message has been received.',
+    private: 'Can you share your personal phone number?',
+    initial: 'Thanks for the info!',
+    second: 'Got it, appreciate you!',
+    third: 'Sounds good, talk soon!',
+    status: 'Monitoring · simulation',
+    resumeAi: 'Resume AI',
+    demoChannel: 'demo channel',
+    translateOn: 'Show original',
+    translateOff: 'Translate demo',
+    perWeek: '/week',
   },
   es: {
-    heroBadge: "Especialista en Chat",
-    heroTitle: "Mensajería con Clientes",
-    heroSub: "Gestión automatizada de consultas 24/7. Respuestas al instante, reservas y control de mensajes desde tu teléfono.",
-    feature1Title: "Respuesta Automática",
-    feature2Title: "Gestión de Reservas",
-    feature3Title: "Cola de Revisión",
-    howItWorks: "Cómo Funciona",
-    step1Title: "1. Regístrate",
-    step1Desc: "Introduce tus datos y obtén tu número de teléfono móvil",
-    step2Title: "2. Configura el Asistente",
-    step2Desc: "Personaliza el tono, tus tarifas y los detalles",
-    step3Title: "3. Ponte en Marcha",
-    step3Desc: "Los clientes escriben a tu número, el sistema hace el resto",
-    readyTitle: "¿Lista para empezar?",
-    getStartedNow: "Comenzar Ahora",
-  },
-  fr: {
-    heroBadge: "Assistant Spécialisé",
-    heroTitle: "Messagerie Client Intelligente",
-    heroSub: "Gestion automatisée de vos demandes 24h/24 et 7j/7. Réponses instantanées et suivi des réservations depuis votre téléphone.",
-    feature1Title: "Auto-Réponse Instantanée",
-    feature2Title: "Gestion des Réservations",
-    feature3Title: "File de Validation",
-    howItWorks: "Comment Ça Marche",
-    step1Title: "1. Inscription",
-    step1Desc: "Créez votre compte et obtenez votre numéro mobile dédié",
-    step2Title: "2. Configuration",
-    step2Desc: "Personnalisez vos tarifs, règles et votre style de réponse",
-    step3Title: "3. Lancement",
-    step3Desc: "Vos clients envoient un SMS, le système répond automatiquement",
-    readyTitle: "Prête à commencer ?",
-    getStartedNow: "Lancer Maintenant",
-  },
-  de: {
-    heroBadge: "Spezialist Chat",
-    heroTitle: "Kundenservice & Nachrichten",
-    heroSub: "Automatisierte Kundenanfragen rund um die Uhr. Sofortige Antworten und smarte Buchungsverwaltung direkt vom Smartphone.",
-    feature1Title: "Sofort-Auto-Antwort",
-    feature2Title: "Smarte Buchungsverwaltung",
-    feature3Title: "Freigabe-Warteschlange",
-    howItWorks: "So Funktioniert Es",
-    step1Title: "1. Registrierung",
-    step1Desc: "Daten eingeben und eigene Mobilfunknummer erhalten",
-    step2Title: "2. Assistent Einrichten",
-    step2Desc: "Preise, Stil und Adresse anpassen",
-    step3Title: "3. Starten",
-    step3Desc: "Kunden schreiben per WhatsApp/SMS, das System erledigt den Rest",
-    readyTitle: "Bereit durchzustarten?",
-    getStartedNow: "Jetzt Starten",
-  },
-  it: {
-    heroBadge: "Specialista Chat",
-    heroTitle: "Messaggistica Clienti",
-    heroSub: "Gestione automatizzata delle richieste 24/7. Risposte veloci e prenotazioni automatiche dal tuo smartphone.",
-    feature1Title: "Risposta Automatica",
-    feature2Title: "Gestione Prenotazioni",
-    feature3Title: "Coda di Revisione",
-    howItWorks: "Come Funziona",
-    step1Title: "1. Registrazione",
-    step1Desc: "Inserisci i dettagli e ricevi il tuo numero di cellulare",
-    step2Title: "2. Configura l'Assistente",
-    step2Desc: "Personalizza prezzi, orari e stile dei messaggi",
-    step3Title: "3. Vai Online",
-    step3Desc: "I clienti ti scrivono su WhatsApp, il sistema fa tutto per te",
-    readyTitle: "Pronta per iniziare?",
-    getStartedNow: "Inizia Subito",
+    h1: 'Tus mensajes.',
+    h2: 'Tus reglas.',
+    h3: 'Tu tiempo.',
+    sub: 'Monitorea tus conversaciones, protege tu privacidad y mantén el control de cada interacción.',
+    demo: 'Explorar la demo',
+    getStarted: 'Comenzar Ahora',
+    login: 'Entrar',
+    monitor: 'Monitoreo con IA: Activo',
+    inbox: 'Bandeja de entrada',
+    take: 'Tomar el control',
+    privacy: 'Privacidad integrada',
+    control: 'Siempre en tu control',
+    language: 'Bandeja multilingüe',
+    previewRows: [
+      { name: 'Daniel', msg: '¡Gracias por la información!', time: '10:24 a. m.' },
+      { name: 'Marco', msg: '¡Entendido, te lo agradezco!', time: '9:57 a. m.' },
+      { name: 'Andrés', msg: '¡Perfecto, hablamos pronto!', time: '9:21 a. m.' },
+    ],
+    sim: 'Solo simulación · No se envían mensajes reales.',
+    interactive: 'Vista interactiva del producto',
+    demoTitle: 'Conoce tu bandeja.',
+    demoDesc: 'Prueba una conversación ficticia, simula una confirmación o toma el control de una consulta delicada.',
+    search: 'Buscar conversaciones',
+    pause: 'Pausar todo',
+    resume: 'Reanudar todo',
+    active: 'Demo activa',
+    paused: 'En pausa',
+    manual: 'Tú tienes el control',
+    attention: 'Necesita tu atención',
+    watch: 'El asistente monitorea esta conversación de demostración.',
+    write: 'Escribe tu mensaje…',
+    send: 'Enviar en demo',
+    simulate: 'Simular mensaje',
+    sensitive: 'Probar alerta de privacidad',
+    back: 'Bandeja',
+    ai: 'Asistente IA · demo',
+    you: 'Tú · demo',
+    contact: 'Contacto',
+    howTag: 'Simple por diseño',
+    howTitle: 'Tres pasos para tu propio espacio.',
+    step1: 'Elige tu idioma',
+    step1d: 'Configura el idioma de la interfaz.',
+    step2: 'Define tus límites',
+    step2d: 'Decide cuándo pausar y protege tus datos personales.',
+    step3: 'Monitorea tus mensajes',
+    step3d: 'Revisa la actividad o toma el control cuando quieras.',
+    end: 'Tu bandeja. Tu espacio.',
+    endDesc: 'Comienza con tu número dedicado y asistente IA sin censura.',
+    footer: 'Powered by HablaChat · Mensajería IA Discreta',
+    received: 'Hola, ¿recibiste mi mensaje?',
+    ack: 'Hola, soy el asistente automático. Hemos recibido tu mensaje.',
+    private: '¿Puedes compartir tu número personal?',
+    initial: '¡Gracias por la información!',
+    second: '¡Entendido, te lo agradezco!',
+    third: '¡Perfecto, hablamos pronto!',
+    status: 'Monitoreo · simulación',
+    resumeAi: 'Reanudar IA',
+    demoChannel: 'canal de demostración',
+    translateOn: 'Ver original',
+    translateOff: 'Traducir demo',
+    perWeek: '/semana',
   },
   pt: {
-    heroBadge: "Especialista em Chat",
-    heroTitle: "Mensagens para Clientes",
-    heroSub: "Atendimento automatizado a clientes 24 horas por dia. Respostas automáticas e gestão de agendamentos pelo celular.",
-    feature1Title: "Resposta Automática",
-    feature2Title: "Gestão de Agendamentos",
-    feature3Title: "Fila de Revisão",
-    howItWorks: "Como Funciona",
-    step1Title: "1. Cadastre-se",
-    step1Desc: "Insira os dados e obtenha seu próprio número de celular",
-    step2Title: "2. Ajuste o Assistente",
-    step2Desc: "Personalize seu estilo, valores e localização",
-    step3Title: "3. Fique Online",
-    step3Desc: "Seus clientes enviam mensagens e o sistema responde",
-    readyTitle: "Pronta para começar?",
-    getStartedNow: "Começar Já",
+    h1: 'Suas mensagens.',
+    h2: 'Suas regras.',
+    h3: 'Seu tempo.',
+    sub: 'Monitore suas conversas, proteja sua privacidade e mantenha o controle de cada interação.',
+    demo: 'Explorar a demo',
+    getStarted: 'Começar Agora',
+    login: 'Entrar',
+    monitor: 'Monitoramento com IA: Ativo',
+    inbox: 'Caixa de entrada',
+    take: 'Tomar o controle',
+    privacy: 'Privacidade por padrão',
+    control: 'Sempre no seu controle',
+    language: 'Caixa de entrada multilíngue',
+    previewRows: [
+      { name: 'Daniel', msg: 'Obrigado pelas informações!', time: '10:24' },
+      { name: 'Marco', msg: 'Entendido, agradeço!', time: '9:57' },
+      { name: 'Andrés', msg: 'Perfeito, conversamos em breve!', time: '9:21' },
+    ],
+    sim: 'Apenas simulação · Nenhuma mensagem real é enviada.',
+    interactive: 'Prévia interativa do produto',
+    demoTitle: 'Conheça sua caixa de entrada.',
+    demoDesc: 'Teste uma conversa fictícia, simule uma confirmação ou assuma o controle de uma consulta delicada.',
+    search: 'Buscar conversas',
+    pause: 'Pausar tudo',
+    resume: 'Retomar tudo',
+    active: 'Demo ativa',
+    paused: 'Pausado',
+    manual: 'Você está no controle',
+    attention: 'Precisa da sua atenção',
+    watch: 'O assistente está monitorando esta conversa de demonstração.',
+    write: 'Digite sua mensagem…',
+    send: 'Enviar na demo',
+    simulate: 'Simular mensagem',
+    sensitive: 'Testar alerta de privacidade',
+    back: 'Caixa',
+    ai: 'Assistente IA · demo',
+    you: 'Você · demo',
+    contact: 'Contato',
+    howTag: 'Simples por natureza',
+    howTitle: 'Três passos para seu próprio espaço.',
+    step1: 'Escolha seu idioma',
+    step1d: 'Configure o idioma da interface.',
+    step2: 'Defina seus limites',
+    step2d: 'Decida quando pausar e proteja seus dados pessoais.',
+    step3: 'Monitore suas mensagens',
+    step3d: 'Confira a atividade ou assuma o controle quando quiser.',
+    end: 'Sua caixa. Seu espaço.',
+    endDesc: 'Comece com seu número dedicado e assistente IA sem censura.',
+    footer: 'Powered by HablaChat · Mensagens IA Discretas',
+    received: 'Olá, recebeu minha mensagem?',
+    ack: 'Olá, sou o assistente automático. Recebemos sua mensagem.',
+    private: 'Pode compartilhar seu número pessoal?',
+    initial: 'Obrigado pelas informações!',
+    second: 'Entendido, agradeço!',
+    third: 'Perfeito, conversamos em breve!',
+    status: 'Monitoramento · simulação',
+    resumeAi: 'Retomar IA',
+    demoChannel: 'canal de demonstração',
+    translateOn: 'Ver original',
+    translateOff: 'Traduzir demo',
+    perWeek: '/semana',
   },
-  pl: {
-    heroBadge: "Specjalny Chat",
-    heroTitle: "Wiadomości od Klientów",
-    heroSub: "Automatyczna obsługa wiadomości od klientów 24/7. Automatyczne rezerwacje i szybkie odpowiedzi z telefonu.",
-    feature1Title: "Automatyczne Odpowiedzi",
-    feature2Title: "Zarządzanie Rezerwacjami",
-    feature3Title: "Kolejka Akceptacji",
-    howItWorks: "Jak To Działa",
-    step1Title: "1. Zarejestruj się",
-    step1Desc: "Wpisz dane i odbierz swój dedykowany numer komórkowy",
-    step2Title: "2. Ustaw Asystenta",
-    step2Desc: "Dostosuj cennik i styl wypowiedzi",
-    step3Title: "3. Działaj",
-    step3Desc: "Klienci piszą na Twój numer, a system załatwia resztę",
-    readyTitle: "Gotowa na start?",
-    getStartedNow: "Rozpocznij Teraz",
-  },
-  ro: {
-    heroBadge: "Specialist Chat",
-    heroTitle: "Mesaje pentru Clienți",
-    heroSub: "Gestionare automatizată a întrebărilor clienților 24/7. Răspunsuri instant și rezervări rapide direct de pe telefon.",
-    feature1Title: "Răspuns Automat Instant",
-    feature2Title: "Gestionare Rezervări",
-    feature3Title: "Coadă de Revizuire",
-    howItWorks: "Cum Funcționează",
-    step1Title: "1. Înregistrează-te",
-    step1Desc: "Introdu datele și primești propriul număr de mobil",
-    step2Title: "2. Setează Asistentul",
-    step2Desc: "Personalizează-ți stilul, tarifele și detaliile",
-    step3Title: "3. Fii Live",
-    step3Desc: "Clienții scriu pe numărul tău, sistemul se ocupă de restul",
-    readyTitle: "Ești gata de start?",
-    getStartedNow: "Începe Acum",
-  }
 };
 
+const INITIAL_CONTACTS = [
+  { name: 'Daniel', channel: 'WhatsApp', locale: 'es', manual: false, attention: false, messages: [{ key: 'initial', locale: 'es', who: 'contact' }] },
+  { name: 'Marco', channel: 'SMS', locale: 'pt', manual: false, attention: false, messages: [{ key: 'second', locale: 'pt', who: 'contact' }] },
+  { name: 'Andrés', channel: 'WhatsApp', locale: 'en', manual: false, attention: false, messages: [{ key: 'third', locale: 'en', who: 'contact' }] },
+];
+
 export default function LandingPage({ onGetStarted, weeklyCharge, onOpenAdmin = () => {} }) {
-  const [lang, setLang] = useState('en');
-  const [isLangOpen, setIsLangOpen] = useState(false);
-  const t = TRANSLATIONS[lang] || TRANSLATIONS.en;
-  const activeLang = LANGUAGES.find(l => l.code === lang) || LANGUAGES[0];
+  const { language, setLanguage, supportedLanguages } = useLanguage();
+  const activeLocale = HC_STRINGS[language] ? language : 'en';
+  const s = HC_STRINGS[activeLocale];
+
+  const [contacts, setContacts] = useState(INITIAL_CONTACTS);
+  const [currentIdx, setCurrentIdx] = useState(0);
+  const [globalActive, setGlobalActive] = useState(true);
+  const [translated, setTranslated] = useState(false);
+  const [search, setSearch] = useState('');
+  const [reply, setReply] = useState('');
+  const [mobileOpen, setMobileOpen] = useState(false);
+
+  const currentContact = contacts[currentIdx];
+  const running = globalActive && !currentContact.manual && !currentContact.attention;
+
+  const getMsgText = (m) => {
+    if (m.text) return m.text;
+    const dictKey = translated ? activeLocale : (m.locale || activeLocale);
+    return (HC_STRINGS[dictKey] || HC_STRINGS.en)[m.key] || m.key;
+  };
+
+  const handleToggleTakeover = () => {
+    setContacts((prev) =>
+      prev.map((c, idx) => {
+        if (idx !== currentIdx) return c;
+        if (c.manual || c.attention) return { ...c, manual: false, attention: false };
+        return { ...c, manual: true };
+      })
+    );
+  };
+
+  const handleSimulate = () => {
+    setContacts((prev) =>
+      prev.map((c, idx) => {
+        if (idx !== currentIdx) return c;
+        const nextMsgs = [...c.messages, { key: 'received', locale: c.locale, who: 'contact' }];
+        if (globalActive && !c.manual && !c.attention) {
+          nextMsgs.push({ key: 'ack', locale: c.locale, who: 'ai' });
+        }
+        return { ...c, messages: nextMsgs };
+      })
+    );
+  };
+
+  const handleSensitive = () => {
+    setContacts((prev) =>
+      prev.map((c, idx) => {
+        if (idx !== currentIdx) return c;
+        return {
+          ...c,
+          attention: true,
+          manual: true,
+          messages: [...c.messages, { key: 'private', locale: c.locale, who: 'contact' }],
+        };
+      })
+    );
+  };
+
+  const handleSend = () => {
+    const trimmed = reply.trim();
+    if (!trimmed || running) return;
+    setContacts((prev) =>
+      prev.map((c, idx) =>
+        idx === currentIdx ? { ...c, messages: [...c.messages, { text: trimmed, who: 'you' }] } : c
+      )
+    );
+    setReply('');
+  };
+
+  const filteredContacts = contacts
+    .map((c, idx) => ({ ...c, idx }))
+    .filter((c) => c.name.toLowerCase().includes(search.toLowerCase()));
 
   return (
-    <div className="min-h-screen hero-gradient text-white overflow-y-auto no-scrollbar relative">
-      {/* Curved background ambient light streak */}
-      <div 
-        className="absolute top-0 right-0 w-[550px] h-[750px] pointer-events-none opacity-50 z-0"
-        style={{
-          background: 'radial-gradient(ellipse at 85% 15%, rgba(244, 63, 94, 0.45) 0%, rgba(225, 29, 72, 0.15) 45%, rgba(9, 9, 11, 0) 75%)',
-        }}
-      />
+    <div className="min-h-screen bg-[#100a0e] text-[#fff5f7] overflow-y-auto no-scrollbar">
+      {/* ─── Hero Section (matches mobile & desktop showcase) ─── */}
+      <section className="hc-hero pb-12">
+        <div className="relative z-10 max-w-[540px] md:max-w-[960px] mx-auto px-5 sm:px-6">
+          {/* Top Nav */}
+          <nav className="flex items-center justify-between gap-2 py-5">
+            <a href="#" className="hc-serif font-semibold text-xl sm:text-2xl flex items-center gap-2 whitespace-nowrap text-[#fff5f7]">
+              <span className="text-[#ed87a5] text-2xl">✦</span>
+              HablaChat
+            </a>
 
-      {/* ─── Header Flag Language Switcher Bar ─── */}
-      <div className="relative z-30 px-6 pt-5 max-w-lg mx-auto flex items-center justify-between">
-        <div className="flex items-center gap-2.5">
-          <div className="w-8 h-8 rounded-xl bg-gradient-to-tr from-rose-500 to-red-600 flex items-center justify-center shadow-lg shadow-rose-500/50 border border-white/20">
-            <Sparkles className="w-4 h-4 text-white drop-shadow-[0_2px_4px_rgba(0,0,0,0.6)]" />
+            <div className="flex items-center gap-2">
+              <button
+                onClick={onOpenAdmin}
+                className="bg-[#241722]/85 hover:border-[#ed87a5] border border-[#49303d] rounded-full px-3 py-1.5 text-xs font-medium flex items-center gap-1.5 transition backdrop-blur-md"
+              >
+                <User className="w-3.5 h-3.5 text-[#ed87a5]" />
+                {s.login}
+              </button>
+
+              <div className="relative flex items-center bg-[#241722]/85 hover:border-[#ed87a5] border border-[#49303d] rounded-full pl-2.5 pr-2 py-1.5 backdrop-blur-md">
+                <Globe className="w-3.5 h-3.5 text-[#ed87a5] mr-1.5 flex-shrink-0" />
+                <select
+                  aria-label="Language"
+                  value={language}
+                  onChange={(e) => setLanguage(e.target.value)}
+                  className="bg-transparent text-xs text-[#fff5f7] focus:outline-none cursor-pointer pr-1 max-w-[130px]"
+                >
+                  {supportedLanguages.map((l) => (
+                    <option key={l.code} value={l.code} className="bg-[#1c131c] text-[#fff5f7]">
+                      {l.name}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            </div>
+          </nav>
+
+          {/* Hero Copy */}
+          <div className="pt-4 pb-6 max-w-[460px]">
+            <h1 className="hc-serif font-medium text-[42px] sm:text-[56px] leading-[1.02] tracking-[-1.5px] text-[#fff5f7] drop-shadow-[0_2px_14px_rgba(0,0,0,0.65)]">
+              <span className="block">{s.h1}</span>
+              <span className="block">{s.h2}</span>
+              <span className="block">{s.h3}</span>
+            </h1>
+
+            <p className="text-sm sm:text-base text-[#e0ced8] leading-relaxed mt-3.5 mb-5 drop-shadow-[0_1px_8px_rgba(0,0,0,0.75)]">
+              {s.sub}
+            </p>
+
+            <div className="flex flex-wrap items-center gap-2.5">
+              <a
+                href="#demo"
+                className="hc-primary rounded-full px-6 py-3 text-sm sm:text-base inline-flex items-center gap-1.5 transition active:scale-95"
+              >
+                {s.demo}
+                <ChevronRight className="w-4 h-4" />
+              </a>
+              <button
+                onClick={onGetStarted}
+                className="hc-outline rounded-full px-5 py-3 text-xs sm:text-sm font-semibold inline-flex items-center gap-1 transition active:scale-95"
+              >
+                {s.getStarted} · £{weeklyCharge || '75'}{s.perWeek}
+              </button>
+            </div>
           </div>
-          <span className="font-extrabold text-sm text-depth-white tracking-tight">HablaChat</span>
+
+          {/* Embedded Glass Inbox Card */}
+          <div className="rounded-2xl border border-[#49303d] bg-[#1c131c]/85 backdrop-blur-md p-4 sm:p-5 shadow-[0_24px_60px_rgba(0,0,0,0.65)]">
+            {/* Card Header */}
+            <div className="flex items-center justify-between gap-2 pb-3 border-b border-[#49303d]/60">
+              <div className="hc-serif text-base sm:text-lg font-semibold flex items-center gap-1.5 text-[#fff5f7]">
+                <span className="text-[#ed87a5]">✦</span> HablaChat
+              </div>
+              <span className="inline-flex items-center gap-1.5 text-[11px] sm:text-xs border border-[#526e5c] bg-[#264332]/40 text-[#b9efc8] rounded-full px-2.5 py-1 whitespace-nowrap">
+                <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse" />
+                {s.monitor}
+              </span>
+            </div>
+
+            {/* Inbox Sub-header */}
+            <div className="flex items-center justify-between gap-2 py-3">
+              <div className="flex items-center gap-2 text-sm font-semibold text-[#fff5f7]">
+                <Mail className="w-4 h-4 text-[#bfb0b9]" />
+                {s.inbox}
+              </div>
+              <a
+                href="#demo"
+                className="inline-flex items-center gap-1.5 text-[11px] sm:text-xs border border-[#a75b75] bg-[#351e2b]/80 hover:border-[#ed87a5] text-[#f5a9bf] rounded-lg px-2.5 py-1.5 transition"
+              >
+                <User className="w-3.5 h-3.5" />
+                {s.take}
+              </a>
+            </div>
+
+            {/* Conversation Rows */}
+            <div className="divide-y divide-[#4d303e]/60">
+              {s.previewRows.map((row) => (
+                <a
+                  key={row.name}
+                  href="#demo"
+                  className="flex items-center gap-3 py-3 hover:bg-[#2a1825]/50 rounded-lg px-1 transition"
+                >
+                  <div className="w-9 h-9 rounded-full bg-[#382330] border border-[#573847] flex items-center justify-center font-semibold text-sm text-[#fff5f7] flex-shrink-0">
+                    {row.name[0]}
+                  </div>
+                  <div className="min-w-0 flex-1">
+                    <div className="text-sm font-semibold text-[#fff5f7] leading-tight">{row.name}</div>
+                    <div className="flex items-center gap-1 text-xs text-[#c8b8c1] truncate mt-0.5">
+                      <span className="truncate">{row.msg}</span>
+                      <CheckCheck className="w-3.5 h-3.5 text-[#bfb0b9] flex-shrink-0" />
+                    </div>
+                  </div>
+                  <div className="flex flex-col items-end gap-1 flex-shrink-0">
+                    <span className="text-[11px] text-[#b9a8b2]">{row.time}</span>
+                    <span className="w-2 h-2 rounded-full bg-[#ed87a5]" />
+                  </div>
+                </a>
+              ))}
+            </div>
+          </div>
+
+          {/* 3 Compact Feature Tiles below Inbox Card */}
+          <div className="grid grid-cols-3 gap-2.5 mt-4">
+            <div className="hc-tile p-3.5 sm:p-4 text-center flex flex-col items-center justify-center">
+              <Shield className="w-5 h-5 text-[#ed87a5] mb-2" />
+              <div className="text-[11px] sm:text-xs font-medium text-[#fff5f7] leading-snug">{s.privacy}</div>
+            </div>
+            <div className="hc-tile p-3.5 sm:p-4 text-center flex flex-col items-center justify-center">
+              <User className="w-5 h-5 text-[#ed87a5] mb-2" />
+              <div className="text-[11px] sm:text-xs font-medium text-[#fff5f7] leading-snug">{s.control}</div>
+            </div>
+            <div className="hc-tile p-3.5 sm:p-4 text-center flex flex-col items-center justify-center">
+              <Globe className="w-5 h-5 text-[#ed87a5] mb-2" />
+              <div className="text-[11px] sm:text-xs font-medium text-[#fff5f7] leading-snug">{s.language}</div>
+            </div>
+          </div>
         </div>
+      </section>
 
-        {/* Top Bar Actions: Manager Login & Flag Selector */}
-        <div className="flex items-center gap-2">
-          <button
-            onClick={onOpenAdmin}
-            className="bg-red-950/40 hover:bg-red-900/60 border border-red-800/60 text-red-300 hover:text-white px-3 py-1.5 rounded-full text-xs font-bold transition active:scale-95 flex items-center gap-1.5"
-          >
-            <User className="w-3.5 h-3.5" />
-            Login
-          </button>
+      {/* ─── Interactive Demo Inbox ─── */}
+      <section id="demo" className="py-14 sm:py-20 border-t border-[#33202c]">
+        <div className="max-w-[960px] mx-auto px-5 sm:px-6">
+          <div className="text-xs tracking-[2.2px] font-semibold uppercase text-[#ed87a5]">
+            {s.interactive}
+          </div>
+          <h2 className="hc-serif font-medium text-3xl sm:text-4xl leading-[1.1] tracking-[-1px] mt-2 mb-2">
+            {s.demoTitle}
+          </h2>
+          <p className="text-[#bfb0b9] text-sm sm:text-base max-w-2xl">{s.demoDesc}</p>
 
-          {/* Flag Selector Dropdown */}
-          <div className="relative">
-            <button
-              onClick={() => setIsLangOpen(!isLangOpen)}
-              className="bg-slate-900/70 hover:bg-slate-800/90 border border-slate-700/60 px-3.5 py-1.5 rounded-full flex items-center gap-2 text-xs font-semibold shadow-xl backdrop-blur-md transition active:scale-95"
-            >
-              <span className="text-base leading-none">{activeLang.flag}</span>
-              <span className="text-slate-200">{activeLang.label}</span>
-              <ChevronDown className="w-3.5 h-3.5 text-slate-400" />
-            </button>
-
-            {isLangOpen && (
-              <div className="absolute right-0 mt-2 w-40 bg-slate-950/95 border border-slate-700/80 rounded-2xl shadow-2xl p-1.5 z-50 space-y-1 backdrop-blur-xl animate-fade-in-up">
-                {LANGUAGES.map((l) => (
-                  <button
-                    key={l.code}
-                    onClick={() => {
-                      setLang(l.code);
-                      setIsLangOpen(false);
-                    }}
-                    className={`w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-medium transition ${
-                      lang === l.code
-                        ? 'bg-rose-950/80 text-rose-300 font-bold border border-rose-800/60'
-                        : 'text-slate-300 hover:bg-slate-800 hover:text-white'
+          <div className="grid grid-cols-1 md:grid-cols-[1fr_2fr] border border-[#49303d] rounded-3xl bg-[#170f17] overflow-hidden min-h-[520px] mt-6">
+            {/* Inbox Sidebar */}
+            <aside className={`border-b md:border-b-0 md:border-r border-[#49303d] ${mobileOpen ? 'hidden md:block' : 'block'}`}>
+              <div className="p-5">
+                <div className="flex items-center justify-between gap-2">
+                  <h3 className="font-semibold text-base m-0">{s.inbox}</h3>
+                  <span
+                    className={`text-xs rounded-full px-2.5 py-1 border ${
+                      globalActive
+                        ? 'border-[#526e5c] bg-[#264332]/40 text-[#b9efc8]'
+                        : 'text-[#ffcbb4] bg-[#503325] border-[#805342]'
                     }`}
                   >
-                    <span className="text-base leading-none">{l.flag}</span>
-                    <span>{l.label}</span>
+                    {globalActive ? s.active : s.paused}
+                  </span>
+                </div>
+                <input
+                  value={search}
+                  onChange={(e) => setSearch(e.target.value)}
+                  placeholder={s.search}
+                  aria-label="Search"
+                  className="w-full bg-[#100a0e] border border-[#49303d] px-3 py-2.5 text-white rounded-xl mt-4 mb-2 text-sm focus:outline-none focus:border-[#ed87a5]"
+                />
+                <button
+                  onClick={() => setGlobalActive((g) => !g)}
+                  className="w-full bg-[#241722] hover:border-[#ed87a5] border border-[#49303d] rounded-xl py-2.5 text-sm transition"
+                >
+                  {globalActive ? s.pause : s.resume}
+                </button>
+              </div>
+
+              <div>
+                {filteredContacts.map((c) => {
+                  const lastMsg = c.messages[c.messages.length - 1];
+                  const isSelected = currentIdx === c.idx;
+                  return (
+                    <button
+                      key={c.name}
+                      onClick={() => {
+                        setCurrentIdx(c.idx);
+                        setReply('');
+                        setMobileOpen(true);
+                      }}
+                      className={`flex items-center gap-3 w-full text-left border-b border-[#32232e] p-4 transition ${
+                        isSelected ? 'bg-[#33202e] border-l-[3px] border-l-[#ed87a5]' : 'hover:bg-[#241722]/60'
+                      }`}
+                    >
+                      <div className="w-10 h-10 rounded-full bg-[#573847] flex items-center justify-center font-semibold flex-shrink-0">
+                        {c.name[0]}
+                      </div>
+                      <div className="min-w-0 flex-1">
+                        <strong className="block text-sm text-[#fff5f7]">{c.name}</strong>
+                        <small className="block text-xs text-[#bfb0b9] truncate">
+                          {getMsgText(lastMsg)}
+                        </small>
+                        <em className="text-[11px] text-[#ed87a5] not-italic">
+                          {c.channel} · {c.locale.toUpperCase()}
+                        </em>
+                      </div>
+                      {c.attention && (
+                        <small className="text-[11px] text-[#ffcbb4]">{s.attention}</small>
+                      )}
+                    </button>
+                  );
+                })}
+              </div>
+            </aside>
+
+            {/* Chat Panel */}
+            <section className={`flex flex-col min-w-0 ${mobileOpen ? 'flex' : 'hidden md:flex'}`}>
+              <div className="p-4 sm:p-5 border-b border-[#49303d]">
+                <div className="flex items-center justify-between gap-2 flex-wrap">
+                  <button
+                    onClick={() => setMobileOpen(false)}
+                    className="md:hidden bg-[#241722] border border-[#49303d] rounded-xl px-3 py-1.5 text-xs"
+                  >
+                    ← {s.back}
                   </button>
+                  <div className="flex-1 min-w-0">
+                    <h3 className="font-semibold text-base m-0">{currentContact.name}</h3>
+                    <p className="text-xs text-[#bfb0b9] m-0">
+                      {currentContact.channel} · {currentContact.locale.toUpperCase()} · {s.demoChannel}
+                    </p>
+                  </div>
+                  <button
+                    onClick={handleToggleTakeover}
+                    className="hc-outline rounded-xl px-3.5 py-2 text-xs sm:text-sm font-medium transition"
+                  >
+                    {currentContact.manual || currentContact.attention ? s.resumeAi : s.take}
+                  </button>
+                </div>
+
+                <p className="text-xs text-[#e0ced8] mt-3 mb-2">
+                  {currentContact.attention ? s.attention : running ? s.status : s.manual}
+                </p>
+
+                <button
+                  onClick={() => setTranslated((v) => !v)}
+                  className="bg-[#241722] hover:border-[#ed87a5] border border-[#49303d] rounded-xl px-3 py-1.5 text-xs transition"
+                >
+                  {translated ? s.translateOn : s.translateOff}
+                </button>
+              </div>
+
+              <div className="flex flex-col gap-3.5 p-5 min-h-[250px] max-h-[360px] overflow-y-auto flex-1">
+                {currentContact.messages.map((m, i) => (
+                  <div
+                    key={i}
+                    className={`px-4 py-3 rounded-2xl max-w-[84%] text-sm ${
+                      m.who === 'contact'
+                        ? 'bg-[#2a202c] self-start'
+                        : 'bg-[#4d2b42] self-end'
+                    }`}
+                  >
+                    <div>{getMsgText(m)}</div>
+                    <small className="block text-[11px] text-[#b9a8b2] mt-1">
+                      {s[m.who]}
+                    </small>
+                  </div>
                 ))}
               </div>
-            )}
-          </div>
-        </div>
-      </div>
 
-      {/* ─── Hero Section ─── */}
-      <section className="relative px-6 pt-8 pb-6 text-center max-w-lg mx-auto z-10">
-        {/* Headline */}
-        <h1 className="relative z-10 text-3xl sm:text-4xl font-extrabold tracking-tight leading-tight mb-3">
-          <span className="text-depth-white block">{t.heroBadge}</span>
-          <span className="text-glow-red block font-black">{t.heroTitle}</span>
-        </h1>
+              <div className="p-4 sm:p-5 border-t border-[#49303d]">
+                {running ? (
+                  <div className="text-sm text-[#e0ced8] mb-3">{s.watch}</div>
+                ) : (
+                  <div className="mb-3">
+                    <textarea
+                      value={reply}
+                      onChange={(e) => setReply(e.target.value)}
+                      placeholder={s.write}
+                      className="w-full bg-[#100a0e] text-white border border-[#49303d] rounded-xl p-3 min-h-[72px] text-sm focus:outline-none focus:border-[#ed87a5]"
+                    />
+                    <button
+                      onClick={handleSend}
+                      className="hc-primary rounded-xl px-4 py-2 text-sm mt-2 transition"
+                    >
+                      {s.send}
+                    </button>
+                  </div>
+                )}
 
-        <p className="relative z-10 text-slate-300 text-xs sm:text-sm leading-relaxed mb-6 max-w-sm mx-auto drop-shadow-[0_2px_4px_rgba(0,0,0,0.8)]">
-          {t.heroSub}
-        </p>
-      </section>
-
-      {/* ─── 3 Glassmorphism Feature Cards ─── */}
-      <section className="px-4 pb-10 max-w-lg mx-auto relative z-10">
-        <div className="grid grid-cols-3 gap-3">
-          {/* Card 1 */}
-          <div className="glass-3d-card rounded-2xl p-3 text-center flex flex-col items-center justify-center min-h-[110px] relative overflow-hidden group">
-            <div className="absolute top-0 right-0 w-10 h-10 bg-white/20 blur-md pointer-events-none rounded-full" />
-            <MessageSquare className="w-6 h-6 text-white mb-2 flex-shrink-0 drop-shadow-[0_4px_8px_rgba(0,0,0,0.6)] group-hover:scale-110 transition-transform" />
-            <h3 className="font-extrabold text-[11px] text-white leading-tight drop-shadow-[0_2px_4px_rgba(0,0,0,0.8)]">{t.feature1Title}</h3>
-          </div>
-
-          {/* Card 2 */}
-          <div className="glass-3d-card rounded-2xl p-3 text-center flex flex-col items-center justify-center min-h-[110px] relative overflow-hidden group">
-            <div className="absolute top-0 right-0 w-10 h-10 bg-white/20 blur-md pointer-events-none rounded-full" />
-            <Calendar className="w-6 h-6 text-white mb-2 flex-shrink-0 drop-shadow-[0_4px_8px_rgba(0,0,0,0.6)] group-hover:scale-110 transition-transform" />
-            <h3 className="font-extrabold text-[11px] text-white leading-tight drop-shadow-[0_2px_4px_rgba(0,0,0,0.8)]">{t.feature2Title}</h3>
-          </div>
-
-          {/* Card 3 */}
-          <div className="glass-3d-card rounded-2xl p-3 text-center flex flex-col items-center justify-center min-h-[110px] relative overflow-hidden group">
-            <div className="absolute top-0 right-0 w-10 h-10 bg-white/20 blur-md pointer-events-none rounded-full" />
-            <ListChecks className="w-6 h-6 text-white mb-2 flex-shrink-0 drop-shadow-[0_4px_8px_rgba(0,0,0,0.6)] group-hover:scale-110 transition-transform" />
-            <h3 className="font-extrabold text-[11px] text-white leading-tight drop-shadow-[0_2px_4px_rgba(0,0,0,0.8)]">{t.feature3Title}</h3>
+                <div className="flex flex-wrap gap-2.5">
+                  <button
+                    onClick={handleSimulate}
+                    className="bg-[#241722] hover:border-[#ed87a5] border border-[#49303d] rounded-xl px-3.5 py-2 text-xs sm:text-sm transition"
+                  >
+                    {s.simulate}
+                  </button>
+                  <button
+                    onClick={handleSensitive}
+                    className="bg-[#241722] hover:border-[#ed87a5] border border-[#49303d] rounded-xl px-3.5 py-2 text-xs sm:text-sm transition"
+                  >
+                    {s.sensitive}
+                  </button>
+                </div>
+                <div className="text-xs text-[#bfb0b9] mt-2.5">{s.sim}</div>
+              </div>
+            </section>
           </div>
         </div>
       </section>
 
-      {/* ─── How It Works (Exact Mockup Stepper) ─── */}
-      <section className="px-4 pb-12 max-w-lg mx-auto relative z-10">
-        <h2 className="text-center text-lg font-extrabold text-depth-white mb-8 tracking-wide">{t.howItWorks}</h2>
+      {/* ─── How It Works (01 / 02 / 03) ─── */}
+      <section className="py-14 sm:py-16 border-t border-[#33202c]">
+        <div className="max-w-[960px] mx-auto px-5 sm:px-6">
+          <div className="text-xs tracking-[2.2px] font-semibold uppercase text-[#ed87a5]">
+            {s.howTag}
+          </div>
+          <h2 className="hc-serif font-medium text-3xl sm:text-4xl leading-[1.1] tracking-[-1px] mt-2 mb-8">
+            {s.howTitle}
+          </h2>
 
-        <div className="relative">
-          {/* Horizontal Laser Connecting Line */}
-          <div className="absolute top-6 left-12 right-12 laser-beam-line pointer-events-none hidden sm:block" />
-
-          <div className="grid grid-cols-3 gap-2 relative z-10 text-center">
-            {/* Step 1 */}
-            <div className="flex flex-col items-center">
-              <div className="w-12 h-12 rounded-full glass-sphere flex items-center justify-center mb-3">
-                <User className="w-5.5 h-5.5 text-white drop-shadow-[0_2px_4px_rgba(0,0,0,0.8)]" />
-              </div>
-              <h4 className="font-extrabold text-xs text-white leading-tight mb-1 drop-shadow-[0_2px_4px_rgba(0,0,0,0.8)]">{t.step1Title}</h4>
-              <p className="text-[10px] text-slate-300 leading-snug max-w-[100px] mx-auto drop-shadow-[0_1px_2px_rgba(0,0,0,0.8)]">{t.step1Desc}</p>
-            </div>
-
-            {/* Step 2 */}
-            <div className="flex flex-col items-center">
-              <div className="w-12 h-12 rounded-full glass-sphere flex items-center justify-center mb-3">
-                <Wrench className="w-5.5 h-5.5 text-white drop-shadow-[0_2px_4px_rgba(0,0,0,0.8)]" />
-              </div>
-              <h4 className="font-extrabold text-xs text-white leading-tight mb-1 drop-shadow-[0_2px_4px_rgba(0,0,0,0.8)]">{t.step2Title}</h4>
-              <p className="text-[10px] text-slate-300 leading-snug max-w-[100px] mx-auto drop-shadow-[0_1px_2px_rgba(0,0,0,0.8)]">{t.step2Desc}</p>
-            </div>
-
-            {/* Step 3 */}
-            <div className="flex flex-col items-center">
-              <div className="w-12 h-12 rounded-full glass-sphere flex items-center justify-center mb-3">
-                <Rocket className="w-5.5 h-5.5 text-white drop-shadow-[0_2px_4px_rgba(0,0,0,0.8)]" />
-              </div>
-              <h4 className="font-extrabold text-xs text-white leading-tight mb-1 drop-shadow-[0_2px_4px_rgba(0,0,0,0.8)]">{t.step3Title}</h4>
-              <p className="text-[10px] text-slate-300 leading-snug max-w-[100px] mx-auto drop-shadow-[0_1px_2px_rgba(0,0,0,0.8)]">{t.step3Desc}</p>
-            </div>
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
+            <article className="border-t border-[#805365] pt-5">
+              <span className="hc-serif text-4xl text-[#ed87a5]">01</span>
+              <h3 className="text-lg font-semibold mt-2 mb-1">{s.step1}</h3>
+              <p className="text-sm text-[#bfb0b9]">{s.step1d}</p>
+            </article>
+            <article className="border-t border-[#805365] pt-5">
+              <span className="hc-serif text-4xl text-[#ed87a5]">02</span>
+              <h3 className="text-lg font-semibold mt-2 mb-1">{s.step2}</h3>
+              <p className="text-sm text-[#bfb0b9]">{s.step2d}</p>
+            </article>
+            <article className="border-t border-[#805365] pt-5">
+              <span className="hc-serif text-4xl text-[#ed87a5]">03</span>
+              <h3 className="text-lg font-semibold mt-2 mb-1">{s.step3}</h3>
+              <p className="text-sm text-[#bfb0b9]">{s.step3d}</p>
+            </article>
           </div>
         </div>
       </section>
 
-      {/* ─── Pricing CTA Card ─── */}
-      <section className="px-5 pb-16 max-w-lg mx-auto relative z-10">
-        <div className="cta-3d-card p-6 rounded-3xl text-center relative overflow-hidden">
-          <div className="flex items-center justify-center gap-2 mb-2">
-            <Sparkles className="w-5 h-5 text-rose-400 drop-shadow-[0_0_8px_rgba(244,63,94,0.8)]" />
-            <h3 className="font-extrabold text-lg text-depth-white">{t.readyTitle}</h3>
-          </div>
-
-          <div className="mb-6">
-            <span className="text-4xl font-black text-depth-white">
-              £{weeklyCharge || '75'}
-            </span>
-            <span className="text-slate-400 text-sm font-medium">/week</span>
-          </div>
-
+      {/* ─── Final CTA ─── */}
+      <section
+        className="py-16 border-t border-[#33202c] text-center"
+        style={{ background: 'radial-gradient(ellipse at center, #3a1a2c, transparent 65%)' }}
+      >
+        <div className="max-w-[960px] mx-auto px-5 sm:px-6">
+          <h2 className="hc-serif font-medium text-3xl sm:text-4xl mb-2">{s.end}</h2>
+          <p className="text-[#bfb0b9] text-sm sm:text-base mb-6">{s.endDesc}</p>
           <button
             onClick={onGetStarted}
-            className="w-full btn-3d-red text-white font-extrabold text-base py-4 rounded-2xl transition-all active:scale-95 text-depth-white"
+            className="hc-primary rounded-full px-8 py-4 text-base transition active:scale-95"
           >
-            {t.getStartedNow}
+            {s.getStarted} · £{weeklyCharge || '75'}{s.perWeek}
           </button>
         </div>
       </section>
 
-      {/* Footer */}
-      <footer className="text-center pb-8 px-6">
-        <p
-          onClick={onOpenAdmin}
-          className="text-slate-500 hover:text-slate-400 text-xs font-medium tracking-wide cursor-pointer transition select-none"
-        >
-          Powered by HablaChat
-        </p>
+      {/* ─── Footer ─── */}
+      <footer className="py-7 border-t border-[#49303d] text-[#bfb0b9]">
+        <div className="max-w-[960px] mx-auto px-5 sm:px-6 flex items-center justify-between gap-4 flex-wrap">
+          <a href="#" className="hc-serif font-semibold text-lg flex items-center gap-2 text-[#fff5f7]">
+            <span className="text-[#ed87a5]">✦</span> HablaChat
+          </a>
+          <span
+            onClick={onOpenAdmin}
+            className="text-xs cursor-pointer hover:text-[#fff5f7] transition"
+          >
+            {s.footer}
+          </span>
+        </div>
       </footer>
     </div>
   );
