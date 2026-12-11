@@ -4,7 +4,6 @@ import de from './de.json';
 import fr from './fr.json';
 import it from './it.json';
 import pt from './pt.json';
-import ro from './ro.json';
 
 export const dictionaries = {
   en,
@@ -12,8 +11,7 @@ export const dictionaries = {
   de,
   fr,
   it,
-  pt,
-  ro
+  pt
 };
 
 export const SUPPORTED_LANGUAGES = [
@@ -22,6 +20,5 @@ export const SUPPORTED_LANGUAGES = [
   { code: 'pt', name: 'Português (Brasil)', flag: '🇧🇷' },
   { code: 'de', name: 'Deutsch', flag: '🇩🇪' },
   { code: 'fr', name: 'Français', flag: '🇫🇷' },
-  { code: 'it', name: 'Italiano', flag: '🇮🇹' },
-  { code: 'ro', name: 'Română', flag: '🇷🇴' }
+  { code: 'it', name: 'Italiano', flag: '🇮🇹' }
 ];
