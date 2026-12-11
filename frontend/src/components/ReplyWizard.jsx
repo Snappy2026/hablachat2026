@@ -1,14 +1,14 @@
 import React, { useState, useEffect, useRef } from 'react';
 import {
-  Check, Sparkles, ChevronRight, ChevronLeft, Loader2, Camera, X
+  Check, Sparkles, ChevronRight, ChevronLeft, Loader2, Camera, Video, X
 } from 'lucide-react';
 import { useLanguage } from '../context/LanguageContext';
-import { getReplyWizard, saveReplyWizard, uploadPhoto } from '../services/api';
+import { getReplyWizard, saveReplyWizard, uploadPhoto, uploadVideo } from '../services/api';
 
 const WIZARD_COPY = {
   en: {
     title: 'Guided Reply Setup',
-    subtitle: 'Set your rates, arrival rules, vibe, and optional photos in 5 quick steps.',
+    subtitle: 'Set your rates, arrival rules, vibe, entrance video, and optional photos/video in 6 quick steps.',
     stepOf: 'Step',
     next: 'Next',
     back: 'Back',
@@ -17,6 +17,7 @@ const WIZARD_COPY = {
     steps: [
       {
         title: 'What are your rates?',
+        rate15: '15 mins (optional)',
         rate30: '30 mins rate',
         rate60: '1 hour rate',
         rateOvernight: 'Overnight (optional)',
@@ -25,6 +26,7 @@ const WIZARD_COPY = {
       },
       {
         title: 'Where & how do clients arrive?',
+        roadPostcode: 'Road / Postcode',
         door: 'Door / Flat number',
         alertPhone: 'My real phone (for booking SMS alerts)',
         arrival: 'Arrival instructions',
@@ -53,16 +55,23 @@ const WIZARD_COPY = {
         aboutPlaceholder: 'A few words about yourself, your look, languages, or hours…',
       },
       {
-        title: 'Add photos (Optional)',
-        optionalNote: 'Totally optional — skip or tap to add up to 5 photos.',
+        title: 'Building entrance video (How to arrive)',
+        optionalNote: 'Upload a short video showing the building entrance or how to arrive (optional).',
+        addVideo: 'Tap to upload entrance video',
+        uploading: 'Uploading video…',
+      },
+      {
+        title: 'Add photos & video (Optional)',
+        optionalNote: 'Totally optional — add up to 5 photos and/or a short profile video.',
         addPhotos: 'Tap to add photos',
+        addVideo: 'Tap to add optional video',
         uploading: 'Uploading…',
       },
     ],
   },
   es: {
     title: 'Configuración Guiada de Respuestas',
-    subtitle: 'Configura tus tarifas, llegada, estilo y fotos opcionales en 5 pasos rápidos.',
+    subtitle: 'Configura tus tarifas, llegada, estilo, video de entrada y fotos/video opcionales en 6 pasos rápidos.',
     stepOf: 'Paso',
     next: 'Siguiente',
     back: 'Atrás',
@@ -71,6 +80,7 @@ const WIZARD_COPY = {
     steps: [
       {
         title: '¿Cuáles son tus tarifas?',
+        rate15: 'Tarifa 15 min (opcional)',
         rate30: 'Tarifa 30 min',
         rate60: 'Tarifa 1 hora',
         rateOvernight: 'Noche completa (opcional)',
@@ -79,6 +89,7 @@ const WIZARD_COPY = {
       },
       {
         title: '¿Cómo llegan los clientes?',
+        roadPostcode: 'Calle / Código postal',
         door: 'Puerta / Piso',
         alertPhone: 'Mi teléfono real (alertas de reservas por SMS)',
         arrival: 'Instrucciones de llegada',
@@ -107,16 +118,23 @@ const WIZARD_COPY = {
         aboutPlaceholder: 'Unas palabras sobre ti, tu físico, idiomas u horarios…',
       },
       {
-        title: 'Añadir fotos (Opcional)',
-        optionalNote: 'Totalmente opcional — puedes omitir o subir hasta 5 fotos.',
+        title: 'Video de entrada al edificio (Cómo llegar)',
+        optionalNote: 'Sube un video corto mostrando la entrada o cómo llegar (opcional).',
+        addVideo: 'Toca para subir video de entrada',
+        uploading: 'Subiendo video…',
+      },
+      {
+        title: 'Añadir fotos y video (Opcional)',
+        optionalNote: 'Totalmente opcional — sube hasta 5 fotos y/o un video corto de perfil.',
         addPhotos: 'Toca para subir fotos',
+        addVideo: 'Toca para subir video opcional',
         uploading: 'Subiendo…',
       },
     ],
   },
   pt: {
     title: 'Configuração Guiada de Respostas',
-    subtitle: 'Defina seus valores, chegada, estilo e fotos opcionais em 5 passos rápidos.',
+    subtitle: 'Defina seus valores, chegada, estilo, vídeo da entrada e fotos/vídeo opcionais em 6 passos rápidos.',
     stepOf: 'Passo',
     next: 'Próximo',
     back: 'Voltar',
@@ -125,6 +143,7 @@ const WIZARD_COPY = {
     steps: [
       {
         title: 'Quais são seus valores?',
+        rate15: 'Valor 15 min (opcional)',
         rate30: 'Valor 30 min',
         rate60: 'Valor 1 hora',
         rateOvernight: 'Pernoite (opcional)',
@@ -133,6 +152,7 @@ const WIZARD_COPY = {
       },
       {
         title: 'Como os clientes chegam?',
+        roadPostcode: 'Rua / Código postal',
         door: 'Porta / Apartamento',
         alertPhone: 'Meu telefone real (alertas de reserva por SMS)',
         arrival: 'Instruções de chegada',
@@ -161,9 +181,16 @@ const WIZARD_COPY = {
         aboutPlaceholder: 'Fale um pouco sobre você, aparência, idiomas ou horários…',
       },
       {
-        title: 'Adicionar fotos (Opcional)',
-        optionalNote: 'Totalmente opcional — pode pular ou enviar até 5 fotos.',
+        title: 'Vídeo da entrada do prédio (Como chegar)',
+        optionalNote: 'Envie um vídeo curto mostrando a entrada ou como chegar (opcional).',
+        addVideo: 'Toque para enviar vídeo da entrada',
+        uploading: 'Enviando vídeo…',
+      },
+      {
+        title: 'Adicionar fotos e vídeo (Opcional)',
+        optionalNote: 'Totalmente opcional — envie até 5 fotos e/ou um vídeo curto de perfil.',
         addPhotos: 'Toque para enviar fotos',
+        addVideo: 'Toque para enviar vídeo opcional',
         uploading: 'Enviando…',
       },
     ],
@@ -180,15 +207,21 @@ export default function ReplyWizard({ modelName = '', onSaved = () => {}, compac
   const [step, setStep] = useState(0);
   const [saving, setSaving] = useState(false);
   const [uploadingPhoto, setUploadingPhoto] = useState(false);
+  const [uploadingEntranceVideo, setUploadingEntranceVideo] = useState(false);
+  const [uploadingEscortVideo, setUploadingEscortVideo] = useState(false);
   const [savedMsg, setSavedMsg] = useState(false);
   const photoInputRef = useRef(null);
+  const entranceVideoInputRef = useRef(null);
+  const escortVideoInputRef = useRef(null);
 
   const [form, setForm] = useState({
     model_name: modelName || 'Anna',
+    rate_15: '',
     rate_30: '£80',
     rate_60: '£130',
     rate_overnight: '',
     discounts: 'No discounts',
+    road_postcode: '',
     door_number: 'Door 5',
     arrival_note: 'Message when in the street and buzz when at the door.',
     services: ['Incall', 'GFE', 'Massage'],
@@ -198,6 +231,8 @@ export default function ReplyWizard({ modelName = '', onSaved = () => {}, compac
     about_me: '',
     alert_phone: '',
     extra_notes: '',
+    entrance_video_url: '',
+    escort_video_url: '',
     photo_urls: [],
   });
 
@@ -249,6 +284,23 @@ export default function ReplyWizard({ modelName = '', onSaved = () => {}, compac
     } finally {
       setUploadingPhoto(false);
       if (photoInputRef.current) photoInputRef.current.value = '';
+    }
+  };
+
+  const handleVideoUpload = async (e, fieldName, setUploading, inputRef) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setUploading(true);
+    try {
+      const res = await uploadVideo(file);
+      if (res?.url) {
+        setForm((prev) => ({ ...prev, [fieldName]: res.url }));
+      }
+    } catch (err) {
+      console.error('Video upload error:', err);
+    } finally {
+      setUploading(false);
+      if (inputRef.current) inputRef.current.value = '';
     }
   };
 
@@ -330,7 +382,16 @@ export default function ReplyWizard({ modelName = '', onSaved = () => {}, compac
         {/* Step 1: Rates */}
         {step === 0 && (
           <div className="space-y-3">
-            <div className="grid grid-cols-3 gap-2">
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+              <div>
+                <label className="block text-[11px] text-[#bfb0b9] mb-1">{currentStep.rate15}</label>
+                <input
+                  value={form.rate_15}
+                  onChange={(e) => setForm({ ...form, rate_15: e.target.value })}
+                  placeholder="£50"
+                  className={inputClass}
+                />
+              </div>
               <div>
                 <label className="block text-[11px] text-[#bfb0b9] mb-1">{currentStep.rate30}</label>
                 <input
@@ -385,10 +446,19 @@ export default function ReplyWizard({ modelName = '', onSaved = () => {}, compac
           </div>
         )}
 
-        {/* Step 2: Door & Arrival */}
+        {/* Step 2: Road / Postcode, Door & Arrival */}
         {step === 1 && (
           <div className="space-y-3">
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+              <div>
+                <label className="block text-[11px] text-[#bfb0b9] mb-1">{currentStep.roadPostcode}</label>
+                <input
+                  value={form.road_postcode}
+                  onChange={(e) => setForm({ ...form, road_postcode: e.target.value })}
+                  placeholder="Baker Street, NW1 6XE"
+                  className={inputClass}
+                />
+              </div>
               <div>
                 <label className="block text-[11px] text-[#bfb0b9] mb-1">{currentStep.door}</label>
                 <input
@@ -398,15 +468,15 @@ export default function ReplyWizard({ modelName = '', onSaved = () => {}, compac
                   className={inputClass}
                 />
               </div>
-              <div>
-                <label className="block text-[11px] text-[#bfb0b9] mb-1">{currentStep.alertPhone}</label>
-                <input
-                  value={form.alert_phone}
-                  onChange={(e) => setForm({ ...form, alert_phone: e.target.value })}
-                  placeholder="+447..."
-                  className={inputClass}
-                />
-              </div>
+            </div>
+            <div>
+              <label className="block text-[11px] text-[#bfb0b9] mb-1">{currentStep.alertPhone}</label>
+              <input
+                value={form.alert_phone}
+                onChange={(e) => setForm({ ...form, alert_phone: e.target.value })}
+                placeholder="+447..."
+                className={inputClass}
+              />
             </div>
             <div>
               <label className="block text-[11px] text-[#bfb0b9] mb-1.5">{currentStep.arrival}</label>
@@ -554,9 +624,57 @@ export default function ReplyWizard({ modelName = '', onSaved = () => {}, compac
           </div>
         )}
 
-        {/* Step 5: Photos (Optional) */}
+        {/* Step 5: Building Entrance Video (How to arrive) */}
         {step === 4 && (
           <div className="space-y-3">
+            <p className="text-xs text-[#bfb0b9]">{currentStep.optionalNote}</p>
+
+            <input
+              ref={entranceVideoInputRef}
+              type="file"
+              accept="video/mp4,video/quicktime,video/webm,video/mov"
+              onChange={(e) => handleVideoUpload(e, 'entrance_video_url', setUploadingEntranceVideo, entranceVideoInputRef)}
+              className="hidden"
+            />
+
+            {form.entrance_video_url ? (
+              <div className="relative rounded-xl overflow-hidden border border-[#49303d] bg-[#1c131c]">
+                <video
+                  src={form.entrance_video_url}
+                  controls
+                  playsInline
+                  className="w-full max-h-52 object-contain bg-black"
+                />
+                <button
+                  type="button"
+                  onClick={() => setForm((prev) => ({ ...prev, entrance_video_url: '' }))}
+                  className="absolute top-2 right-2 w-7 h-7 rounded-full bg-black/75 text-white flex items-center justify-center hover:bg-rose-600"
+                  aria-label="Remove entrance video"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              </div>
+            ) : (
+              <button
+                type="button"
+                disabled={uploadingEntranceVideo}
+                onClick={() => entranceVideoInputRef.current?.click()}
+                className="w-full py-8 rounded-xl border border-dashed border-[#a75b75] bg-[#241722] hover:border-[#ed87a5] flex flex-col items-center justify-center gap-2 text-xs text-[#f5a9bf] transition"
+              >
+                {uploadingEntranceVideo ? (
+                  <Loader2 className="w-6 h-6 animate-spin text-[#ed87a5]" />
+                ) : (
+                  <Video className="w-6 h-6 text-[#ed87a5]" />
+                )}
+                <span>{uploadingEntranceVideo ? currentStep.uploading : currentStep.addVideo}</span>
+              </button>
+            )}
+          </div>
+        )}
+
+        {/* Step 6: Photos & Video (Optional) */}
+        {step === 5 && (
+          <div className="space-y-4">
             <p className="text-xs text-[#bfb0b9]">{currentStep.optionalNote}</p>
 
             <input
@@ -606,6 +724,47 @@ export default function ReplyWizard({ modelName = '', onSaved = () => {}, compac
                 </button>
               )}
             </div>
+
+            <input
+              ref={escortVideoInputRef}
+              type="file"
+              accept="video/mp4,video/quicktime,video/webm,video/mov"
+              onChange={(e) => handleVideoUpload(e, 'escort_video_url', setUploadingEscortVideo, escortVideoInputRef)}
+              className="hidden"
+            />
+
+            {form.escort_video_url ? (
+              <div className="relative rounded-xl overflow-hidden border border-[#49303d] bg-[#1c131c]">
+                <video
+                  src={form.escort_video_url}
+                  controls
+                  playsInline
+                  className="w-full max-h-48 object-contain bg-black"
+                />
+                <button
+                  type="button"
+                  onClick={() => setForm((prev) => ({ ...prev, escort_video_url: '' }))}
+                  className="absolute top-2 right-2 w-7 h-7 rounded-full bg-black/75 text-white flex items-center justify-center hover:bg-rose-600"
+                  aria-label="Remove profile video"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              </div>
+            ) : (
+              <button
+                type="button"
+                disabled={uploadingEscortVideo}
+                onClick={() => escortVideoInputRef.current?.click()}
+                className="w-full py-4 rounded-xl border border-dashed border-[#a75b75] bg-[#241722] hover:border-[#ed87a5] flex items-center justify-center gap-2 text-xs text-[#f5a9bf] transition"
+              >
+                {uploadingEscortVideo ? (
+                  <Loader2 className="w-4 h-4 animate-spin text-[#ed87a5]" />
+                ) : (
+                  <Video className="w-4 h-4 text-[#ed87a5]" />
+                )}
+                <span>{uploadingEscortVideo ? currentStep.uploading : currentStep.addVideo}</span>
+              </button>
+            )}
           </div>
         )}
       </div>

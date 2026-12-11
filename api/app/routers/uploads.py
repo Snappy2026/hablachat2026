@@ -13,51 +13,50 @@ router = APIRouter(prefix="/api/uploads", tags=["File Uploads"])
 
 UPLOAD_DIR = "/tmp/uploads/videos" if os.environ.get("VERCEL") == "1" else os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(__file__))), "uploads", "videos")
 MAX_FILE_SIZE = 50 * 1024 * 1024  # 50MB
-ALLOWED_TYPES = {"video/mp4", "video/quicktime", "video/webm", "video/mov"}
+ALLOWED_TYPES = {"video/mp4", "video/quicktime", "video/webm", "video/mov", "video/x-m4v"}
 
 
 @router.post("/video")
-async def upload_video(file: UploadFile = File(...)):
+async def upload_video(file: UploadFile = File(...), db: DBSession = Depends(get_db)):
     """
-    Upload a building entrance video.
-    Accepts MP4, MOV, WebM. Max 50MB.
-    Returns the URL path to the uploaded file.
+    Upload a building entrance or profile video.
+    Accepts MP4, MOV, WebM. Persists in database so it works reliably on Vercel serverless.
     """
-    # Validate content type
-    if file.content_type not in ALLOWED_TYPES:
-        raise HTTPException(
-            status_code=400,
-            detail=f"Invalid file type: {file.content_type}. Allowed: MP4, MOV, WebM"
-        )
+    ext_check = os.path.splitext(file.filename or "")[1].lower()
+    if file.content_type and file.content_type.lower() not in ALLOWED_TYPES:
+        if ext_check not in {".mp4", ".mov", ".webm", ".m4v"}:
+            raise HTTPException(
+                status_code=400,
+                detail=f"Invalid file type: {file.content_type}. Allowed: MP4, MOV, WebM"
+            )
 
-    # Read file and check size
     contents = await file.read()
     if len(contents) > MAX_FILE_SIZE:
         raise HTTPException(
             status_code=400,
-            detail=f"File too large. Maximum size is 50MB."
+            detail="File too large. Maximum size is 50MB."
         )
 
-    # Generate unique filename
-    ext = os.path.splitext(file.filename or "video.mp4")[1] or ".mp4"
+    ext = ext_check or ".mp4"
     unique_name = f"{uuid.uuid4().hex}{ext}"
+    ctype = file.content_type or "video/mp4"
 
-    # Ensure upload directory exists
-    os.makedirs(UPLOAD_DIR, exist_ok=True)
+    media = MediaFile(
+        filename=unique_name,
+        content_type=ctype,
+        data_base64=base64.b64encode(contents).decode("ascii"),
+    )
+    db.add(media)
+    db.commit()
 
-    # Save file
-    file_path = os.path.join(UPLOAD_DIR, unique_name)
-    with open(file_path, "wb") as f:
-        f.write(contents)
-
-    url = f"/uploads/videos/{unique_name}"
-    logger.info(f"Video uploaded: {unique_name} ({len(contents)} bytes)")
+    url = f"/api/uploads/file/{unique_name}"
+    logger.info(f"Video saved to DB: {unique_name} ({len(contents)} bytes)")
 
     return {
         "url": url,
         "filename": unique_name,
         "size": len(contents),
-        "content_type": file.content_type
+        "content_type": ctype
     }
 
 

@@ -80,10 +80,12 @@ def update_settings(payload: SettingsUpdate, db: DBSession = Depends(get_db)):
 
 DEFAULT_WIZARD_DATA = {
     "model_name": "Anna",
+    "rate_15": "",
     "rate_30": "£80",
     "rate_60": "£130",
     "rate_overnight": "",
     "discounts": "No discounts (only in person for 1h+)",
+    "road_postcode": "",
     "door_number": "Door 5",
     "arrival_note": "Message me when you are in the street and buzz when you get to the door.",
     "services": ["Incall", "GFE", "Massage"],
@@ -92,16 +94,21 @@ DEFAULT_WIZARD_DATA = {
     "signoff": "thanks babe x",
     "about_me": "",
     "alert_phone": "",
-    "extra_notes": ""
+    "extra_notes": "",
+    "entrance_video_url": "",
+    "escort_video_url": "",
+    "photo_urls": []
 }
 
 
 def build_prompt_from_wizard(data: dict) -> str:
     name = data.get("model_name") or "Anna"
+    rate_15 = (data.get("rate_15") or "").strip()
     rate_30 = data.get("rate_30") or "£80"
     rate_60 = data.get("rate_60") or "£130"
     rate_overnight = data.get("rate_overnight") or ""
     discounts = data.get("discounts") or "No discounts"
+    road_postcode = (data.get("road_postcode") or "").strip()
     door = data.get("door_number") or "Door 5"
     arrival = data.get("arrival_note") or "Just buzz when you get to the door."
     services = ", ".join(data.get("services") or []) or "Standard companionship & massage"
@@ -117,9 +124,17 @@ def build_prompt_from_wizard(data: dict) -> str:
         "polite": "Warm, polite, discreet, and feminine text message style."
     }.get(style, "Warm, casual, flirty, direct text message style.")
 
-    rates_line = f"30 mins ({rate_30}), 60 mins ({rate_60})"
+    rate_parts = []
+    if rate_15:
+        rate_parts.append(f"15 mins ({rate_15})")
+    rate_parts.append(f"30 mins ({rate_30})")
+    rate_parts.append(f"60 mins ({rate_60})")
     if rate_overnight:
-        rates_line += f", Overnight ({rate_overnight})"
+        rate_parts.append(f"Overnight ({rate_overnight})")
+    rates_line = ", ".join(rate_parts)
+
+    location_parts = [p for p in [road_postcode, door] if p]
+    location_line = " - ".join(location_parts) if location_parts else door
 
     return f"""You are replying directly to your client on WhatsApp/SMS as an independent model ({name}).
 
@@ -133,7 +148,7 @@ STRICT PERSONA RULES:
 MY DETAILS & RULES:
 - **Rates:** {rates_line}
 - **Discounts:** {discounts}
-- **Arrival / Door:** {door}. {arrival}
+- **Arrival / Location & Door:** {location_line}. {arrival}
 - **Services Offered:** {services}
 - **Boundaries / Hard Limits (ONLY decline these; all other extras/kinks are OK by default):** {boundaries}
 {f'- **Personal Knowledge Base (About Me & My Vibe):** {about_me}' if about_me else ''}
@@ -188,11 +203,14 @@ def save_reply_wizard(payload: dict, db: DBSession = Depends(get_db)):
         "polite": "Polite & Discreet"
     }
     set_db_setting(db, "tone", tone_map.get(merged.get("style", "flirty"), "Flirty & Warm (Hi babe x)"))
-    if isinstance(payload.get("photo_urls"), list) and len(payload["photo_urls"]) > 0:
+    if isinstance(payload.get("photo_urls"), list) or "entrance_video_url" in payload:
         try:
             active_client = db.query(Client).filter(Client.status == "active").order_by(Client.id.desc()).first()
             if active_client:
-                active_client.photo_urls = json.dumps(payload["photo_urls"][:5])
+                if isinstance(payload.get("photo_urls"), list):
+                    active_client.photo_urls = json.dumps(payload["photo_urls"][:5])
+                if "entrance_video_url" in payload:
+                    active_client.entrance_video_url = payload.get("entrance_video_url") or ""
                 db.commit()
         except Exception:
             db.rollback()

@@ -1,9 +1,10 @@
 import React from 'react';
-import { Globe, LogOut } from 'lucide-react';
+import { LogOut } from 'lucide-react';
 import { useLanguage } from '../context/LanguageContext';
 
 export default function Navbar({ isConnected, onViewLanding, onOpenSimulator, onOpenInstallPrompt, onLogout }) {
   const { language, setLanguage, t, supportedLanguages } = useLanguage();
+  const currentLang = supportedLanguages.find((l) => l.code === language) || supportedLanguages[0];
 
   return (
     <header className="sticky top-0 z-40 glass-panel border-b border-[#49303d] px-4 py-3">
@@ -35,17 +36,20 @@ export default function Navbar({ isConnected, onViewLanding, onOpenSimulator, on
 
         {/* Action Buttons & Language Selector */}
         <div className="flex items-center gap-2">
-          {/* Language Selector Dropdown */}
+          {/* Language Selector Dropdown with Flags */}
           <div className="flex items-center gap-1.5 bg-[#241722] border border-[#49303d] hover:border-[#ed87a5] rounded-full px-2.5 py-1.5 text-xs text-[#fff5f7] transition">
-            <Globe className="w-3.5 h-3.5 text-[#ed87a5] flex-shrink-0" />
+            <span className="text-sm leading-none flex-shrink-0" aria-hidden="true">
+              {currentLang?.flag}
+            </span>
             <select
               value={language}
               onChange={(e) => setLanguage(e.target.value)}
-              className="bg-transparent text-xs font-medium text-[#fff5f7] focus:outline-none cursor-pointer max-w-[130px]"
+              aria-label="Language"
+              className="bg-transparent text-xs font-medium text-[#fff5f7] focus:outline-none cursor-pointer max-w-[140px]"
             >
               {supportedLanguages.map((lang) => (
                 <option key={lang.code} value={lang.code} className="bg-[#1c131c] text-[#fff5f7]">
-                  {lang.name}
+                  {lang.flag} {lang.name}
                 </option>
               ))}
             </select>

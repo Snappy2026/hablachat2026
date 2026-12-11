@@ -119,19 +119,27 @@ async def process_inbound_message(
         role = "assistant" if m.sender in ["bot", "manager"] else "user"
         formatted_history.append({"role": role, "content": m.content})
 
-    # Check uploaded photos (from active Client or reply_wizard_json)
+    # Check uploaded photos & videos (from reply_wizard_json or active Client)
     photo_urls = []
+    entrance_video_url = ""
+    escort_video_url = ""
     try:
         wizard_raw = get_setting(db, "reply_wizard_json", "")
         if wizard_raw:
-            photo_urls = json.loads(wizard_raw).get("photo_urls") or []
+            wizard_obj = json.loads(wizard_raw)
+            photo_urls = wizard_obj.get("photo_urls") or []
+            entrance_video_url = wizard_obj.get("entrance_video_url") or ""
+            escort_video_url = wizard_obj.get("escort_video_url") or ""
     except Exception:
         pass
-    if not photo_urls:
+    if not photo_urls or not entrance_video_url:
         try:
             active_client = db.query(Client).filter(Client.status == "active").order_by(Client.id.desc()).first()
-            if active_client and active_client.photo_urls:
-                photo_urls = json.loads(active_client.photo_urls)
+            if active_client:
+                if not photo_urls and active_client.photo_urls:
+                    photo_urls = json.loads(active_client.photo_urls)
+                if not entrance_video_url and active_client.entrance_video_url:
+                    entrance_video_url = active_client.entrance_video_url
         except Exception:
             pass
 
@@ -211,15 +219,31 @@ async def process_inbound_message(
         db.commit()
         db.refresh(bot_msg)
 
-        # Attach photo on WhatsApp when client asks for a photo/pic (SMS redirects to WhatsApp)
+        # Attach photo or video on WhatsApp when client asks for pics, video, or arrival directions
         photo_keywords = ("photo", "pic", "picture", "selfie", "foto", "imagem", "image")
+        video_keywords = ("video", "vid", "vídeo")
+        arrival_keywords = (
+            "outside", "arrived", "at the door", "entrance", "how to arrive",
+            "directions", "find you", "which door", "afuera", "llegue", "llegué",
+            "puerta", "como llegar", "cheguei", "rua", "entrada", "como chegar"
+        )
+        base_host = os.getenv("PUBLIC_BASE_URL", "https://hablachat2026.vercel.app").rstrip("/")
+        def _abs_url(u: str) -> str:
+            return f"{base_host}{u}" if u.startswith("/") else u
+
         attachments = None
-        if channel == "whatsapp" and photo_urls and any(k in message_body.lower() for k in photo_keywords):
-            base_host = os.getenv("PUBLIC_BASE_URL", "https://hablachat2026.vercel.app").rstrip("/")
-            first_photo = photo_urls[0]
-            if first_photo.startswith("/"):
-                first_photo = f"{base_host}{first_photo}"
-            attachments = [first_photo]
+        media_type = "image"
+        msg_lower = message_body.lower()
+        if channel == "whatsapp":
+            if photo_urls and any(k in msg_lower for k in photo_keywords):
+                attachments = [_abs_url(photo_urls[0])]
+                media_type = "image"
+            elif escort_video_url and any(k in msg_lower for k in video_keywords):
+                attachments = [_abs_url(escort_video_url)]
+                media_type = "video"
+            elif entrance_video_url and any(k in msg_lower for k in arrival_keywords):
+                attachments = [_abs_url(entrance_video_url)]
+                media_type = "video"
 
         # Send via WhatsApp (Evolution API) or SMS (httpSMS / Zernio)
         if channel == "whatsapp" and whatsapp_service.is_configured():
@@ -228,7 +252,8 @@ async def process_inbound_message(
                     to_number=session_obj.phone_number,
                     media_url=attachments[0],
                     caption=analysis.reply_text,
-                    instance=wa_instance
+                    instance=wa_instance,
+                    mediatype=media_type
                 )
             else:
                 twilio_sid = whatsapp_service.send_text(
