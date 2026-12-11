@@ -1,22 +1,14 @@
 import React, { useState, useEffect, useRef } from 'react';
 import {
-  Volume2, Mic, MicOff, Check, Sparkles, ChevronRight, ChevronLeft, Loader2, Camera, X
+  Check, Sparkles, ChevronRight, ChevronLeft, Loader2, Camera, X
 } from 'lucide-react';
 import { useLanguage } from '../context/LanguageContext';
-import { getReplyWizard, saveReplyWizard, parseVoiceWizard, uploadPhoto } from '../services/api';
+import { getReplyWizard, saveReplyWizard, uploadPhoto } from '../services/api';
 
 const WIZARD_COPY = {
   en: {
-    speechLang: 'en-GB',
-    title: 'Voice & Guided Reply Setup',
-    subtitle: 'Tap the speaker to listen, or tap the mic to answer by voice.',
-    listen: 'Listen',
-    autoRead: 'Auto-read',
-    speakAll: 'Tap & Speak Everything',
-    speakStep: 'Speak Answer',
-    listening: 'Listening… speak now',
-    processing: 'Understanding your voice…',
-    micUnsupported: 'Voice input is not supported in this browser — you can tap the options or type below.',
+    title: 'Guided Reply Setup',
+    subtitle: 'Set your rates, arrival rules, vibe, and optional photos in 5 quick steps.',
     stepOf: 'Step',
     next: 'Next',
     back: 'Back',
@@ -25,7 +17,6 @@ const WIZARD_COPY = {
     steps: [
       {
         title: 'What are your rates?',
-        spoken: 'Step 1. What are your rates for 30 minutes and 1 hour, and do you allow discounts?',
         rate30: '30 mins rate',
         rate60: '1 hour rate',
         rateOvernight: 'Overnight (optional)',
@@ -34,7 +25,6 @@ const WIZARD_COPY = {
       },
       {
         title: 'Where & how do clients arrive?',
-        spoken: 'Step 2. What is your door or flat number, and what should clients do when they arrive outside?',
         door: 'Door / Flat number',
         alertPhone: 'My real phone (for booking SMS alerts)',
         arrival: 'Arrival instructions',
@@ -46,14 +36,12 @@ const WIZARD_COPY = {
       },
       {
         title: 'Services & boundaries',
-        spoken: 'Step 3. Tap the services you offer and tell me any hard limits or boundaries.',
         servicesLabel: 'Tap what you offer',
         boundariesLabel: 'Your boundaries / limits',
         boundaryPresets: ['Protected only', 'No bareback', 'No rush / respectful only', 'Deposit for outcalls'],
       },
       {
         title: 'How do you like to text?',
-        spoken: 'Step 4. Choose how your texts should sound and how you sign off.',
         styles: [
           { id: 'flirty', label: 'Flirty & Warm', example: '"Yes babe I’m free! thanks babe x"' },
           { id: 'direct', label: 'Short & Direct', example: '"Yes I’m free at 7pm. Door 5 x"' },
@@ -62,11 +50,10 @@ const WIZARD_COPY = {
         signoffLabel: 'Sign-off',
         signoffPresets: ['thanks babe x', 'x', 'xx', 'babe x'],
         aboutLabel: 'About me & my vibe (AI knowledge base)',
-        aboutPlaceholder: 'Tap & speak a few words about yourself, your look, languages, or hours…',
+        aboutPlaceholder: 'A few words about yourself, your look, languages, or hours…',
       },
       {
         title: 'Add photos (Optional)',
-        spoken: 'Step 5. If you want, tap to add up to 5 photos for clients. This is completely optional.',
         optionalNote: 'Totally optional — skip or tap to add up to 5 photos.',
         addPhotos: 'Tap to add photos',
         uploading: 'Uploading…',
@@ -74,16 +61,8 @@ const WIZARD_COPY = {
     ],
   },
   es: {
-    speechLang: 'es-419',
-    title: 'Configuración por Voz y Guía',
-    subtitle: 'Toca el altavoz para escuchar, o toca el micrófono para responder hablando.',
-    listen: 'Escuchar',
-    autoRead: 'Leer solo',
-    speakAll: 'Toca y Habla Todo',
-    speakStep: 'Responder por Voz',
-    listening: 'Escuchando… habla ahora',
-    processing: 'Entendiendo tu voz…',
-    micUnsupported: 'Tu navegador no soporta voz — puedes tocar las opciones o escribir abajo.',
+    title: 'Configuración Guiada de Respuestas',
+    subtitle: 'Configura tus tarifas, llegada, estilo y fotos opcionales en 5 pasos rápidos.',
     stepOf: 'Paso',
     next: 'Siguiente',
     back: 'Atrás',
@@ -92,7 +71,6 @@ const WIZARD_COPY = {
     steps: [
       {
         title: '¿Cuáles son tus tarifas?',
-        spoken: 'Paso 1. ¿Cuánto cobras por 30 minutos y por 1 hora, y haces descuentos?',
         rate30: 'Tarifa 30 min',
         rate60: 'Tarifa 1 hora',
         rateOvernight: 'Noche completa (opcional)',
@@ -101,7 +79,6 @@ const WIZARD_COPY = {
       },
       {
         title: '¿Cómo llegan los clientes?',
-        spoken: 'Paso 2. ¿Cuál es tu número de puerta o piso, y qué debe hacer el cliente al llegar?',
         door: 'Puerta / Piso',
         alertPhone: 'Mi teléfono real (alertas de reservas por SMS)',
         arrival: 'Instrucciones de llegada',
@@ -113,14 +90,12 @@ const WIZARD_COPY = {
       },
       {
         title: 'Servicios y límites',
-        spoken: 'Paso 3. Toca los servicios que ofreces y dime tus límites.',
         servicesLabel: 'Toca lo que ofreces',
         boundariesLabel: 'Tus límites',
         boundaryPresets: ['Siempre con protección', 'Sin natural', 'Trato respetuoso', 'Señal para salidas'],
       },
       {
         title: '¿Cómo te gusta escribir?',
-        spoken: 'Paso 4. Elige el estilo de tus mensajes y cómo te despides.',
         styles: [
           { id: 'flirty', label: 'Cariñosa y Coqueta', example: '"¡Sí amor estoy libre! gracias amor x"' },
           { id: 'direct', label: 'Corta y Directa', example: '"Sí, libre a las 7pm. Puerta 5 x"' },
@@ -129,11 +104,10 @@ const WIZARD_COPY = {
         signoffLabel: 'Despedida',
         signoffPresets: ['gracias amor x', 'besos x', 'x', 'besitos x'],
         aboutLabel: 'Sobre mí y mi estilo (base de conocimiento IA)',
-        aboutPlaceholder: 'Toca y di unas palabras sobre ti, tu físico, idiomas u horarios…',
+        aboutPlaceholder: 'Unas palabras sobre ti, tu físico, idiomas u horarios…',
       },
       {
         title: 'Añadir fotos (Opcional)',
-        spoken: 'Paso 5. Si quieres, toca para subir hasta 5 fotos para tus clientes. Es totalmente opcional.',
         optionalNote: 'Totalmente opcional — puedes omitir o subir hasta 5 fotos.',
         addPhotos: 'Toca para subir fotos',
         uploading: 'Subiendo…',
@@ -141,16 +115,8 @@ const WIZARD_COPY = {
     ],
   },
   pt: {
-    speechLang: 'pt-BR',
-    title: 'Configuração por Voz e Guia',
-    subtitle: 'Toque no alto-falante para ouvir, ou toque no microfone para responder falando.',
-    listen: 'Ouvir',
-    autoRead: 'Ler auto',
-    speakAll: 'Toque e Fale Tudo',
-    speakStep: 'Responder por Voz',
-    listening: 'Ouvindo… pode falar',
-    processing: 'Entendendo sua voz…',
-    micUnsupported: 'Seu navegador não suporta voz — você pode tocar nas opções ou digitar abaixo.',
+    title: 'Configuração Guiada de Respostas',
+    subtitle: 'Defina seus valores, chegada, estilo e fotos opcionais em 5 passos rápidos.',
     stepOf: 'Passo',
     next: 'Próximo',
     back: 'Voltar',
@@ -159,7 +125,6 @@ const WIZARD_COPY = {
     steps: [
       {
         title: 'Quais são seus valores?',
-        spoken: 'Passo 1. Quanto você cobra por 30 minutos e por 1 hora, e você dá desconto?',
         rate30: 'Valor 30 min',
         rate60: 'Valor 1 hora',
         rateOvernight: 'Pernoite (opcional)',
@@ -168,7 +133,6 @@ const WIZARD_COPY = {
       },
       {
         title: 'Como os clientes chegam?',
-        spoken: 'Passo 2. Qual é o número da sua porta ou apartamento, e o que o cliente faz ao chegar?',
         door: 'Porta / Apartamento',
         alertPhone: 'Meu telefone real (alertas de reserva por SMS)',
         arrival: 'Instruções de chegada',
@@ -180,14 +144,12 @@ const WIZARD_COPY = {
       },
       {
         title: 'Serviços e limites',
-        spoken: 'Passo 3. Toque nos serviços que você faz e diga seus limites.',
         servicesLabel: 'Toque no que você oferece',
         boundariesLabel: 'Seus limites',
         boundaryPresets: ['Só com proteção', 'Sem natural', 'Sem pressa / só educados', 'Sinal para saída'],
       },
       {
         title: 'Como você gosta de responder?',
-        spoken: 'Passo 4. Escolha o estilo das suas mensagens e sua assinatura.',
         styles: [
           { id: 'flirty', label: 'Carinhosa e Envolvente', example: '"Sim amor estou livre! obrigada amor x"' },
           { id: 'direct', label: 'Curta e Direta', example: '"Sim, livre às 19h. Porta 5 x"' },
@@ -196,11 +158,10 @@ const WIZARD_COPY = {
         signoffLabel: 'Assinatura',
         signoffPresets: ['obrigada amor x', 'beijos x', 'x', 'bjs x'],
         aboutLabel: 'Sobre mim e meu estilo (base de conhecimento IA)',
-        aboutPlaceholder: 'Toque e fale um pouco sobre você, aparência, idiomas ou horários…',
+        aboutPlaceholder: 'Fale um pouco sobre você, aparência, idiomas ou horários…',
       },
       {
         title: 'Adicionar fotos (Opcional)',
-        spoken: 'Passo 5. Se quiser, toque para adicionar até 5 fotos para os clientes. É totalmente opcional.',
         optionalNote: 'Totalmente opcional — pode pular ou enviar até 5 fotos.',
         addPhotos: 'Toque para enviar fotos',
         uploading: 'Enviando…',
@@ -217,17 +178,9 @@ export default function ReplyWizard({ modelName = '', onSaved = () => {}, compac
   const c = WIZARD_COPY[langKey];
 
   const [step, setStep] = useState(0);
-  const [autoRead, setAutoRead] = useState(false);
-  const [tapToSpeak, setTapToSpeak] = useState(true);
-  const [activeField, setActiveField] = useState(null);
-  const [listeningMode, setListeningMode] = useState(null); // null | 'all' | 'step' | 'field'
-  const [transcript, setTranscript] = useState('');
-  const [parsingVoice, setParsingVoice] = useState(false);
   const [saving, setSaving] = useState(false);
   const [uploadingPhoto, setUploadingPhoto] = useState(false);
   const [savedMsg, setSavedMsg] = useState(false);
-  const [voiceError, setVoiceError] = useState('');
-  const recognitionRef = useRef(null);
   const photoInputRef = useRef(null);
 
   const [form, setForm] = useState({
@@ -262,170 +215,8 @@ export default function ReplyWizard({ modelName = '', onSaved = () => {}, compac
       .catch(() => {});
   }, [modelName]);
 
-  const speakText = (text) => {
-    if (typeof window === 'undefined' || !('speechSynthesis' in window)) return;
-    window.speechSynthesis.cancel();
-    const utter = new SpeechSynthesisUtterance(text);
-    utter.lang = c.speechLang;
-    utter.rate = 0.96;
-    window.speechSynthesis.speak(utter);
-  };
-
-  useEffect(() => {
-    if (autoRead) {
-      speakText(c.steps[step].spoken);
-    }
-    return () => {
-      if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
-        window.speechSynthesis.cancel();
-      }
-    };
-  }, [step, langKey, autoRead]);
-
-  const stopListening = () => {
-    try {
-      recognitionRef.current?.stop();
-    } catch {}
-    setListeningMode(null);
-    setActiveField(null);
-  };
-
-  const startFieldListening = (fieldName) => {
-    setVoiceError('');
-    const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition;
-    if (!SpeechRec) {
-      setVoiceError(c.micUnsupported);
-      return;
-    }
-
-    if (listeningMode === 'field' && activeField === fieldName) {
-      stopListening();
-      return;
-    }
-
-    stopListening();
-
-    const rec = new SpeechRec();
-    rec.lang = c.speechLang;
-    rec.interimResults = false;
-    rec.maxAlternatives = 1;
-    recognitionRef.current = rec;
-    setListeningMode('field');
-    setActiveField(fieldName);
-
-    rec.onresult = (event) => {
-      let spoken = (event.results?.[0]?.[0]?.transcript || '').trim();
-      setTranscript(spoken);
-      setListeningMode(null);
-      setActiveField(null);
-      if (!spoken) return;
-
-      // Format pure numbers in rate fields as £XX
-      if (fieldName.startsWith('rate_')) {
-        const onlyNum = spoken.match(/^\d{2,4}$/);
-        if (onlyNum) spoken = `£${onlyNum[0]}`;
-      }
-      setForm((prev) => ({ ...prev, [fieldName]: spoken }));
-    };
-
-    rec.onerror = () => {
-      setListeningMode(null);
-      setActiveField(null);
-    };
-    rec.onend = () => {
-      setListeningMode(null);
-      setActiveField(null);
-    };
-
-    try {
-      rec.start();
-    } catch {
-      setListeningMode(null);
-      setActiveField(null);
-    }
-  };
-
-  const handleFieldFocus = (fieldName) => {
-    if (tapToSpeak) {
-      startFieldListening(fieldName);
-    }
-  };
-
-  const fieldClass = (fieldName) =>
-    `w-full bg-[#1c131c] border rounded-xl px-3 py-2 text-xs text-[#fff5f7] focus:outline-none transition ${
-      activeField === fieldName
-        ? 'border-[#ed87a5] ring-2 ring-[#ed87a5]/40'
-        : 'border-[#49303d] focus:border-[#ed87a5]'
-    }`;
-
-  const startListening = (mode) => {
-    setVoiceError('');
-    const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition;
-    if (!SpeechRec) {
-      setVoiceError(c.micUnsupported);
-      return;
-    }
-
-    if (listeningMode) {
-      recognitionRef.current?.stop();
-      setListeningMode(null);
-      return;
-    }
-
-    const rec = new SpeechRec();
-    rec.lang = c.speechLang;
-    rec.interimResults = false;
-    rec.maxAlternatives = 1;
-    recognitionRef.current = rec;
-    setListeningMode(mode);
-
-    rec.onresult = async (event) => {
-      const spoken = event.results?.[0]?.[0]?.transcript || '';
-      setTranscript(spoken);
-      setListeningMode(null);
-      if (!spoken.trim()) return;
-
-      if (mode === 'all') {
-        setParsingVoice(true);
-        try {
-          const res = await parseVoiceWizard(spoken, langKey, form.model_name);
-          if (res?.extracted) {
-            setForm((prev) => ({ ...prev, ...res.extracted }));
-          }
-        } catch {
-          setForm((prev) => ({ ...prev, extra_notes: spoken }));
-        } finally {
-          setParsingVoice(false);
-        }
-      } else {
-        // Apply directly to current step
-        if (step === 0) {
-          const nums = spoken.match(/\d{2,4}/g) || [];
-          setForm((prev) => ({
-            ...prev,
-            rate_30: nums[0] ? `£${nums[0]}` : prev.rate_30,
-            rate_60: nums[1] ? `£${nums[1]}` : prev.rate_60,
-            discounts: /no discount|sin descuento|sem desconto/i.test(spoken) ? c.steps[0].discountPresets[0] : prev.discounts,
-          }));
-        } else if (step === 1) {
-          setForm((prev) => ({ ...prev, arrival_note: spoken }));
-        } else if (step === 2) {
-          setForm((prev) => ({ ...prev, boundaries: spoken }));
-        } else if (step === 3) {
-          setForm((prev) => ({ ...prev, signoff: spoken }));
-        }
-      }
-    };
-
-    rec.onerror = () => {
-      setListeningMode(null);
-    };
-    rec.onend = () => {
-      setListeningMode(null);
-    };
-
-    rec.start();
-  };
+  const inputClass =
+    'w-full bg-[#1c131c] border border-[#49303d] rounded-xl px-3 py-2 text-xs text-[#fff5f7] focus:outline-none focus:border-[#ed87a5] transition';
 
   const toggleService = (srv) => {
     setForm((prev) => {
@@ -480,7 +271,7 @@ export default function ReplyWizard({ modelName = '', onSaved = () => {}, compac
 
   return (
     <div className={`rounded-3xl border border-[#49303d] bg-[#1c131c]/90 ${compact ? 'p-4' : 'p-5 sm:p-6'} space-y-4`}>
-      {/* Header + Voice Language Selector */}
+      {/* Header + Language Selector */}
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <h3 className="hc-serif font-semibold text-lg text-[#fff5f7] flex items-center gap-2">
@@ -512,88 +303,6 @@ export default function ReplyWizard({ modelName = '', onSaved = () => {}, compac
         </div>
       </div>
 
-      {/* Quick "Speak Everything" + Speaker Auto-Read Bar */}
-      <div className="flex flex-wrap items-center gap-2 bg-[#100a0e]/70 border border-[#49303d] rounded-2xl p-2.5">
-        <button
-          type="button"
-          onClick={() => startListening('all')}
-          className={`flex-1 min-w-[180px] flex items-center justify-center gap-2 py-2.5 px-3 rounded-xl text-xs font-bold transition ${
-            listeningMode === 'all'
-              ? 'bg-rose-600 text-white animate-pulse'
-              : 'hc-primary'
-          }`}
-        >
-          {parsingVoice ? (
-            <Loader2 className="w-4 h-4 animate-spin" />
-          ) : listeningMode === 'all' ? (
-            <MicOff className="w-4 h-4" />
-          ) : (
-            <Mic className="w-4 h-4" />
-          )}
-          <span>
-            {parsingVoice ? c.processing : listeningMode === 'all' ? c.listening : c.speakAll}
-          </span>
-        </button>
-
-        <button
-          type="button"
-          onClick={() => speakText(currentStep.spoken)}
-          className="bg-[#241722] hover:border-[#ed87a5] border border-[#49303d] text-[#fff5f7] px-3 py-2.5 rounded-xl text-xs font-semibold flex items-center gap-1.5 transition"
-        >
-          <Volume2 className="w-4 h-4 text-[#ed87a5]" />
-          <span>{c.listen}</span>
-        </button>
-
-        <button
-          type="button"
-          onClick={() => setTapToSpeak((v) => !v)}
-          className={`px-3 py-2.5 rounded-xl text-xs font-semibold border transition flex items-center gap-1.5 ${
-            tapToSpeak
-              ? 'bg-[#351e2b] border-[#ed87a5] text-[#fff5f7]'
-              : 'bg-[#241722] border-[#49303d] text-[#bfb0b9]'
-          }`}
-        >
-          <Mic className="w-3.5 h-3.5 text-[#ed87a5]" />
-          <span>{tapToSpeak ? 'Tap Box & Speak: ON' : 'Tap Box & Speak: OFF'}</span>
-        </button>
-
-        <button
-          type="button"
-          onClick={() => setAutoRead((v) => !v)}
-          className={`px-3 py-2.5 rounded-xl text-xs font-semibold border transition ${
-            autoRead
-              ? 'bg-[#351e2b] border-[#ed87a5] text-[#ed87a5]'
-              : 'bg-[#241722] border-[#49303d] text-[#bfb0b9]'
-          }`}
-        >
-          🔊 {c.autoRead}
-        </button>
-      </div>
-
-      {activeField && (
-        <div className="text-xs font-semibold text-[#fff5f7] bg-[#351e2b] border border-[#ed87a5] rounded-xl px-3 py-2 flex items-center justify-between animate-pulse">
-          <span className="flex items-center gap-2">
-            <Mic className="w-3.5 h-3.5 text-[#ed87a5]" />
-            {c.listening}
-          </span>
-          <button type="button" onClick={stopListening} className="text-[11px] underline text-[#f5a9bf]">
-            Stop
-          </button>
-        </div>
-      )}
-
-      {transcript && (
-        <div className="text-[11px] text-[#e0ced8] bg-[#2a202c] border border-[#49303d] rounded-xl px-3 py-2">
-          “{transcript}”
-        </div>
-      )}
-
-      {voiceError && (
-        <div className="text-[11px] text-[#ffcbb4] bg-[#503325]/60 border border-[#805342] rounded-xl px-3 py-2">
-          {voiceError}
-        </div>
-      )}
-
       {/* Step Progress Pills */}
       <div className="flex items-center gap-1.5">
         {c.steps.map((st, idx) => (
@@ -611,26 +320,11 @@ export default function ReplyWizard({ modelName = '', onSaved = () => {}, compac
 
       {/* Active Step Card */}
       <div className="bg-[#100a0e]/60 border border-[#49303d] rounded-2xl p-4 space-y-3">
-        <div className="flex items-center justify-between gap-2">
-          <div>
-            <span className="text-[10px] uppercase tracking-widest text-[#ed87a5] font-semibold">
-              {c.stepOf} {step + 1} / {c.steps.length}
-            </span>
-            <h4 className="font-bold text-sm text-[#fff5f7]">{currentStep.title}</h4>
-          </div>
-
-          <button
-            type="button"
-            onClick={() => startListening('step')}
-            className={`px-3 py-1.5 rounded-full text-xs font-semibold border flex items-center gap-1.5 transition ${
-              listeningMode === 'step'
-                ? 'bg-rose-600 border-rose-400 text-white animate-pulse'
-                : 'bg-[#351e2b] border-[#a75b75] text-[#f5a9bf] hover:border-[#ed87a5]'
-            }`}
-          >
-            <Mic className="w-3.5 h-3.5" />
-            <span>{listeningMode === 'step' ? c.listening : c.speakStep}</span>
-          </button>
+        <div>
+          <span className="text-[10px] uppercase tracking-widest text-[#ed87a5] font-semibold">
+            {c.stepOf} {step + 1} / {c.steps.length}
+          </span>
+          <h4 className="font-bold text-sm text-[#fff5f7]">{currentStep.title}</h4>
         </div>
 
         {/* Step 1: Rates */}
@@ -641,28 +335,25 @@ export default function ReplyWizard({ modelName = '', onSaved = () => {}, compac
                 <label className="block text-[11px] text-[#bfb0b9] mb-1">{currentStep.rate30}</label>
                 <input
                   value={form.rate_30}
-                  onFocus={() => handleFieldFocus('rate_30')}
                   onChange={(e) => setForm({ ...form, rate_30: e.target.value })}
-                  className={fieldClass('rate_30')}
+                  className={inputClass}
                 />
               </div>
               <div>
                 <label className="block text-[11px] text-[#bfb0b9] mb-1">{currentStep.rate60}</label>
                 <input
                   value={form.rate_60}
-                  onFocus={() => handleFieldFocus('rate_60')}
                   onChange={(e) => setForm({ ...form, rate_60: e.target.value })}
-                  className={fieldClass('rate_60')}
+                  className={inputClass}
                 />
               </div>
               <div>
                 <label className="block text-[11px] text-[#bfb0b9] mb-1">{currentStep.rateOvernight}</label>
                 <input
                   value={form.rate_overnight}
-                  onFocus={() => handleFieldFocus('rate_overnight')}
                   onChange={(e) => setForm({ ...form, rate_overnight: e.target.value })}
                   placeholder="£600"
-                  className={fieldClass('rate_overnight')}
+                  className={inputClass}
                 />
               </div>
             </div>
@@ -687,9 +378,8 @@ export default function ReplyWizard({ modelName = '', onSaved = () => {}, compac
               </div>
               <input
                 value={form.discounts}
-                onFocus={() => handleFieldFocus('discounts')}
                 onChange={(e) => setForm({ ...form, discounts: e.target.value })}
-                className={fieldClass('discounts')}
+                className={inputClass}
               />
             </div>
           </div>
@@ -703,20 +393,18 @@ export default function ReplyWizard({ modelName = '', onSaved = () => {}, compac
                 <label className="block text-[11px] text-[#bfb0b9] mb-1">{currentStep.door}</label>
                 <input
                   value={form.door_number}
-                  onFocus={() => handleFieldFocus('door_number')}
                   onChange={(e) => setForm({ ...form, door_number: e.target.value })}
                   placeholder="Door 5"
-                  className={fieldClass('door_number')}
+                  className={inputClass}
                 />
               </div>
               <div>
                 <label className="block text-[11px] text-[#bfb0b9] mb-1">{currentStep.alertPhone}</label>
                 <input
                   value={form.alert_phone}
-                  onFocus={() => handleFieldFocus('alert_phone')}
                   onChange={(e) => setForm({ ...form, alert_phone: e.target.value })}
                   placeholder="+447..."
-                  className={fieldClass('alert_phone')}
+                  className={inputClass}
                 />
               </div>
             </div>
@@ -741,9 +429,8 @@ export default function ReplyWizard({ modelName = '', onSaved = () => {}, compac
               <textarea
                 rows={2}
                 value={form.arrival_note}
-                onFocus={() => handleFieldFocus('arrival_note')}
                 onChange={(e) => setForm({ ...form, arrival_note: e.target.value })}
-                className={fieldClass('arrival_note')}
+                className={inputClass}
               />
             </div>
           </div>
@@ -801,15 +488,14 @@ export default function ReplyWizard({ modelName = '', onSaved = () => {}, compac
               <textarea
                 rows={2}
                 value={form.boundaries}
-                onFocus={() => handleFieldFocus('boundaries')}
                 onChange={(e) => setForm({ ...form, boundaries: e.target.value })}
-                className={fieldClass('boundaries')}
+                className={inputClass}
               />
             </div>
           </div>
         )}
 
-        {/* Step 4: Style & Sign-off */}
+        {/* Step 4: Style, Sign-off & Personal Knowledge Base */}
         {step === 3 && (
           <div className="space-y-3">
             <div className="space-y-2">
@@ -850,9 +536,8 @@ export default function ReplyWizard({ modelName = '', onSaved = () => {}, compac
               </div>
               <input
                 value={form.signoff}
-                onFocus={() => handleFieldFocus('signoff')}
                 onChange={(e) => setForm({ ...form, signoff: e.target.value })}
-                className={fieldClass('signoff')}
+                className={inputClass}
               />
             </div>
 
@@ -861,10 +546,9 @@ export default function ReplyWizard({ modelName = '', onSaved = () => {}, compac
               <textarea
                 rows={3}
                 value={form.about_me}
-                onFocus={() => handleFieldFocus('about_me')}
                 onChange={(e) => setForm({ ...form, about_me: e.target.value })}
                 placeholder={currentStep.aboutPlaceholder}
-                className={fieldClass('about_me')}
+                className={inputClass}
               />
             </div>
           </div>
