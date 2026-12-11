@@ -1,5 +1,6 @@
 import datetime
 import logging
+import re
 from typing import Optional
 from fastapi import APIRouter, Depends, Form, Request, HTTPException
 from sqlalchemy.orm import Session as DBSession
@@ -64,6 +65,38 @@ async def process_inbound_message(
     db.add(client_msg)
     db.commit()
     db.refresh(client_msg)
+
+    # 2b. Detect SMS Verification / OTP Codes — never auto-reply with AI
+    otp_keywords = (
+        "verification code", "verify your", "otp", "one-time", "passcode",
+        "login code", "security code", "confirmation code", "auth code",
+        "do not share", "código de verificación", "código de verificação",
+        "your code is", "tu código es", "seu código é"
+    )
+    lower_body = message_body.lower()
+    code_match = re.search(r"\b(\d{4,8})\b", message_body)
+    is_non_phone_sender = not re.sub(r"[\s+\-()]", "", clean_phone).isdigit() or len(re.sub(r"\D", "", clean_phone)) <= 6
+    if any(k in lower_body for k in otp_keywords) or (is_non_phone_sender and code_match):
+        client_msg.intent = "verification_otp"
+        client_msg.status = "received"
+        db.commit()
+        code_hint = f" (Code: {code_match.group(1)})" if code_match else ""
+        await ws_manager.broadcast("NEW_REVIEW_ITEM", {
+            "session_id": session_obj.id,
+            "client_name": f"🔑 Verification SMS{code_hint}",
+            "phone_number": session_obj.phone_number,
+            "client_message": message_body,
+        })
+        await ws_manager.broadcast("MESSAGE_RECEIVED", {
+            "session_id": session_obj.id,
+            "client_message": message_body,
+            "status": "verification_otp"
+        })
+        return {
+            "status": "verification_otp_captured",
+            "code": code_match.group(1) if code_match else None,
+            "message_id": client_msg.id
+        }
 
     # 3. Fetch Settings
     auto_reply_setting = get_setting(db, "auto_reply_enabled", "true").lower() == "true"
