@@ -9,7 +9,7 @@ from app.database import get_db
 from app.models import Session, Message, ReviewItem, Booking, BotSetting
 from app.schemas import SimulatorRequest
 from app.services.claude_engine import claude_engine
-from app.services.zernio_service import zernio_service
+from app.services.httpsms_service import dispatch_sms
 from app.services.websocket_mgr import ws_manager
 
 logger = logging.getLogger("webhooks_router")
@@ -25,7 +25,8 @@ async def process_inbound_message(
     message_body: str,
     channel: str = "sms",
     client_name: Optional[str] = None,
-    external_msg_id: Optional[str] = None
+    external_msg_id: Optional[str] = None,
+    from_sim_number: Optional[str] = None
 ):
     # Normalize phone number
     clean_phone = phone_number.replace("whatsapp:", "").strip()
@@ -187,10 +188,11 @@ async def process_inbound_message(
         db.commit()
         db.refresh(bot_msg)
 
-        # Send via Zernio
-        twilio_sid = zernio_service.send_message(
+        # Send via httpSMS (or Zernio fallback)
+        twilio_sid = dispatch_sms(
             to_number=session_obj.phone_number,
-            body=analysis.reply_text
+            body=analysis.reply_text,
+            from_number=from_sim_number
         )
         bot_msg.twilio_sid = twilio_sid
         db.commit()
@@ -299,6 +301,41 @@ async def zernio_webhook(
             return {"status": "ok", "result": res}
     except Exception as e:
         logger.error(f"Zernio webhook parse error: {e}")
+    return {"status": "ok"}
+
+
+@router.post("/httpsms")
+async def httpsms_webhook(
+    request: Request,
+    db: DBSession = Depends(get_db)
+):
+    """
+    httpSMS Central SIM Hub Webhook Receiver (message.phone.received).
+    """
+    try:
+        data = await request.json()
+        event_type = data.get("type", "")
+        if event_type and event_type != "message.phone.received":
+            return {"status": "ignored", "event": event_type}
+
+        payload = data.get("data", {})
+        from_num = payload.get("contact") or payload.get("from", "")
+        owner_sim = payload.get("owner") or payload.get("to") or None
+        text_body = payload.get("content") or payload.get("message", "")
+        ext_id = data.get("id") or payload.get("message_id") or None
+
+        if from_num and text_body:
+            res = await process_inbound_message(
+                db=db,
+                phone_number=from_num,
+                message_body=text_body,
+                channel="sms",
+                external_msg_id=ext_id,
+                from_sim_number=owner_sim
+            )
+            return {"status": "ok", "result": res}
+    except Exception as e:
+        logger.error(f"httpSMS webhook parse error: {e}")
     return {"status": "ok"}
 
 @router.post("/simulator")

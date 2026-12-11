@@ -25,6 +25,10 @@ class Settings(BaseSettings):
     ZERNIO_API_KEY: str = os.getenv("ZERNIO_API_KEY", "")
     ZERNIO_BASE_URL: str = os.getenv("ZERNIO_BASE_URL", "https://zernio.com/api/v1")
     ZERNIO_FROM_NUMBER: str = os.getenv("ZERNIO_FROM_NUMBER", "")
+
+    # httpSMS Central SIM Hub Settings
+    HTTPSMS_API_KEY: str = os.getenv("HTTPSMS_API_KEY", "")
+    HTTPSMS_FROM_NUMBER: str = os.getenv("HTTPSMS_FROM_NUMBER", "")
     STRIPE_PUBLISHABLE_KEY: str = os.getenv("STRIPE_PUBLISHABLE_KEY", "pk_live_51SzkD5FBujpvbBXm92Ip2lz7GSeYnQmE62kgp4VFICpKqGBYbHCNEqaBuymgUU1BJtzrfLNXxuom6e9ay2hj6upy00YHFvCIQi")
     STRIPE_SECRET_KEY: str = os.getenv("STRIPE_SECRET_KEY", "")
 
