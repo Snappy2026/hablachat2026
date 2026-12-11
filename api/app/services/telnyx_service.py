@@ -3,6 +3,7 @@ import logging
 import requests
 import uuid
 from app.config import settings
+from app.services.zernio_service import zernio_service
 
 logger = logging.getLogger("telnyx_service")
 
@@ -13,11 +14,17 @@ class TelnyxService:
         self.base_url = "https://api.telnyx.com/v2"
 
     def is_configured(self) -> bool:
+        if zernio_service.is_configured():
+            return True
         return bool(self.api_key and not self.api_key.startswith("your_"))
 
     def search_numbers(self, country_code: str = "GB", limit: int = 10) -> list:
-        """Search Telnyx inventory for instant UK & European mobile lines."""
-        if not self.is_configured():
+        """Search Zernio or Telnyx inventory for instant UK & European mobile lines."""
+        if zernio_service.is_configured():
+            results = zernio_service.search_numbers(country_code=country_code, limit=limit)
+            if results:
+                return results
+        if not self.api_key or self.api_key.startswith("your_"):
             return []
         try:
             url = f"{self.base_url}/available_phone_numbers"
@@ -83,8 +90,10 @@ class TelnyxService:
 
     def purchase_number(self, phone_number: str, webhook_base_url: str = None) -> dict:
         """
-        Purchase a number using Telnyx and assign to the messaging profile.
+        Purchase a number using Zernio (preferred if configured) or Telnyx.
         """
+        if zernio_service.is_configured():
+            return zernio_service.purchase_number(phone_number)
         def _get_webhook_base_url() -> str:
             vercel_url = os.getenv("VERCEL_URL")
             if vercel_url:
@@ -153,8 +162,10 @@ class TelnyxService:
             }
 
     def send_message(self, to_number: str, body: str, from_number: str = None) -> str:
-        """Send SMS via Telnyx API."""
-        if not self.is_configured():
+        """Send SMS via Zernio (if configured) or Telnyx API."""
+        if zernio_service.is_configured():
+            return zernio_service.send_message(to_number=to_number, body=body, from_number=from_number)
+        if not self.api_key or self.api_key.startswith("your_"):
             mock_sid = f"TELNYX_MOCK_{uuid.uuid4().hex[:12]}"
             logger.info(f"[MOCK TELNYX SEND] To: {to_number} | Body: {body}")
             return mock_sid

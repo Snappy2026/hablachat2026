@@ -220,6 +220,44 @@ async def telnyx_webhook(
         logger.error(f"Telnyx webhook parse error: {e}")
     return {"status": "ok"}
 
+
+@router.post("/zernio")
+async def zernio_webhook(
+    request: Request,
+    db: DBSession = Depends(get_db)
+):
+    """
+    Zernio Webhook Receiver for Inbound SMS & Unified Messaging (message.received).
+    """
+    try:
+        data = await request.json()
+        event_type = data.get("event", "")
+        if event_type and event_type != "message.received":
+            return {"status": "ignored", "event": event_type}
+
+        msg = data.get("message", {})
+        if msg.get("direction") == "outgoing":
+            return {"status": "ignored", "reason": "outgoing"}
+
+        sender = msg.get("sender", {})
+        from_num = sender.get("phoneNumber") or sender.get("id") or data.get("from", "")
+        text_body = msg.get("text") or data.get("text", "")
+        platform = msg.get("platform") or "sms"
+        sender_name = sender.get("name") or None
+
+        if from_num and text_body:
+            res = await process_inbound_message(
+                db=db,
+                phone_number=from_num,
+                message_body=text_body,
+                channel=platform,
+                client_name=sender_name
+            )
+            return {"status": "ok", "result": res}
+    except Exception as e:
+        logger.error(f"Zernio webhook parse error: {e}")
+    return {"status": "ok"}
+
 @router.post("/simulator")
 async def simulator_webhook(
     payload: SimulatorRequest,

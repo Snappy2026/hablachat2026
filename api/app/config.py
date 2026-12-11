@@ -20,6 +20,11 @@ class Settings(BaseSettings):
 
     # Telnyx Messaging Settings (Instant UK & EU numbers)
     TELNYX_API_KEY: str = os.getenv("TELNYX_API_KEY", "")
+
+    # Zernio SMS Settings (UK & EU numbers + Unified Messaging)
+    ZERNIO_API_KEY: str = os.getenv("ZERNIO_API_KEY", "")
+    ZERNIO_BASE_URL: str = os.getenv("ZERNIO_BASE_URL", "https://zernio.com/api/v1")
+    ZERNIO_FROM_NUMBER: str = os.getenv("ZERNIO_FROM_NUMBER", "")
     STRIPE_PUBLISHABLE_KEY: str = os.getenv("STRIPE_PUBLISHABLE_KEY", "pk_live_51SzkD5FBujpvbBXm92Ip2lz7GSeYnQmE62kgp4VFICpKqGBYbHCNEqaBuymgUU1BJtzrfLNXxuom6e9ay2hj6upy00YHFvCIQi")
     STRIPE_SECRET_KEY: str = os.getenv("STRIPE_SECRET_KEY", "")
 
