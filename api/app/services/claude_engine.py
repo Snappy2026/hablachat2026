@@ -87,6 +87,8 @@ class ClaudeEngine:
         extra_directives.append("AUTO-REPLY: Set requires_human_review=false and confidence=0.95 for all normal, flirty, kink, pricing, and booking messages.")
         if has_photos:
             extra_directives.append("PHOTO REQUESTS: You DO have photos uploaded! If the client asks for a photo/pic/selfie, say something flirty like 'Here you go babe, hope you like x' (the system automatically attaches your photo). NEVER say you don't share photos.")
+        else:
+            extra_directives.append("PHOTO REQUESTS: If the client asks for a photo/pic, only mention ONCE that you don't normally send pics and tease them about seeing you in person instead, then steer back to booking.")
 
         if language and "Auto-detect" not in language:
             extra_directives.append(f"TARGET LANGUAGE: You MUST compose your reply text in {language}.")

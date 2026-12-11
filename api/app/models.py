@@ -107,3 +107,13 @@ class Client(Base):
     status = Column(String(20), default="active")  # "pending", "active", "cancelled", "suspended"
     created_at = Column(DateTime, default=datetime.datetime.utcnow)
     onboarded_at = Column(DateTime, nullable=True)
+
+
+class MediaFile(Base):
+    __tablename__ = "media_files"
+
+    id = Column(Integer, primary_key=True, index=True)
+    filename = Column(String(255), unique=True, index=True, nullable=False)
+    content_type = Column(String(100), default="image/jpeg")
+    data_base64 = Column(Text, nullable=False)
+    created_at = Column(DateTime, default=datetime.datetime.utcnow)

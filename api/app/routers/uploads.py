@@ -1,12 +1,17 @@
+import base64
 import os
 import uuid
 import logging
-from fastapi import APIRouter, UploadFile, File, HTTPException
+from fastapi import APIRouter, UploadFile, File, HTTPException, Depends, Response
+from sqlalchemy.orm import Session as DBSession
+
+from app.database import get_db
+from app.models import MediaFile
 
 logger = logging.getLogger("uploads_router")
 router = APIRouter(prefix="/api/uploads", tags=["File Uploads"])
 
-UPLOAD_DIR = os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(__file__))), "uploads", "videos")
+UPLOAD_DIR = "/tmp/uploads/videos" if os.environ.get("VERCEL") == "1" else os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(__file__))), "uploads", "videos")
 MAX_FILE_SIZE = 50 * 1024 * 1024  # 50MB
 ALLOWED_TYPES = {"video/mp4", "video/quicktime", "video/webm", "video/mov"}
 
@@ -61,14 +66,12 @@ ALLOWED_PHOTO_TYPES = {"image/jpeg", "image/png", "image/webp", "image/gif", "im
 MAX_PHOTO_SIZE = 15 * 1024 * 1024  # 15MB
 
 @router.post("/photo")
-async def upload_photo(file: UploadFile = File(...)):
+async def upload_photo(file: UploadFile = File(...), db: DBSession = Depends(get_db)):
     """
     Upload a model photo for auto-sending to customers.
-    Accepts JPG, PNG, WebP, GIF. Max 15MB.
-    Returns the URL path to the uploaded file.
+    Persists in database (Supabase/SQLite) so it works reliably on Vercel serverless.
     """
     if file.content_type and file.content_type.lower() not in ALLOWED_PHOTO_TYPES:
-        # Fallback check extension if content type header is generic
         ext_check = os.path.splitext(file.filename or "")[1].lower()
         if ext_check not in {".jpg", ".jpeg", ".png", ".webp", ".gif"}:
             raise HTTPException(
@@ -85,18 +88,31 @@ async def upload_photo(file: UploadFile = File(...)):
 
     ext = os.path.splitext(file.filename or "photo.jpg")[1] or ".jpg"
     unique_name = f"{uuid.uuid4().hex}{ext}"
+    ctype = file.content_type or "image/jpeg"
 
-    os.makedirs(PHOTO_UPLOAD_DIR, exist_ok=True)
-    file_path = os.path.join(PHOTO_UPLOAD_DIR, unique_name)
-    with open(file_path, "wb") as f:
-        f.write(contents)
+    media = MediaFile(
+        filename=unique_name,
+        content_type=ctype,
+        data_base64=base64.b64encode(contents).decode("ascii"),
+    )
+    db.add(media)
+    db.commit()
 
-    url = f"/uploads/photos/{unique_name}"
-    logger.info(f"Model photo uploaded: {unique_name} ({len(contents)} bytes)")
+    url = f"/api/uploads/file/{unique_name}"
+    logger.info(f"Model photo saved to DB: {unique_name} ({len(contents)} bytes)")
 
     return {
         "url": url,
         "filename": unique_name,
         "size": len(contents),
-        "content_type": file.content_type
+        "content_type": ctype
     }
+
+
+@router.get("/file/{filename}")
+def get_uploaded_file(filename: str, db: DBSession = Depends(get_db)):
+    """Serve an uploaded photo from the database."""
+    media = db.query(MediaFile).filter(MediaFile.filename == filename).first()
+    if not media:
+        raise HTTPException(status_code=404, detail="File not found")
+    return Response(content=base64.b64decode(media.data_base64), media_type=media.content_type)
