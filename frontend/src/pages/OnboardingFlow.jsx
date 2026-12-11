@@ -30,10 +30,9 @@ export default function OnboardingFlow({ onComplete, onBack }) {
 
   // Pricing loaded from backend
   const [pricing, setPricing] = useState({
-    independent_weekly: 0.30,
-    independent_monthly: 1.20,
-    agency_weekly: 49.00,
-    agency_monthly: 169.00,
+    independent_weekly: 45.00,
+    independent_monthly: 130.00,
+    agency_monthly: 390.00,
   });
 
   // Step 2 — Payment
@@ -45,10 +44,9 @@ export default function OnboardingFlow({ onComplete, onBack }) {
       .then((d) => {
         if (d) {
           setPricing({
-            independent_weekly: Number(d.independent_weekly ?? d.weekly_charge ?? 0.30),
-            independent_monthly: Number(d.independent_monthly ?? 1.20),
-            agency_weekly: Number(d.agency_weekly ?? 49.00),
-            agency_monthly: Number(d.agency_monthly ?? 169.00),
+            independent_weekly: Number(d.independent_weekly ?? d.weekly_charge ?? 45.00),
+            independent_monthly: Number(d.independent_monthly ?? 130.00),
+            agency_monthly: Number(d.agency_monthly ?? 390.00),
           });
         }
       })
@@ -71,14 +69,6 @@ export default function OnboardingFlow({ onComplete, onBack }) {
       price: pricing.independent_monthly,
       period: '/ month',
       desc: '1 WhatsApp + SMS line · Best value',
-    },
-    {
-      id: 'agency_weekly',
-      group: 'Agency (2–5 Girls)',
-      label: 'Weekly Agency',
-      price: pricing.agency_weekly,
-      period: '/ week',
-      desc: 'Up to 5 profiles · Shared roster',
     },
     {
       id: 'agency_monthly',
@@ -289,7 +279,7 @@ export default function OnboardingFlow({ onComplete, onBack }) {
             {/* Plan Picker */}
             <div className="space-y-2">
               <p className="text-xs font-semibold text-[#f5a9bf]">Choose Your Membership Plan</p>
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
                 {planOptions.map((plan) => {
                   const active = selectedPlan === plan.id;
                   return (

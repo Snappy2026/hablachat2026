@@ -49,15 +49,13 @@ def get_weekly_charge(db: DBSession = Depends(get_db)):
         except Exception:
             return default
 
-    ind_weekly = _num("weekly_charge", 0.30)
-    ind_monthly = _num("independent_monthly", round(ind_weekly * 4, 2))
-    agency_weekly = _num("agency_weekly", 49.00)
-    agency_monthly = _num("agency_monthly", 169.00)
+    ind_weekly = _num("weekly_charge", 45.00)
+    ind_monthly = _num("independent_monthly", 130.00)
+    agency_monthly = _num("agency_monthly", 390.00)
     return {
         "weekly_charge": ind_weekly,
         "independent_weekly": ind_weekly,
         "independent_monthly": ind_monthly,
-        "agency_weekly": agency_weekly,
         "agency_monthly": agency_monthly,
         "currency": "GBP",
         "symbol": "£",
@@ -66,11 +64,10 @@ def get_weekly_charge(db: DBSession = Depends(get_db)):
 
 @router.post("/weekly-charge")
 def update_weekly_charge(payload: dict, db: DBSession = Depends(get_db)):
-    """Master Admin: Set Independent (weekly/monthly) & Agency (2-5 girls weekly/monthly) subscription prices."""
+    """Master Admin: Set Independent (weekly/monthly) & Agency (2-5 girls monthly) subscription prices."""
     mapping = {
         "weekly_charge": payload.get("independent_weekly", payload.get("weekly_charge")),
         "independent_monthly": payload.get("independent_monthly"),
-        "agency_weekly": payload.get("agency_weekly"),
         "agency_monthly": payload.get("agency_monthly"),
     }
     for key, val in mapping.items():

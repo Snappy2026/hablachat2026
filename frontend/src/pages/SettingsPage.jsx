@@ -31,10 +31,9 @@ export default function SettingsPage() {
   const [passcodeSaved, setPasscodeSaved] = useState(false);
   const [clientList, setClientList] = useState([]);
   const [searchTerm, setSearchTerm] = useState('');
-  const [indWeeklyPrice, setIndWeeklyPrice] = useState('0.30');
-  const [indMonthlyPrice, setIndMonthlyPrice] = useState('1.20');
-  const [agencyWeeklyPrice, setAgencyWeeklyPrice] = useState('49.00');
-  const [agencyMonthlyPrice, setAgencyMonthlyPrice] = useState('169.00');
+  const [indWeeklyPrice, setIndWeeklyPrice] = useState('45.00');
+  const [indMonthlyPrice, setIndMonthlyPrice] = useState('130.00');
+  const [agencyMonthlyPrice, setAgencyMonthlyPrice] = useState('390.00');
   const [priceSavedMsg, setPriceSavedMsg] = useState(false);
   const [mediaRefresh, setMediaRefresh] = useState(0);
 
@@ -44,10 +43,9 @@ export default function SettingsPage() {
     fetchClients();
     getWeeklyCharge()
       .then((d) => {
-        setIndWeeklyPrice(String(d.independent_weekly ?? d.weekly_charge ?? '0.30'));
-        setIndMonthlyPrice(String(d.independent_monthly ?? '1.20'));
-        setAgencyWeeklyPrice(String(d.agency_weekly ?? '49.00'));
-        setAgencyMonthlyPrice(String(d.agency_monthly ?? '169.00'));
+        setIndWeeklyPrice(String(d.independent_weekly ?? d.weekly_charge ?? '45.00'));
+        setIndMonthlyPrice(String(d.independent_monthly ?? '130.00'));
+        setAgencyMonthlyPrice(String(d.agency_monthly ?? '390.00'));
       })
       .catch(() => {});
   }, []);
@@ -443,11 +441,10 @@ export default function SettingsPage() {
                 onClick={async () => {
                   try {
                     await updateWeeklyCharge({
-                      weekly_charge: parseFloat(indWeeklyPrice || '0.30'),
-                      independent_weekly: parseFloat(indWeeklyPrice || '0.30'),
-                      independent_monthly: parseFloat(indMonthlyPrice || '1.20'),
-                      agency_weekly: parseFloat(agencyWeeklyPrice || '49.00'),
-                      agency_monthly: parseFloat(agencyMonthlyPrice || '169.00'),
+                      weekly_charge: parseFloat(indWeeklyPrice || '45.00'),
+                      independent_weekly: parseFloat(indWeeklyPrice || '45.00'),
+                      independent_monthly: parseFloat(indMonthlyPrice || '130.00'),
+                      agency_monthly: parseFloat(agencyMonthlyPrice || '390.00'),
                     });
                     setPriceSavedMsg(true);
                     setTimeout(() => setPriceSavedMsg(false), 4000);
@@ -461,9 +458,9 @@ export default function SettingsPage() {
               </button>
             </div>
 
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5">
-              {/* Independent Group */}
-              <div className="bg-[#100a0e]/70 border border-[#49303d] rounded-xl p-2.5 space-y-1.5">
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-2.5">
+              {/* Independent Group (2 on a row on mobile, 2 cols on desktop) */}
+              <div className="md:col-span-2 bg-[#100a0e]/70 border border-[#49303d] rounded-xl p-2.5 space-y-1.5">
                 <span className="inline-block text-[10px] uppercase tracking-wider font-bold text-[#ed87a5]">
                   Independent Model
                 </span>
@@ -478,7 +475,7 @@ export default function SettingsPage() {
                         min="0.30"
                         value={indWeeklyPrice}
                         onChange={(e) => setIndWeeklyPrice(e.target.value)}
-                        placeholder="14.99"
+                        placeholder="45.00"
                         className="w-full bg-[#1c131c] border border-[#49303d] rounded-lg pl-6 pr-2 py-1 text-xs text-[#fff5f7] font-bold focus:outline-none focus:border-[#ed87a5]"
                       />
                     </div>
@@ -493,7 +490,7 @@ export default function SettingsPage() {
                         min="1.00"
                         value={indMonthlyPrice}
                         onChange={(e) => setIndMonthlyPrice(e.target.value)}
-                        placeholder="49.00"
+                        placeholder="130.00"
                         className="w-full bg-[#1c131c] border border-[#49303d] rounded-lg pl-6 pr-2 py-1 text-xs text-[#fff5f7] font-bold focus:outline-none focus:border-[#ed87a5]"
                       />
                     </div>
@@ -501,41 +498,24 @@ export default function SettingsPage() {
                 </div>
               </div>
 
-              {/* Agency 2-5 Girls Group */}
+              {/* Agency 2-5 Girls Monthly Only */}
               <div className="bg-[#100a0e]/70 border border-[#49303d] rounded-xl p-2.5 space-y-1.5">
                 <span className="inline-block text-[10px] uppercase tracking-wider font-bold text-[#f5a9bf]">
                   Agency (2–5 Girls)
                 </span>
-                <div className="grid grid-cols-2 gap-2">
-                  <div>
-                    <label className="block text-[10px] text-[#bfb0b9] mb-0.5">Weekly</label>
-                    <div className="relative">
-                      <span className="absolute left-2.5 top-1.5 text-[11px] text-[#bfb0b9] font-bold">£</span>
-                      <input
-                        type="number"
-                        step="0.01"
-                        min="1.00"
-                        value={agencyWeeklyPrice}
-                        onChange={(e) => setAgencyWeeklyPrice(e.target.value)}
-                        placeholder="49.00"
-                        className="w-full bg-[#1c131c] border border-[#49303d] rounded-lg pl-6 pr-2 py-1 text-xs text-[#fff5f7] font-bold focus:outline-none focus:border-[#ed87a5]"
-                      />
-                    </div>
-                  </div>
-                  <div>
-                    <label className="block text-[10px] text-[#bfb0b9] mb-0.5">Monthly</label>
-                    <div className="relative">
-                      <span className="absolute left-2.5 top-1.5 text-[11px] text-[#bfb0b9] font-bold">£</span>
-                      <input
-                        type="number"
-                        step="0.01"
-                        min="1.00"
-                        value={agencyMonthlyPrice}
-                        onChange={(e) => setAgencyMonthlyPrice(e.target.value)}
-                        placeholder="169.00"
-                        className="w-full bg-[#1c131c] border border-[#49303d] rounded-lg pl-6 pr-2 py-1 text-xs text-[#fff5f7] font-bold focus:outline-none focus:border-[#ed87a5]"
-                      />
-                    </div>
+                <div>
+                  <label className="block text-[10px] text-[#bfb0b9] mb-0.5">Monthly</label>
+                  <div className="relative">
+                    <span className="absolute left-2.5 top-1.5 text-[11px] text-[#bfb0b9] font-bold">£</span>
+                    <input
+                      type="number"
+                      step="0.01"
+                      min="1.00"
+                      value={agencyMonthlyPrice}
+                      onChange={(e) => setAgencyMonthlyPrice(e.target.value)}
+                      placeholder="390.00"
+                      className="w-full bg-[#1c131c] border border-[#49303d] rounded-lg pl-6 pr-2 py-1 text-xs text-[#fff5f7] font-bold focus:outline-none focus:border-[#ed87a5]"
+                    />
                   </div>
                 </div>
               </div>
@@ -543,7 +523,7 @@ export default function SettingsPage() {
 
             {priceSavedMsg && (
               <p className="text-[11px] text-emerald-300 font-semibold">
-                ✅ Saved — Independent: £{indWeeklyPrice}/wk · £{indMonthlyPrice}/mo | Agency 2–5: £{agencyWeeklyPrice}/wk · £{agencyMonthlyPrice}/mo
+                ✅ Saved — Independent: £{indWeeklyPrice}/wk · £{indMonthlyPrice}/mo | Agency 2–5: £{agencyMonthlyPrice}/mo
               </p>
             )}
           </div>

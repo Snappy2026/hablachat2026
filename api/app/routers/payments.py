@@ -41,11 +41,10 @@ def create_checkout_session(payload: CheckoutRequest, db: Session = Depends(get_
             "Content-Type": "application/x-www-form-urlencoded"
         }
         plan_key_map = {
-            "independent_weekly": ("weekly_charge", 0.30, "HablaChat - Independent Weekly"),
-            "weekly": ("weekly_charge", 0.30, "HablaChat - Independent Weekly"),
-            "independent_monthly": ("independent_monthly", 1.20, "HablaChat - Independent Monthly"),
-            "agency_weekly": ("agency_weekly", 49.00, "HablaChat - Agency (2-5 Girls) Weekly"),
-            "agency_monthly": ("agency_monthly", 169.00, "HablaChat - Agency (2-5 Girls) Monthly"),
+            "independent_weekly": ("weekly_charge", 45.00, "HablaChat - Independent Weekly"),
+            "weekly": ("weekly_charge", 45.00, "HablaChat - Independent Weekly"),
+            "independent_monthly": ("independent_monthly", 130.00, "HablaChat - Independent Monthly"),
+            "agency_monthly": ("agency_monthly", 390.00, "HablaChat - Agency (2-5 Girls) Monthly"),
         }
         setting_key, default_val, plan_label = plan_key_map.get(
             payload.plan_type, ("weekly_charge", 0.30, "HablaChat - Weekly Membership")
