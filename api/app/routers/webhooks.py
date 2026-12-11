@@ -56,6 +56,7 @@ async def process_inbound_message(
 
     session_obj.unread_count += 1
     session_obj.last_message_at = datetime.datetime.utcnow()
+    session_obj.channel = channel
     if client_name and not session_obj.client_name:
         session_obj.client_name = client_name
 
@@ -220,7 +221,7 @@ async def process_inbound_message(
             attachments = [first_photo]
 
         # Send via WhatsApp (Evolution API) or SMS (httpSMS / Zernio)
-        if session_obj.channel == "whatsapp" and whatsapp_service.is_configured():
+        if channel == "whatsapp" and whatsapp_service.is_configured():
             if attachments:
                 twilio_sid = whatsapp_service.send_media(
                     to_number=session_obj.phone_number,
