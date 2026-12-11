@@ -23,8 +23,17 @@ class ReplyPatternSchema(BaseModel):
 def get_reply_patterns(db: DBSession = Depends(get_db)):
     """
     List all stored client inquiry simulations and preferred replies.
+    Auto-seeds default patterns if the database table is empty (e.g. serverless cold start).
     """
-    return db.query(ReplyPattern).order_by(ReplyPattern.id.asc()).all()
+    patterns = db.query(ReplyPattern).order_by(ReplyPattern.id.asc()).all()
+    if not patterns:
+        try:
+            from app.seed import seed_demo_data
+            seed_demo_data()
+            patterns = db.query(ReplyPattern).order_by(ReplyPattern.id.asc()).all()
+        except Exception:
+            pass
+    return patterns
 
 @router.post("", response_model=ReplyPatternSchema)
 def create_reply_pattern(payload: ReplyPatternSchema, db: DBSession = Depends(get_db)):

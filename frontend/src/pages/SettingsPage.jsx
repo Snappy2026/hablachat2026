@@ -237,65 +237,6 @@ export default function SettingsPage() {
         }}
       />
 
-      {/* Active AI Mobile Line Display Card */}
-      <div className="glass-card p-4 rounded-2xl border border-red-800/60 bg-red-950/30 shadow-xl space-y-3">
-        <div className="flex items-center justify-between">
-          <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-xl bg-gradient-to-tr from-red-600 to-rose-600 flex items-center justify-center text-white shadow-lg shadow-red-900/50 flex-shrink-0">
-              <Smartphone className="w-5 h-5" />
-            </div>
-            <div>
-              <div className="flex items-center gap-2 mb-0.5">
-                <span className="text-[11px] font-extrabold uppercase tracking-wider text-red-400">Assigned AI Mobile Line</span>
-                <span className="bg-emerald-500/20 text-emerald-300 text-[10px] font-bold px-2 py-0.5 rounded-full border border-emerald-500/40">ACTIVE</span>
-              </div>
-              <p className="text-base font-mono font-bold text-white tracking-wide">
-                {assignedPhone || 'Line Pending Provisioning'}
-              </p>
-            </div>
-          </div>
-          <button
-            type="button"
-            onClick={() => {
-              const num = assignedPhone || 'Line Pending Provisioning';
-              navigator.clipboard.writeText(num);
-              alert(`Copied AI Mobile Line: ${num}`);
-            }}
-            className="bg-red-600 hover:bg-red-500 text-white font-bold text-xs px-3 py-2 rounded-xl transition shadow-md active:scale-95 flex-shrink-0"
-          >
-            Copy Number
-          </button>
-        </div>
-
-        {/* 1-Click Directory Links: WhatsApp & SMS */}
-        <div className="grid grid-cols-2 gap-2 pt-2 border-t border-slate-800/80">
-          <button
-            type="button"
-            onClick={() => {
-              const clean = (assignedPhone || '+447562859247').replace(/\D/g, '');
-              const waUrl = `https://wa.me/${clean}`;
-              navigator.clipboard.writeText(waUrl);
-              alert(`Copied WhatsApp Direct Link:\n${waUrl}\n\nPaste this onto your listing!`);
-            }}
-            className="bg-emerald-950/40 hover:bg-emerald-900/60 border border-emerald-800/50 text-emerald-300 text-xs font-semibold py-2 px-2.5 rounded-xl transition active:scale-95 flex items-center justify-center gap-1.5"
-          >
-            <span>💬 Copy WhatsApp Link</span>
-          </button>
-          <button
-            type="button"
-            onClick={() => {
-              const clean = (assignedPhone || '+447562859247').replace(/\D/g, '');
-              const smsUrl = `sms:+${clean}`;
-              navigator.clipboard.writeText(smsUrl);
-              alert(`Copied Direct SMS Link:\n${smsUrl}\n\nPaste this onto your website!`);
-            }}
-            className="bg-slate-900 hover:bg-slate-800 border border-slate-700/80 text-slate-200 text-xs font-semibold py-2 px-2.5 rounded-xl transition active:scale-95 flex items-center justify-center gap-1.5"
-          >
-            <span>📱 Copy SMS Link</span>
-          </button>
-        </div>
-      </div>
-
       {/* Entrance Video & Model Photo Gallery Management Card */}
       <div className="glass-card p-4 rounded-2xl border border-slate-800 space-y-4 bg-slate-900/30">
         <div className="flex items-center gap-2">
@@ -491,94 +432,12 @@ export default function SettingsPage() {
           </div>
 
           {/* Master Subscription Price Control */}
-          <div className="rounded-2xl border border-[#49303d] bg-[#1c131c]/90 p-4 space-y-3">
-            <h3 className="hc-serif font-semibold text-base text-[#fff5f7] flex items-center gap-2">
-              <Tag className="w-4 h-4 text-[#ed87a5]" />
-              <span>Master Subscription Price Manager</span>
-            </h3>
-            <p className="text-[11px] text-[#bfb0b9]">
-              Set Independent Model (Weekly &amp; Monthly) and Agency (2–5 girls) membership prices
-            </p>
-
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              {/* Independent Model Weekly */}
-              <div className="bg-[#100a0e]/60 border border-[#49303d] rounded-xl p-3 space-y-1.5">
-                <label className="block text-[11px] font-semibold text-[#f5a9bf]">
-                  Independent Model — Weekly
-                </label>
-                <div className="relative">
-                  <span className="absolute left-3 top-2 text-xs text-[#bfb0b9] font-bold">£</span>
-                  <input
-                    type="number"
-                    step="0.01"
-                    min="0.30"
-                    value={indWeeklyPrice}
-                    onChange={(e) => setIndWeeklyPrice(e.target.value)}
-                    placeholder="14.99"
-                    className="w-full bg-[#1c131c] border border-[#49303d] rounded-xl pl-7 pr-3 py-1.5 text-xs text-[#fff5f7] font-bold focus:outline-none focus:border-[#ed87a5]"
-                  />
-                </div>
-              </div>
-
-              {/* Independent Model Monthly */}
-              <div className="bg-[#100a0e]/60 border border-[#49303d] rounded-xl p-3 space-y-1.5">
-                <label className="block text-[11px] font-semibold text-[#f5a9bf]">
-                  Independent Model — Monthly
-                </label>
-                <div className="relative">
-                  <span className="absolute left-3 top-2 text-xs text-[#bfb0b9] font-bold">£</span>
-                  <input
-                    type="number"
-                    step="0.01"
-                    min="1.00"
-                    value={indMonthlyPrice}
-                    onChange={(e) => setIndMonthlyPrice(e.target.value)}
-                    placeholder="49.00"
-                    className="w-full bg-[#1c131c] border border-[#49303d] rounded-xl pl-7 pr-3 py-1.5 text-xs text-[#fff5f7] font-bold focus:outline-none focus:border-[#ed87a5]"
-                  />
-                </div>
-              </div>
-
-              {/* Agency 2-5 Girls Weekly */}
-              <div className="bg-[#100a0e]/60 border border-[#49303d] rounded-xl p-3 space-y-1.5">
-                <label className="block text-[11px] font-semibold text-[#f5a9bf]">
-                  Agency (2–5 Girls) — Weekly
-                </label>
-                <div className="relative">
-                  <span className="absolute left-3 top-2 text-xs text-[#bfb0b9] font-bold">£</span>
-                  <input
-                    type="number"
-                    step="0.01"
-                    min="1.00"
-                    value={agencyWeeklyPrice}
-                    onChange={(e) => setAgencyWeeklyPrice(e.target.value)}
-                    placeholder="49.00"
-                    className="w-full bg-[#1c131c] border border-[#49303d] rounded-xl pl-7 pr-3 py-1.5 text-xs text-[#fff5f7] font-bold focus:outline-none focus:border-[#ed87a5]"
-                  />
-                </div>
-              </div>
-
-              {/* Agency 2-5 Girls Monthly */}
-              <div className="bg-[#100a0e]/60 border border-[#49303d] rounded-xl p-3 space-y-1.5">
-                <label className="block text-[11px] font-semibold text-[#f5a9bf]">
-                  Agency (2–5 Girls) — Monthly
-                </label>
-                <div className="relative">
-                  <span className="absolute left-3 top-2 text-xs text-[#bfb0b9] font-bold">£</span>
-                  <input
-                    type="number"
-                    step="0.01"
-                    min="1.00"
-                    value={agencyMonthlyPrice}
-                    onChange={(e) => setAgencyMonthlyPrice(e.target.value)}
-                    placeholder="169.00"
-                    className="w-full bg-[#1c131c] border border-[#49303d] rounded-xl pl-7 pr-3 py-1.5 text-xs text-[#fff5f7] font-bold focus:outline-none focus:border-[#ed87a5]"
-                  />
-                </div>
-              </div>
-            </div>
-
-            <div className="flex items-center justify-between gap-2 pt-1">
+          <div className="rounded-2xl border border-[#49303d] bg-[#1c131c]/90 p-3.5 space-y-2.5">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h3 className="hc-serif font-semibold text-sm text-[#fff5f7] flex items-center gap-1.5">
+                <Tag className="w-3.5 h-3.5 text-[#ed87a5]" />
+                <span>Subscription Prices</span>
+              </h3>
               <button
                 type="button"
                 onClick={async () => {
@@ -596,17 +455,97 @@ export default function SettingsPage() {
                     alert('Error updating prices: ' + err.message);
                   }
                 }}
-                className="hc-primary text-xs font-bold px-4 py-2 rounded-xl transition active:scale-95"
+                className="hc-primary text-[11px] font-bold px-3 py-1.5 rounded-lg transition active:scale-95"
               >
-                Save All Prices
+                Save Prices
               </button>
-
-              {priceSavedMsg && (
-                <p className="text-xs text-emerald-300 font-semibold">
-                  ✅ Prices saved (Ind: £{indWeeklyPrice}/wk · £{indMonthlyPrice}/mo | Agency 2–5: £{agencyWeeklyPrice}/wk · £{agencyMonthlyPrice}/mo)
-                </p>
-              )}
             </div>
+
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5">
+              {/* Independent Group */}
+              <div className="bg-[#100a0e]/70 border border-[#49303d] rounded-xl p-2.5 space-y-1.5">
+                <span className="inline-block text-[10px] uppercase tracking-wider font-bold text-[#ed87a5]">
+                  Independent Model
+                </span>
+                <div className="grid grid-cols-2 gap-2">
+                  <div>
+                    <label className="block text-[10px] text-[#bfb0b9] mb-0.5">Weekly</label>
+                    <div className="relative">
+                      <span className="absolute left-2.5 top-1.5 text-[11px] text-[#bfb0b9] font-bold">£</span>
+                      <input
+                        type="number"
+                        step="0.01"
+                        min="0.30"
+                        value={indWeeklyPrice}
+                        onChange={(e) => setIndWeeklyPrice(e.target.value)}
+                        placeholder="14.99"
+                        className="w-full bg-[#1c131c] border border-[#49303d] rounded-lg pl-6 pr-2 py-1 text-xs text-[#fff5f7] font-bold focus:outline-none focus:border-[#ed87a5]"
+                      />
+                    </div>
+                  </div>
+                  <div>
+                    <label className="block text-[10px] text-[#bfb0b9] mb-0.5">Monthly</label>
+                    <div className="relative">
+                      <span className="absolute left-2.5 top-1.5 text-[11px] text-[#bfb0b9] font-bold">£</span>
+                      <input
+                        type="number"
+                        step="0.01"
+                        min="1.00"
+                        value={indMonthlyPrice}
+                        onChange={(e) => setIndMonthlyPrice(e.target.value)}
+                        placeholder="49.00"
+                        className="w-full bg-[#1c131c] border border-[#49303d] rounded-lg pl-6 pr-2 py-1 text-xs text-[#fff5f7] font-bold focus:outline-none focus:border-[#ed87a5]"
+                      />
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              {/* Agency 2-5 Girls Group */}
+              <div className="bg-[#100a0e]/70 border border-[#49303d] rounded-xl p-2.5 space-y-1.5">
+                <span className="inline-block text-[10px] uppercase tracking-wider font-bold text-[#f5a9bf]">
+                  Agency (2–5 Girls)
+                </span>
+                <div className="grid grid-cols-2 gap-2">
+                  <div>
+                    <label className="block text-[10px] text-[#bfb0b9] mb-0.5">Weekly</label>
+                    <div className="relative">
+                      <span className="absolute left-2.5 top-1.5 text-[11px] text-[#bfb0b9] font-bold">£</span>
+                      <input
+                        type="number"
+                        step="0.01"
+                        min="1.00"
+                        value={agencyWeeklyPrice}
+                        onChange={(e) => setAgencyWeeklyPrice(e.target.value)}
+                        placeholder="49.00"
+                        className="w-full bg-[#1c131c] border border-[#49303d] rounded-lg pl-6 pr-2 py-1 text-xs text-[#fff5f7] font-bold focus:outline-none focus:border-[#ed87a5]"
+                      />
+                    </div>
+                  </div>
+                  <div>
+                    <label className="block text-[10px] text-[#bfb0b9] mb-0.5">Monthly</label>
+                    <div className="relative">
+                      <span className="absolute left-2.5 top-1.5 text-[11px] text-[#bfb0b9] font-bold">£</span>
+                      <input
+                        type="number"
+                        step="0.01"
+                        min="1.00"
+                        value={agencyMonthlyPrice}
+                        onChange={(e) => setAgencyMonthlyPrice(e.target.value)}
+                        placeholder="169.00"
+                        className="w-full bg-[#1c131c] border border-[#49303d] rounded-lg pl-6 pr-2 py-1 text-xs text-[#fff5f7] font-bold focus:outline-none focus:border-[#ed87a5]"
+                      />
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            {priceSavedMsg && (
+              <p className="text-[11px] text-emerald-300 font-semibold">
+                ✅ Saved — Independent: £{indWeeklyPrice}/wk · £{indMonthlyPrice}/mo | Agency 2–5: £{agencyWeeklyPrice}/wk · £{agencyMonthlyPrice}/mo
+              </p>
+            )}
           </div>
 
           {/* Registered Agency Members Roster */}

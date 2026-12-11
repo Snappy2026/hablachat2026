@@ -33,32 +33,42 @@ class SubscriptionResponse(BaseModel):
 
 @router.post("/create-checkout-session")
 def create_checkout_session(payload: CheckoutRequest, db: Session = Depends(get_db)):
-    """Create a live Stripe Checkout Session for £0.05 weekly pass."""
+    """Create a live Stripe Checkout Session for the selected Independent or Agency plan."""
     try:
         url = "https://api.stripe.com/v1/checkout/sessions"
         headers = {
             "Authorization": f"Bearer {settings.STRIPE_SECRET_KEY}",
             "Content-Type": "application/x-www-form-urlencoded"
         }
-        charge_str = get_setting(db, "weekly_charge", "0.30")
+        plan_key_map = {
+            "independent_weekly": ("weekly_charge", 0.30, "HablaChat - Independent Weekly"),
+            "weekly": ("weekly_charge", 0.30, "HablaChat - Independent Weekly"),
+            "independent_monthly": ("independent_monthly", 1.20, "HablaChat - Independent Monthly"),
+            "agency_weekly": ("agency_weekly", 49.00, "HablaChat - Agency (2-5 Girls) Weekly"),
+            "agency_monthly": ("agency_monthly", 169.00, "HablaChat - Agency (2-5 Girls) Monthly"),
+        }
+        setting_key, default_val, plan_label = plan_key_map.get(
+            payload.plan_type, ("weekly_charge", 0.30, "HablaChat - Weekly Membership")
+        )
+        charge_str = get_setting(db, setting_key, str(default_val))
         try:
             val = float(charge_str)
             if val < 0.30:
                 val = 0.30
-            charge_pence = int(val * 100)
+            charge_pence = int(round(val * 100))
         except Exception:
-            charge_pence = 30
+            charge_pence = int(round(default_val * 100))
 
         data = {
             "payment_method_types[]": "card",
             "line_items[0][price_data][currency]": "gbp",
-            "line_items[0][price_data][product_data][name]": "HablaChat - Weekly Membership",
-            "line_items[0][price_data][product_data][description]": "24/7 AI Enquiry Manager & Telnyx Mobile Number",
+            "line_items[0][price_data][product_data][name]": plan_label,
+            "line_items[0][price_data][product_data][description]": "24/7 AI Enquiry Manager (WhatsApp & SMS)",
             "line_items[0][price_data][unit_amount]": charge_pence,
             "line_items[0][quantity]": 1,
             "mode": "payment",
-            "success_url": "https://hablachat.app/?view=dashboard&status=success",
-            "cancel_url": "https://hablachat.app/?view=onboarding&status=cancel"
+            "success_url": "https://www.hablachat.app/?view=onboarding&step=3&status=success",
+            "cancel_url": "https://www.hablachat.app/?view=onboarding&status=cancel"
         }
         if payload.email and "@" in payload.email:
             data["customer_email"] = payload.email
