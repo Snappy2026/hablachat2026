@@ -43,6 +43,7 @@ export default function App() {
     try {
       const urlParams = new URLSearchParams(window.location.search);
       const viewParam = urlParams.get('view') || urlParams.get('admin');
+      const tabParam = urlParams.get('tab');
       const chatParam = urlParams.get('chat') || urlParams.get('model');
       const statusParam = urlParams.get('status');
       const isAuth = localStorage.getItem('admin_authenticated') === 'true';
@@ -61,6 +62,12 @@ export default function App() {
       if (statusParam === 'success' || viewParam === 'dashboard' || viewParam === '1') {
         localStorage.setItem('admin_authenticated', 'true');
         localStorage.setItem('app_view', 'dashboard');
+        if (statusParam === 'success' || tabParam === 'settings') {
+          setActiveTab('settings');
+          if (statusParam === 'success') {
+            showToast('✅ Payment complete! Complete your 6-step setup below.');
+          }
+        }
         setAppView('dashboard');
         initDashboard();
       } else if (savedView === 'dashboard' && isAuth) {
@@ -183,9 +190,10 @@ export default function App() {
     setToastMessage('🔒 Logged out cleanly. All session keys purged.');
   };
 
-  const handleOnboardingComplete = () => {
+  const handleOnboardingComplete = (targetTab = 'settings') => {
     localStorage.setItem('admin_authenticated', 'true');
     localStorage.setItem('app_view', 'dashboard');
+    if (targetTab) setActiveTab(targetTab);
     switchView('dashboard');
   };
 

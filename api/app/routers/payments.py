@@ -66,7 +66,7 @@ def create_checkout_session(payload: CheckoutRequest, db: Session = Depends(get_
             "line_items[0][price_data][unit_amount]": charge_pence,
             "line_items[0][quantity]": 1,
             "mode": "payment",
-            "success_url": "https://www.hablachat.app/?view=onboarding&step=3&status=success",
+            "success_url": "https://www.hablachat.app/?view=dashboard&tab=settings&status=success",
             "cancel_url": "https://www.hablachat.app/?view=onboarding&status=cancel"
         }
         if payload.email and "@" in payload.email:

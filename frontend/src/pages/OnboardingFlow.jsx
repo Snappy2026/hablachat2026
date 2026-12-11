@@ -140,7 +140,11 @@ export default function OnboardingFlow({ onComplete, onBack }) {
         amount: activePlan.price,
         currency: 'GBP',
       });
-      setCurrentStep(3);
+      if (onComplete) {
+        onComplete('settings');
+      } else {
+        setCurrentStep(3);
+      }
     } catch (err) {
       const detail =
         err.response?.data?.detail ||
