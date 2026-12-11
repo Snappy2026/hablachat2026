@@ -8,7 +8,7 @@ from app.database import get_db
 from app.models import Session, Message, ReviewItem, Booking, BotSetting
 from app.schemas import SimulatorRequest
 from app.services.claude_engine import claude_engine
-from app.services.telnyx_service import telnyx_service
+from app.services.zernio_service import zernio_service
 from app.services.websocket_mgr import ws_manager
 
 logger = logging.getLogger("webhooks_router")
@@ -146,8 +146,8 @@ async def process_inbound_message(
         db.commit()
         db.refresh(bot_msg)
 
-        # Send via Telnyx
-        twilio_sid = telnyx_service.send_message(
+        # Send via Zernio
+        twilio_sid = zernio_service.send_message(
             to_number=session_obj.phone_number,
             body=analysis.reply_text
         )

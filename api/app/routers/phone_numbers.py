@@ -4,7 +4,7 @@ from sqlalchemy.orm import Session as DBSession
 
 from app.database import get_db
 from app.schemas import PhoneNumberSearchResult, PhoneNumberPurchaseRequest
-from app.services.telnyx_service import telnyx_service
+from app.services.zernio_service import zernio_service
 
 logger = logging.getLogger("phone_numbers_router")
 router = APIRouter(prefix="/api/phone-numbers", tags=["Phone Numbers"])
@@ -17,11 +17,11 @@ def search_available_numbers(
     contains: str = Query(None, description="Keyword or digits the number should contain"),
     db: DBSession = Depends(get_db)
 ):
-    """Search Telnyx inventory for instant UK & European numbers."""
+    """Search Zernio inventory for instant UK & European numbers."""
     try:
-        if telnyx_service.is_configured():
-            telnyx_results = telnyx_service.search_numbers(country_code=country, limit=10)
-            if telnyx_results:
+        if zernio_service.is_configured():
+            zernio_results = zernio_service.search_numbers(country_code=country, limit=10)
+            if zernio_results:
                 return [
                     PhoneNumberSearchResult(
                         phone_number=r["phone_number"],
@@ -31,10 +31,10 @@ def search_available_numbers(
                         country=r["country"],
                         capabilities={"SMS": True, "Voice": True, "MMS": True}
                     )
-                    for r in telnyx_results
+                    for r in zernio_results
                 ]
     except Exception as err:
-        logger.warning(f"Telnyx search error: {err}")
+        logger.warning(f"Zernio search error: {err}")
 
     # Fallback list of curated mobile lines so onboarding search never fails
     if country == "GB":
@@ -59,8 +59,8 @@ def purchase_phone_number(
     """Purchase and auto-configure a phone number with webhook forwarding."""
     phone_num = payload.phone_number or "+44 7791 126970"
 
-    logger.info("Routing phone number purchase through Telnyx...")
-    result = telnyx_service.purchase_number(
+    logger.info("Routing phone number purchase through Zernio...")
+    result = zernio_service.purchase_number(
         phone_number=phone_num
     )
 

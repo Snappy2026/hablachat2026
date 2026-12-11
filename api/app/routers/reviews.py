@@ -7,7 +7,7 @@ from sqlalchemy.orm import Session as DBSession, joinedload
 from app.database import get_db
 from app.models import ReviewItem, Message, Session, Booking
 from app.schemas import ReviewItemOut, ApproveReviewRequest
-from app.services.telnyx_service import telnyx_service
+from app.services.zernio_service import zernio_service
 from app.services.websocket_mgr import ws_manager
 
 logger = logging.getLogger("reviews_router")
@@ -66,8 +66,8 @@ async def approve_review(
     db.commit()
     db.refresh(outbound_msg)
 
-    # Dispatch via Telnyx
-    twilio_sid = telnyx_service.send_message(
+    # Dispatch via Zernio
+    twilio_sid = zernio_service.send_message(
         to_number=session_obj.phone_number,
         body=send_text
     )
