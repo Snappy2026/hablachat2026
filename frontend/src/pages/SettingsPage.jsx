@@ -23,9 +23,10 @@ export default function SettingsPage() {
   const [loading, setLoading] = useState(false);
   const [savedMsg, setSavedMsg] = useState(false);
   
-  // Master admin mode enabled if URL has ?admin=master OR logged in via master passcode
+  // Master admin mode enabled only if URL has ?admin=master OR logged in via master passcode
   const isMasterUrl = new URLSearchParams(window.location.search).get('admin') === 'master';
-  const [isMasterAdmin, setIsMasterAdmin] = useState(isMasterUrl || localStorage.getItem('is_master_admin') === 'true');
+  const canAccessMasterAdmin = isMasterUrl || localStorage.getItem('is_master_admin') === 'true';
+  const [isMasterAdmin, setIsMasterAdmin] = useState(canAccessMasterAdmin);
   const [masterPasscode, setMasterPasscode] = useState(localStorage.getItem('master_admin_passcode') || '197666666');
   const [newMasterPasscode, setNewMasterPasscode] = useState('');
   const [passcodeSaved, setPasscodeSaved] = useState(false);
@@ -202,20 +203,22 @@ export default function SettingsPage() {
               <span className="truncate">{isMasterAdmin ? '👑 Master Agency Admin Portal' : 'Bot Control & Setup'}</span>
             </h2>
             <p className="text-xs text-slate-400 mt-0.5 break-words">
-              {isMasterAdmin ? 'Full control over client roster, system prompts, and Telnyx lines' : 'Manage your active mobile line and message signature'}
+              {isMasterAdmin ? 'Full control over client roster, pricing, and system prompts' : 'Manage your AI replies, rates, arrival details, and media'}
             </p>
           </div>
-          <button
-            type="button"
-            onClick={() => setIsMasterAdmin(!isMasterAdmin)}
-            className={`px-3 py-1.5 rounded-xl text-xs font-extrabold border transition active:scale-95 flex items-center gap-1.5 flex-shrink-0 ${
-              isMasterAdmin 
-                ? 'bg-amber-500/20 text-amber-300 border-amber-500/40 shadow-lg shadow-amber-950/40' 
-                : 'bg-slate-800 text-slate-300 border-slate-700'
-            }`}
-          >
-            <span>{isMasterAdmin ? '👑 Master Admin Mode' : '📱 Member View'}</span>
-          </button>
+          {canAccessMasterAdmin && (
+            <button
+              type="button"
+              onClick={() => setIsMasterAdmin(!isMasterAdmin)}
+              className={`px-3 py-1.5 rounded-xl text-xs font-extrabold border transition active:scale-95 flex items-center gap-1.5 flex-shrink-0 ${
+                isMasterAdmin 
+                  ? 'bg-amber-500/20 text-amber-300 border-amber-500/40 shadow-lg shadow-amber-950/40' 
+                  : 'bg-slate-800 text-slate-300 border-slate-700'
+              }`}
+            >
+              <span>{isMasterAdmin ? '👑 Master Admin Mode' : '📱 Member View'}</span>
+            </button>
+          )}
         </div>
 
         {/* Master Admin Info Banner */}
