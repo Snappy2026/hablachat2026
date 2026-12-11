@@ -7,6 +7,7 @@ from app.database import get_db
 from app.models import Session, Message
 from app.schemas import SessionOut, MessageOut, MessageCreate
 from app.services.httpsms_service import dispatch_sms
+from app.services.whatsapp_service import whatsapp_service
 from app.services.websocket_mgr import ws_manager
 
 router = APIRouter(prefix="/api/sessions", tags=["Customer Conversations"])
@@ -60,11 +61,17 @@ async def send_manual_reply(
     db.commit()
     db.refresh(msg)
 
-    # Dispatch via httpSMS / Zernio
-    twilio_sid = dispatch_sms(
-        to_number=session_obj.phone_number,
-        body=payload.content
-    )
+    # Dispatch via WhatsApp or SMS
+    if session_obj.channel == "whatsapp" and whatsapp_service.is_configured():
+        twilio_sid = whatsapp_service.send_text(
+            to_number=session_obj.phone_number,
+            body=payload.content
+        )
+    else:
+        twilio_sid = dispatch_sms(
+            to_number=session_obj.phone_number,
+            body=payload.content
+        )
     msg.twilio_sid = twilio_sid
     db.commit()
 

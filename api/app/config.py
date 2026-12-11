@@ -29,6 +29,11 @@ class Settings(BaseSettings):
     # httpSMS Central SIM Hub Settings
     HTTPSMS_API_KEY: str = os.getenv("HTTPSMS_API_KEY", "")
     HTTPSMS_FROM_NUMBER: str = os.getenv("HTTPSMS_FROM_NUMBER", "")
+
+    # Evolution API (WhatsApp Web Gateway) Settings
+    EVOLUTION_API_URL: str = os.getenv("EVOLUTION_API_URL", "")
+    EVOLUTION_API_KEY: str = os.getenv("EVOLUTION_API_KEY", "")
+    EVOLUTION_INSTANCE: str = os.getenv("EVOLUTION_INSTANCE", "hablachat")
     STRIPE_PUBLISHABLE_KEY: str = os.getenv("STRIPE_PUBLISHABLE_KEY", "pk_live_51SzkD5FBujpvbBXm92Ip2lz7GSeYnQmE62kgp4VFICpKqGBYbHCNEqaBuymgUU1BJtzrfLNXxuom6e9ay2hj6upy00YHFvCIQi")
     STRIPE_SECRET_KEY: str = os.getenv("STRIPE_SECRET_KEY", "")
 

@@ -12,6 +12,7 @@ from app.models import Session, Message, ReviewItem, Booking, BotSetting, Client
 from app.schemas import SimulatorRequest
 from app.services.claude_engine import claude_engine
 from app.services.httpsms_service import dispatch_sms
+from app.services.whatsapp_service import whatsapp_service
 from app.services.websocket_mgr import ws_manager
 
 logger = logging.getLogger("webhooks_router")
@@ -28,7 +29,8 @@ async def process_inbound_message(
     channel: str = "sms",
     client_name: Optional[str] = None,
     external_msg_id: Optional[str] = None,
-    from_sim_number: Optional[str] = None
+    from_sim_number: Optional[str] = None,
+    wa_instance: Optional[str] = None
 ):
     # Normalize phone number
     clean_phone = phone_number.replace("whatsapp:", "").strip()
@@ -217,13 +219,28 @@ async def process_inbound_message(
                 first_photo = f"{base_host}{first_photo}"
             attachments = [first_photo]
 
-        # Send via httpSMS (or Zernio fallback)
-        twilio_sid = dispatch_sms(
-            to_number=session_obj.phone_number,
-            body=analysis.reply_text,
-            from_number=from_sim_number,
-            attachments=attachments
-        )
+        # Send via WhatsApp (Evolution API) or SMS (httpSMS / Zernio)
+        if session_obj.channel == "whatsapp" and whatsapp_service.is_configured():
+            if attachments:
+                twilio_sid = whatsapp_service.send_media(
+                    to_number=session_obj.phone_number,
+                    media_url=attachments[0],
+                    caption=analysis.reply_text,
+                    instance=wa_instance
+                )
+            else:
+                twilio_sid = whatsapp_service.send_text(
+                    to_number=session_obj.phone_number,
+                    body=analysis.reply_text,
+                    instance=wa_instance
+                )
+        else:
+            twilio_sid = dispatch_sms(
+                to_number=session_obj.phone_number,
+                body=analysis.reply_text,
+                from_number=from_sim_number,
+                attachments=attachments
+            )
         bot_msg.twilio_sid = twilio_sid
         db.commit()
 
@@ -366,6 +383,59 @@ async def httpsms_webhook(
             return {"status": "ok", "result": res}
     except Exception as e:
         logger.error(f"httpSMS webhook parse error: {e}")
+    return {"status": "ok"}
+
+
+@router.post("/whatsapp")
+async def whatsapp_webhook(
+    request: Request,
+    db: DBSession = Depends(get_db)
+):
+    """
+    Evolution API v2 WhatsApp Webhook Receiver (messages.upsert / MESSAGES_UPSERT).
+    """
+    try:
+        data = await request.json()
+        event_name = (data.get("event") or "").lower()
+        if event_name and event_name not in ("messages.upsert", "messages_upsert"):
+            return {"status": "ignored", "event": event_name}
+
+        instance_name = data.get("instance") or None
+        payload = data.get("data", {})
+        key = payload.get("key", {})
+        if key.get("fromMe"):
+            return {"status": "ignored", "reason": "fromMe"}
+
+        remote_jid = key.get("remoteJid") or ""
+        if "@g.us" in remote_jid or not remote_jid:
+            return {"status": "ignored", "reason": "group_or_empty"}
+
+        raw_digits = remote_jid.split("@")[0]
+        from_num = f"+{raw_digits}" if not raw_digits.startswith("+") else raw_digits
+
+        msg_obj = payload.get("message", {})
+        text_body = (
+            msg_obj.get("conversation")
+            or msg_obj.get("extendedTextMessage", {}).get("text")
+            or msg_obj.get("imageMessage", {}).get("caption")
+            or ""
+        ).strip()
+        push_name = payload.get("pushName") or None
+        ext_id = key.get("id") or None
+
+        if from_num and text_body:
+            res = await process_inbound_message(
+                db=db,
+                phone_number=from_num,
+                message_body=text_body,
+                channel="whatsapp",
+                client_name=push_name,
+                external_msg_id=ext_id,
+                wa_instance=instance_name
+            )
+            return {"status": "ok", "result": res}
+    except Exception as e:
+        logger.error(f"WhatsApp webhook parse error: {e}")
     return {"status": "ok"}
 
 @router.post("/simulator")

@@ -8,6 +8,7 @@ from app.database import get_db
 from app.models import ReviewItem, Message, Session, Booking
 from app.schemas import ReviewItemOut, ApproveReviewRequest
 from app.services.httpsms_service import dispatch_sms
+from app.services.whatsapp_service import whatsapp_service
 from app.services.websocket_mgr import ws_manager
 
 logger = logging.getLogger("reviews_router")
@@ -66,11 +67,17 @@ async def approve_review(
     db.commit()
     db.refresh(outbound_msg)
 
-    # Dispatch via httpSMS / Zernio
-    twilio_sid = dispatch_sms(
-        to_number=session_obj.phone_number,
-        body=send_text
-    )
+    # Dispatch via WhatsApp or SMS
+    if session_obj.channel == "whatsapp" and whatsapp_service.is_configured():
+        twilio_sid = whatsapp_service.send_text(
+            to_number=session_obj.phone_number,
+            body=send_text
+        )
+    else:
+        twilio_sid = dispatch_sms(
+            to_number=session_obj.phone_number,
+            body=send_text
+        )
     outbound_msg.twilio_sid = twilio_sid
     db.commit()
 
