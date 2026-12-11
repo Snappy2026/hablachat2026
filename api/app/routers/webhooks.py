@@ -119,19 +119,50 @@ async def process_inbound_message(
         role = "assistant" if m.sender in ["bot", "manager"] else "user"
         formatted_history.append({"role": role, "content": m.content})
 
-    # Check uploaded photos & videos (from reply_wizard_json or active Client)
+    # Check uploaded photos & videos (from matched Agency profile, reply_wizard_json, or active Client)
     photo_urls = []
     entrance_video_url = ""
     escort_video_url = ""
+    matched_girl_name = ""
+    profile_alert_phone = ""
+
     try:
-        wizard_raw = get_setting(db, "reply_wizard_json", "")
-        if wizard_raw:
-            wizard_obj = json.loads(wizard_raw)
-            photo_urls = wizard_obj.get("photo_urls") or []
-            entrance_video_url = wizard_obj.get("entrance_video_url") or ""
-            escort_video_url = wizard_obj.get("escort_video_url") or ""
+        agency_raw = get_setting(db, "agency_profiles_json", "")
+        if agency_raw:
+            agency_profiles = json.loads(agency_raw)
+            sim_digits = "".join(ch for ch in (from_sim_number or "") if ch.isdigit())
+            inst_lower = (wa_instance or "").strip().lower()
+            matched_profile = None
+            for prof in agency_profiles:
+                p_digits = "".join(ch for ch in (prof.get("line_number") or "") if ch.isdigit())
+                p_inst = (prof.get("whatsapp_instance") or "").strip().lower()
+                if (sim_digits and p_digits and sim_digits == p_digits) or (inst_lower and p_inst and inst_lower == p_inst):
+                    matched_profile = prof
+                    break
+            if matched_profile:
+                wiz = matched_profile.get("wizard") or {}
+                if matched_profile.get("system_prompt"):
+                    system_prompt = matched_profile["system_prompt"]
+                if wiz.get("signoff"):
+                    signature_setting = wiz["signoff"]
+                photo_urls = wiz.get("photo_urls") or []
+                entrance_video_url = wiz.get("entrance_video_url") or ""
+                escort_video_url = wiz.get("escort_video_url") or ""
+                matched_girl_name = matched_profile.get("model_name") or wiz.get("model_name") or ""
+                profile_alert_phone = (wiz.get("alert_phone") or "").strip()
     except Exception:
         pass
+
+    if not photo_urls and not entrance_video_url and not escort_video_url:
+        try:
+            wizard_raw = get_setting(db, "reply_wizard_json", "")
+            if wizard_raw:
+                wizard_obj = json.loads(wizard_raw)
+                photo_urls = wizard_obj.get("photo_urls") or []
+                entrance_video_url = wizard_obj.get("entrance_video_url") or ""
+                escort_video_url = wizard_obj.get("escort_video_url") or ""
+        except Exception:
+            pass
     if not photo_urls or not entrance_video_url:
         try:
             active_client = db.query(Client).filter(Client.status == "active").order_by(Client.id.desc()).first()
@@ -330,10 +361,11 @@ async def process_inbound_message(
             })
 
             # Send instant SMS alert to the girl's real phone if configured
-            alert_phone = (get_setting(db, "alert_phone", "") or os.getenv("ALERT_PHONE_NUMBER", "")).strip()
+            alert_phone = (profile_alert_phone or get_setting(db, "alert_phone", "") or os.getenv("ALERT_PHONE_NUMBER", "")).strip()
             if should_alert and alert_phone and alert_phone.replace(" ", "") != session_obj.phone_number.replace(" ", ""):
+                girl_tag = f" for {matched_girl_name}" if matched_girl_name else ""
                 alert_text = (
-                    f"📅 New Booking Alert!\n"
+                    f"📅 New Booking Alert{girl_tag}!\n"
                     f"Client: {session_obj.phone_number} ({session_obj.channel.upper()})\n"
                     f"Time: {booking.booking_date} @ {booking.booking_time}\n"
                     f"Duration: {booking.duration_minutes} mins"

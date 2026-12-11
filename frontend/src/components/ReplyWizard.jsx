@@ -1,9 +1,11 @@
 import React, { useState, useEffect, useRef } from 'react';
 import {
-  Check, Sparkles, ChevronRight, ChevronLeft, Loader2, Camera, Video, X
+  Check, Sparkles, ChevronRight, ChevronLeft, Loader2, Camera, Video, X, Plus, Trash2
 } from 'lucide-react';
 import { useLanguage } from '../context/LanguageContext';
-import { getReplyWizard, saveReplyWizard, uploadPhoto, uploadVideo } from '../services/api';
+import {
+  getAgencyProfiles, saveAgencyProfile, deleteAgencyProfile, uploadPhoto, uploadVideo
+} from '../services/api';
 
 const WIZARD_COPY = {
   en: {
@@ -211,6 +213,30 @@ const WIZARD_COPY = {
 
 const SERVICE_OPTIONS = ['Incall', 'Outcall', 'GFE', 'OWO', 'Couples', 'Massage', 'Overnight', 'Dinner Date'];
 
+const DEFAULT_FORM = {
+  model_name: 'Anna',
+  nationality: '',
+  general_details: '',
+  rate_15: '',
+  rate_30: '£80',
+  rate_60: '£130',
+  rate_overnight: '',
+  discounts: 'No discounts',
+  road_postcode: '',
+  door_number: 'Door 5',
+  arrival_note: 'Message when in the street and buzz when at the door.',
+  services: ['Incall', 'GFE', 'Massage'],
+  boundaries: 'Protected only, respectful clients only.',
+  style: 'flirty',
+  signoff: 'thanks babe x',
+  about_me: '',
+  alert_phone: '',
+  extra_notes: '',
+  entrance_video_url: '',
+  escort_video_url: '',
+  photo_urls: [],
+};
+
 export default function ReplyWizard({ modelName = '', onSaved = () => {}, compact = false }) {
   const { language, setLanguage } = useLanguage();
   const langKey = WIZARD_COPY[language] ? language : 'en';
@@ -226,43 +252,70 @@ export default function ReplyWizard({ modelName = '', onSaved = () => {}, compac
   const entranceVideoInputRef = useRef(null);
   const escortVideoInputRef = useRef(null);
 
-  const [form, setForm] = useState({
-    model_name: modelName || 'Anna',
-    nationality: '',
-    general_details: '',
-    rate_15: '',
-    rate_30: '£80',
-    rate_60: '£130',
-    rate_overnight: '',
-    discounts: 'No discounts',
-    road_postcode: '',
-    door_number: 'Door 5',
-    arrival_note: 'Message when in the street and buzz when at the door.',
-    services: ['Incall', 'GFE', 'Massage'],
-    boundaries: 'Protected only, respectful clients only.',
-    style: 'flirty',
-    signoff: 'thanks babe x',
-    about_me: '',
-    alert_phone: '',
-    extra_notes: '',
-    entrance_video_url: '',
-    escort_video_url: '',
-    photo_urls: [],
-  });
+  // Agency 2-5 Girl Profiles state
+  const [profiles, setProfiles] = useState([]);
+  const [activeProfileId, setActiveProfileId] = useState('girl-1');
+  const [lineNumber, setLineNumber] = useState('');
+  const [whatsappInstance, setWhatsappInstance] = useState('');
+  const [form, setForm] = useState({ ...DEFAULT_FORM, model_name: modelName || 'Anna' });
+
+  const loadProfileIntoForm = (prof) => {
+    if (!prof) return;
+    setActiveProfileId(prof.id);
+    setLineNumber(prof.line_number || '');
+    setWhatsappInstance(prof.whatsapp_instance || '');
+    setForm({
+      ...DEFAULT_FORM,
+      ...(prof.wizard || {}),
+      model_name: prof.model_name || prof.wizard?.model_name || 'Anna',
+    });
+  };
 
   useEffect(() => {
-    getReplyWizard()
-      .then((data) => {
-        if (data) {
-          setForm((prev) => ({
-            ...prev,
-            ...data,
-            model_name: modelName || data.model_name || prev.model_name,
-          }));
+    getAgencyProfiles()
+      .then((res) => {
+        const list = res?.profiles || [];
+        if (list.length > 0) {
+          setProfiles(list);
+          loadProfileIntoForm(list[0]);
         }
       })
       .catch(() => {});
-  }, [modelName]);
+  }, []);
+
+  const handleAddGirl = () => {
+    if (profiles.length >= 5) return;
+    const nextNum = profiles.length + 1;
+    const newId = `girl-${Date.now().toString(36)}`;
+    const newProf = {
+      id: newId,
+      model_name: `Girl ${nextNum}`,
+      line_number: '',
+      whatsapp_instance: '',
+      wizard: { ...DEFAULT_FORM, model_name: `Girl ${nextNum}` },
+    };
+    setProfiles((prev) => [...prev, newProf]);
+    loadProfileIntoForm(newProf);
+    setStep(0);
+  };
+
+  const handleDeleteGirl = async (profId) => {
+    if (profiles.length <= 1) return;
+    try {
+      const res = await deleteAgencyProfile(profId);
+      const updated = res?.profiles || profiles.filter((p) => p.id !== profId);
+      setProfiles(updated);
+      if (activeProfileId === profId && updated[0]) {
+        loadProfileIntoForm(updated[0]);
+      }
+    } catch {
+      const updated = profiles.filter((p) => p.id !== profId);
+      setProfiles(updated);
+      if (activeProfileId === profId && updated[0]) {
+        loadProfileIntoForm(updated[0]);
+      }
+    }
+  };
 
   const inputClass =
     'w-full bg-[#1c131c] border border-[#49303d] rounded-xl px-3 py-2 text-xs text-[#fff5f7] focus:outline-none focus:border-[#ed87a5] transition';
@@ -322,9 +375,17 @@ export default function ReplyWizard({ modelName = '', onSaved = () => {}, compac
     setSaving(true);
     setSavedMsg(false);
     try {
-      const res = await saveReplyWizard(form);
+      const payload = {
+        id: activeProfileId,
+        model_name: form.model_name || 'Anna',
+        line_number: lineNumber,
+        whatsapp_instance: whatsappInstance,
+        wizard: form,
+      };
+      const res = await saveAgencyProfile(payload);
+      if (res?.profiles) setProfiles(res.profiles);
       setSavedMsg(true);
-      onSaved(res);
+      onSaved({ system_prompt: res?.profile?.system_prompt, wizard: form });
       setTimeout(() => setSavedMsg(false), 4000);
     } catch (err) {
       console.error('Error saving reply wizard:', err);
@@ -367,6 +428,88 @@ export default function ReplyWizard({ modelName = '', onSaved = () => {}, compac
             </button>
           ))}
         </div>
+      </div>
+
+      {/* Agency 2-5 Girls Switcher */}
+      <div className="bg-[#100a0e]/60 border border-[#49303d] rounded-2xl p-3 space-y-2.5">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex flex-wrap items-center gap-1.5">
+            {profiles.map((p) => {
+              const active = p.id === activeProfileId;
+              return (
+                <button
+                  key={p.id}
+                  type="button"
+                  onClick={() => loadProfileIntoForm(p)}
+                  className={`px-3 py-1 rounded-full text-xs font-semibold border transition flex items-center gap-1 ${
+                    active
+                      ? 'bg-[#351e2b] border-[#ed87a5] text-[#fff5f7]'
+                      : 'bg-[#241722] border-[#49303d] text-[#bfb0b9] hover:text-[#fff5f7]'
+                  }`}
+                >
+                  {active && <span className="text-[#ed87a5]">✦</span>}
+                  <span>{p.id === activeProfileId ? form.model_name || p.model_name : p.model_name}</span>
+                </button>
+              );
+            })}
+
+            {profiles.length < 5 && (
+              <button
+                type="button"
+                onClick={handleAddGirl}
+                className="px-2.5 py-1 rounded-full text-[11px] font-semibold border border-dashed border-[#a75b75] text-[#f5a9bf] hover:border-[#ed87a5] flex items-center gap-1 transition"
+              >
+                <Plus className="w-3 h-3" />
+                <span>Add Girl ({profiles.length}/5)</span>
+              </button>
+            )}
+          </div>
+
+          {profiles.length > 1 && (
+            <button
+              type="button"
+              onClick={() => handleDeleteGirl(activeProfileId)}
+              className="text-[11px] text-rose-300 hover:text-rose-200 flex items-center gap-1 px-2 py-1 rounded-lg bg-rose-950/40 border border-rose-800/50"
+              title="Remove this girl profile"
+            >
+              <Trash2 className="w-3 h-3" />
+              <span>Remove</span>
+            </button>
+          )}
+        </div>
+
+        {/* Girl Name & Line Assignment (shown when 2+ girls or editing agency slot) */}
+        {(profiles.length > 1 || lineNumber || whatsappInstance) && (
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 pt-1 border-t border-[#49303d]/60">
+            <div>
+              <label className="block text-[10px] text-[#bfb0b9] mb-0.5">Girl / Stage Name</label>
+              <input
+                value={form.model_name}
+                onChange={(e) => setForm({ ...form, model_name: e.target.value })}
+                placeholder="e.g. Sophia"
+                className={inputClass}
+              />
+            </div>
+            <div>
+              <label className="block text-[10px] text-[#bfb0b9] mb-0.5">Assigned SIM Number</label>
+              <input
+                value={lineNumber}
+                onChange={(e) => setLineNumber(e.target.value)}
+                placeholder="+447..."
+                className={inputClass}
+              />
+            </div>
+            <div>
+              <label className="block text-[10px] text-[#bfb0b9] mb-0.5">WhatsApp Instance</label>
+              <input
+                value={whatsappInstance}
+                onChange={(e) => setWhatsappInstance(e.target.value)}
+                placeholder="e.g. sophia"
+                className={inputClass}
+              />
+            </div>
+          </div>
+        )}
       </div>
 
       {/* Step Progress Pills */}

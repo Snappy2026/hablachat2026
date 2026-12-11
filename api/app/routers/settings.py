@@ -2,6 +2,7 @@ import datetime
 import json
 import os
 import re
+import uuid
 import requests
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.orm import Session as DBSession
@@ -223,6 +224,101 @@ def save_reply_wizard(payload: dict, db: DBSession = Depends(get_db)):
         except Exception:
             db.rollback()
     return {"status": "ok", "wizard": merged, "system_prompt": compiled_prompt}
+
+
+@router.get("/agency-profiles")
+def get_agency_profiles(db: DBSession = Depends(get_db)):
+    """Get up to 5 girl profiles for Agency (2-5 Girls) mode."""
+    raw = get_db_setting(db, "agency_profiles_json", "")
+    profiles = []
+    if raw:
+        try:
+            profiles = json.loads(raw)
+        except Exception:
+            profiles = []
+    if not profiles:
+        wiz_raw = get_db_setting(db, "reply_wizard_json", "")
+        wiz = DEFAULT_WIZARD_DATA.copy()
+        if wiz_raw:
+            try:
+                wiz = {**DEFAULT_WIZARD_DATA, **json.loads(wiz_raw)}
+            except Exception:
+                pass
+        profiles = [{
+            "id": "girl-1",
+            "model_name": wiz.get("model_name") or "Anna",
+            "line_number": "",
+            "whatsapp_instance": "",
+            "wizard": wiz,
+            "system_prompt": build_prompt_from_wizard(wiz),
+        }]
+    return {"profiles": profiles[:5]}
+
+
+@router.post("/agency-profiles")
+def save_agency_profile(payload: dict, db: DBSession = Depends(get_db)):
+    """Create or update a girl profile (max 5) for Agency mode."""
+    raw = get_db_setting(db, "agency_profiles_json", "")
+    profiles = []
+    if raw:
+        try:
+            profiles = json.loads(raw)
+        except Exception:
+            profiles = []
+
+    profile_id = (payload.get("id") or "").strip() or f"girl-{uuid.uuid4().hex[:6]}"
+    wizard_in = payload.get("wizard") or {}
+    merged_wiz = {**DEFAULT_WIZARD_DATA, **wizard_in}
+    model_name = (payload.get("model_name") or merged_wiz.get("model_name") or "Anna").strip()
+    merged_wiz["model_name"] = model_name
+    compiled_prompt = build_prompt_from_wizard(merged_wiz)
+
+    new_profile = {
+        "id": profile_id,
+        "model_name": model_name,
+        "line_number": (payload.get("line_number") or "").strip(),
+        "whatsapp_instance": (payload.get("whatsapp_instance") or "").strip(),
+        "wizard": merged_wiz,
+        "system_prompt": compiled_prompt,
+    }
+
+    idx = next((i for i, p in enumerate(profiles) if p.get("id") == profile_id), None)
+    if idx is not None:
+        profiles[idx] = new_profile
+    else:
+        if len(profiles) >= 5:
+            raise HTTPException(status_code=400, detail="Maximum 5 girl profiles allowed on Agency (2-5 Girls) plan.")
+        profiles.append(new_profile)
+
+    set_db_setting(db, "agency_profiles_json", json.dumps(profiles))
+
+    # Keep primary profile synced with global single-girl settings
+    if profiles and profiles[0].get("id") == profile_id:
+        set_db_setting(db, "reply_wizard_json", json.dumps(merged_wiz))
+        set_db_setting(db, "system_prompt", compiled_prompt)
+        if merged_wiz.get("signoff"):
+            set_db_setting(db, "custom_signature", merged_wiz["signoff"])
+        if "alert_phone" in merged_wiz:
+            set_db_setting(db, "alert_phone", (merged_wiz.get("alert_phone") or "").strip())
+
+    return {"status": "ok", "profile": new_profile, "profiles": profiles}
+
+
+@router.delete("/agency-profiles/{profile_id}")
+def delete_agency_profile(profile_id: str, db: DBSession = Depends(get_db)):
+    """Remove a girl profile from Agency mode (at least 1 must remain)."""
+    raw = get_db_setting(db, "agency_profiles_json", "")
+    profiles = []
+    if raw:
+        try:
+            profiles = json.loads(raw)
+        except Exception:
+            profiles = []
+    if len(profiles) <= 1:
+        raise HTTPException(status_code=400, detail="At least 1 girl profile is required.")
+    profiles = [p for p in profiles if p.get("id") != profile_id]
+    set_db_setting(db, "agency_profiles_json", json.dumps(profiles))
+    return {"status": "ok", "profiles": profiles}
 
 
 @router.post("/voice-wizard")

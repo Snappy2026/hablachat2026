@@ -95,6 +95,21 @@ export const saveReplyWizard = async (wizardData) => {
   return response.data;
 };
 
+export const getAgencyProfiles = async () => {
+  const response = await api.get('/settings/agency-profiles');
+  return response.data;
+};
+
+export const saveAgencyProfile = async (profile) => {
+  const response = await api.post('/settings/agency-profiles', profile);
+  return response.data;
+};
+
+export const deleteAgencyProfile = async (profileId) => {
+  const response = await api.delete(`/settings/agency-profiles/${profileId}`);
+  return response.data;
+};
+
 export const parseVoiceWizard = async (transcript, language = 'en', modelName = '') => {
   const response = await api.post('/settings/voice-wizard', {
     transcript,
