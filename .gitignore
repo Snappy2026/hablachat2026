@@ -19,3 +19,5 @@ backend/venv/
 
 # Temp / Local Workspace Scratch
 scratch/
+.vercel
+.env*
