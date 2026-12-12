@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { Settings, Sliders, Sparkles, Key, CheckCircle, AlertCircle, Save, MessageSquare, Tag, Smartphone } from 'lucide-react';
-import { getSettings, updateSettings, getReplyPatterns, createReplyPattern, deleteReplyPattern, getOnboardingStatus, getAllClients, updateClientStatus, updateClientPhone, updateClientPasscode, getWeeklyCharge, updateWeeklyCharge, uploadPhoto, uploadVideo } from '../services/api';
+import { getSettings, updateSettings, getReplyPatterns, createReplyPattern, deleteReplyPattern, getOnboardingStatus, getAllClients, updateClientStatus, updateClientPhone, updateClientPasscode, getWeeklyCharge, updateWeeklyCharge, uploadPhoto, uploadVideo, getAgencyProfiles, saveAgencyProfile } from '../services/api';
 
 import { useLanguage } from '../context/LanguageContext';
 import ReplyWizard from '../components/ReplyWizard';
@@ -9,7 +9,9 @@ export default function SettingsPage() {
   const { t } = useLanguage();
   const [settingsData, setSettingsData] = useState(null);
   const [assignedPhone, setAssignedPhone] = useState(localStorage.getItem('purchased_phone_number') || '+447562859247');
-  const [entranceVideo, setEntranceVideo] = useState(localStorage.getItem('entrance_video_url') || '');
+  const [entranceVideo, setEntranceVideo] = useState('');
+  const [girlProfile, setGirlProfile] = useState(null);
+  const [profilePhotos, setProfilePhotos] = useState([]);
   const [autoReply, setAutoReply] = useState(true);
   const [threshold, setThreshold] = useState(0.85);
   const [systemPrompt, setSystemPrompt] = useState('');
@@ -36,12 +38,44 @@ export default function SettingsPage() {
   const [indMonthlyPrice, setIndMonthlyPrice] = useState('130.00');
   const [agencyMonthlyPrice, setAgencyMonthlyPrice] = useState('390.00');
   const [priceSavedMsg, setPriceSavedMsg] = useState(false);
-  const [mediaRefresh, setMediaRefresh] = useState(0);
+
+  const loadGirlProfile = async () => {
+    try {
+      const res = await getAgencyProfiles();
+      const prof = res?.profiles?.[0];
+      if (!prof) return;
+      setGirlProfile(prof);
+      setProfilePhotos(prof.wizard?.photo_urls || []);
+      if (prof.wizard?.entrance_video_url) setEntranceVideo(prof.wizard.entrance_video_url);
+    } catch (err) {
+      console.error('Error loading saved profile:', err);
+    }
+  };
+
+  const persistWizardPatch = async (partial) => {
+    if (!girlProfile) return null;
+    const wizard = {
+      ...(girlProfile.wizard || {}),
+      ...partial,
+      model_name: girlProfile.model_name || girlProfile.wizard?.model_name || '',
+    };
+    const res = await saveAgencyProfile({
+      id: girlProfile.id,
+      model_name: wizard.model_name,
+      line_number: girlProfile.line_number || '',
+      whatsapp_instance: girlProfile.whatsapp_instance || '',
+      wizard,
+    });
+    const next = (res?.profiles || []).find((p) => p.id === girlProfile.id) || res?.profile;
+    if (next) setGirlProfile(next);
+    return next;
+  };
 
   useEffect(() => {
     fetchSettings();
     fetchPatterns();
     fetchClients();
+    loadGirlProfile();
     getWeeklyCharge()
       .then((d) => {
         setIndWeeklyPrice(String(d.independent_weekly ?? d.weekly_charge ?? '45.00'));
@@ -269,24 +303,22 @@ export default function SettingsPage() {
                     type="file"
                     accept="video/mp4,video/quicktime,video/webm"
                     className="hidden"
-                    onChange={(e) => {
+                    onChange={async (e) => {
                       const file = e.target.files?.[0];
                       if (!file) return;
-                      const reader = new FileReader();
-                      reader.onload = () => {
-                        setEntranceVideo(reader.result);
-                        localStorage.setItem('entrance_video_url', reader.result);
-                      };
-                      reader.readAsDataURL(file);
+                      const res = await uploadVideo(file);
+                      if (!res?.url) return;
+                      setEntranceVideo(res.url);
+                      await persistWizardPatch({ entrance_video_url: res.url });
                     }}
                   />
                   Replace
                 </label>
                 <button
                   type="button"
-                  onClick={() => {
+                  onClick={async () => {
                     setEntranceVideo('');
-                    localStorage.removeItem('entrance_video_url');
+                    await persistWizardPatch({ entrance_video_url: '' });
                   }}
                   className="bg-rose-900/90 hover:bg-rose-800 text-white text-[10px] font-bold px-2 py-1 rounded-lg backdrop-blur-sm border border-rose-700"
                 >
@@ -300,15 +332,13 @@ export default function SettingsPage() {
                 type="file"
                 accept="video/mp4,video/quicktime,video/webm"
                 className="hidden"
-                onChange={(e) => {
+                onChange={async (e) => {
                   const file = e.target.files?.[0];
                   if (!file) return;
-                  const reader = new FileReader();
-                  reader.onload = () => {
-                    setEntranceVideo(reader.result);
-                    localStorage.setItem('entrance_video_url', reader.result);
-                  };
-                  reader.readAsDataURL(file);
+                  const res = await uploadVideo(file);
+                  if (!res?.url) return;
+                  setEntranceVideo(res.url);
+                  await persistWizardPatch({ entrance_video_url: res.url });
                 }}
               />
               <span className="text-2xl mb-1 group-hover:scale-110 transition-transform">🎬</span>
@@ -326,13 +356,12 @@ export default function SettingsPage() {
               <span className="text-[10px] font-normal text-slate-500">(Auto-sent when customer asks for pics)</span>
             </span>
             <span className="text-[10px] font-mono text-slate-500">
-              {JSON.parse(localStorage.getItem('model_photos') || '[]').length}/5
+              {profilePhotos.length}/5
             </span>
           </label>
           <div className="grid grid-cols-5 gap-2">
             {[0, 1, 2, 3, 4].map((slotIndex) => {
-              const photos = JSON.parse(localStorage.getItem('model_photos') || '[]');
-              const photo = photos[slotIndex] || null;
+              const photo = profilePhotos[slotIndex] || null;
 
               return (
                 <div key={slotIndex} className="aspect-[3/4] relative rounded-xl overflow-hidden">
@@ -345,13 +374,10 @@ export default function SettingsPage() {
                       />
                       <button
                         type="button"
-                        onClick={() => {
-                          const current = JSON.parse(localStorage.getItem('model_photos') || '[]');
-                          current.splice(slotIndex, 1);
-                          localStorage.setItem('model_photos', JSON.stringify(current));
-                          // Force re-render
-                              setMediaRefresh(n => n + 1);
-                          window.dispatchEvent(new Event('storage'));
+                        onClick={async () => {
+                          const urls = profilePhotos.filter((_, i) => i !== slotIndex);
+                          setProfilePhotos(urls);
+                          await persistWizardPatch({ photo_urls: urls });
                         }}
                         className="absolute top-1 right-1 bg-rose-600/90 hover:bg-rose-500 text-white w-5 h-5 rounded-full flex items-center justify-center text-[10px] font-bold backdrop-blur-sm shadow-md"
                       >
@@ -367,20 +393,14 @@ export default function SettingsPage() {
                         type="file"
                         accept="image/*"
                         className="hidden"
-                        onChange={(e) => {
+                        onChange={async (e) => {
                           const file = e.target.files?.[0];
-                          if (!file) return;
-                          const reader = new FileReader();
-                          reader.onload = () => {
-                            const current = JSON.parse(localStorage.getItem('model_photos') || '[]');
-                            if (current.length < 5) {
-                              current.push(reader.result);
-                              localStorage.setItem('model_photos', JSON.stringify(current));
-                              // Force re-render
-                                  setMediaRefresh(n => n + 1);
-                            }
-                          };
-                          reader.readAsDataURL(file);
+                          if (!file || profilePhotos.length >= 5) return;
+                          const res = await uploadPhoto(file);
+                          if (!res?.url) return;
+                          const urls = [...profilePhotos, res.url].slice(0, 5);
+                          setProfilePhotos(urls);
+                          await persistWizardPatch({ photo_urls: urls });
                         }}
                       />
                       <span className="text-lg group-hover:scale-110 transition-transform">+</span>

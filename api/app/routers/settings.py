@@ -5,6 +5,7 @@ import re
 import uuid
 import requests
 from fastapi import APIRouter, Depends, HTTPException
+from sqlalchemy import func
 from sqlalchemy.orm import Session as DBSession
 
 from app.auth import require_auth
@@ -31,14 +32,117 @@ def set_db_setting(db: DBSession, key: str, value: str):
         db.add(s)
     db.commit()
 
+
+def _client_from_user(db: DBSession, user: dict):
+    """The model who is signed in. Master admin is not one girl account."""
+    if not user or user.get("role") == "master_admin":
+        return None
+    client_id = user.get("client_id")
+    if client_id:
+        client = db.query(Client).filter(Client.id == int(client_id)).first()
+        if client:
+            return client
+    email = (user.get("email") or "").strip().lower()
+    if not email:
+        return None
+    return db.query(Client).filter(func.lower(Client.email) == email).first()
+
+
+def _profile_key(client_id: int) -> str:
+    return f"client_profile_{client_id}"
+
+
+def _shared_profiles(db: DBSession):
+    raw = get_db_setting(db, "agency_profiles_json", "")
+    if not raw:
+        return []
+    try:
+        data = json.loads(raw)
+        return data if isinstance(data, list) else []
+    except Exception:
+        return []
+
+
+def _blank_profile(client: Client) -> dict:
+    wizard = blank_wizard(client.model_name or "")
+    if client.photo_urls:
+        try:
+            saved_photos = json.loads(client.photo_urls)
+            if isinstance(saved_photos, list):
+                wizard["photo_urls"] = saved_photos
+        except Exception:
+            pass
+    if client.entrance_video_url:
+        wizard["entrance_video_url"] = client.entrance_video_url
+    return {
+        "id": f"girl-{client.id}",
+        "owner_client_id": client.id,
+        "model_name": client.model_name or "",
+        "line_number": "",
+        "whatsapp_instance": "",
+        "wizard": wizard,
+        "system_prompt": "",
+    }
+
+
+def _profile_belongs_to(profile: dict, client: Client) -> bool:
+    if profile.get("owner_client_id") == client.id:
+        return True
+    name = (client.model_name or "").strip().lower()
+    profile_name = (profile.get("model_name") or (profile.get("wizard") or {}).get("model_name") or "").strip().lower()
+    return bool(name) and profile_name == name and not profile.get("owner_client_id")
+
+
+def owned_profiles(db: DBSession, client: Client):
+    """Profiles saved on this model's account. Never another model's setup."""
+    raw = get_db_setting(db, _profile_key(client.id), "")
+    if raw:
+        try:
+            data = json.loads(raw)
+            if isinstance(data, dict):
+                data = [data]
+            if isinstance(data, list) and data:
+                return data
+        except Exception:
+            pass
+    claimed = []
+    for profile in _shared_profiles(db):
+        if _profile_belongs_to(profile, client):
+            claimed.append({**profile, "owner_client_id": client.id})
+    if not claimed:
+        claimed = [_blank_profile(client)]
+    set_db_setting(db, _profile_key(client.id), json.dumps(claimed))
+    return claimed
+
+
+def _store_owned_profiles(db: DBSession, client: Client, profiles: list):
+    for profile in profiles:
+        profile["owner_client_id"] = client.id
+    set_db_setting(db, _profile_key(client.id), json.dumps(profiles))
+    wizard = (profiles[0].get("wizard") if profiles else None) or {}
+    client.photo_urls = json.dumps((wizard.get("photo_urls") or [])[:5])
+    if wizard.get("entrance_video_url"):
+        client.entrance_video_url = wizard.get("entrance_video_url")
+    if wizard.get("model_name"):
+        client.model_name = wizard.get("model_name")
+    db.commit()
+    shared = [p for p in _shared_profiles(db) if not _profile_belongs_to(p, client)]
+    set_db_setting(db, "agency_profiles_json", json.dumps(shared + profiles))
+
+
 @router.get("", response_model=SettingsOut)
-def get_settings(db: DBSession = Depends(get_db)):
+def get_settings(db: DBSession = Depends(get_db), user: dict = Depends(require_auth)):
     auto_reply = get_db_setting(db, "auto_reply_enabled", "true").lower() == "true"
     threshold = float(get_db_setting(db, "confidence_threshold", "0.85"))
     prompt = get_db_setting(db, "system_prompt", DEFAULT_SYSTEM_PROMPT)
     lang = get_db_setting(db, "language", "Auto-detect (Match Client)")
     tone_val = get_db_setting(db, "tone", "Warm & Luxurious Spa")
     sig = get_db_setting(db, "custom_signature", "")
+    client = _client_from_user(db, user)
+    if client:
+        own = owned_profiles(db, client)
+        if own:
+            sig = ((own[0].get("wizard") or {}).get("signoff") or "")
 
     anthropic_ok = bool(env_settings.ANTHROPIC_API_KEY and not env_settings.ANTHROPIC_API_KEY.startswith("your_"))
     venice_ok = bool(env_settings.VENICE_API_KEY and not env_settings.VENICE_API_KEY.startswith("your_"))
@@ -59,7 +163,7 @@ def get_settings(db: DBSession = Depends(get_db)):
     )
 
 @router.put("", response_model=SettingsOut)
-def update_settings(payload: SettingsUpdate, db: DBSession = Depends(get_db)):
+def update_settings(payload: SettingsUpdate, db: DBSession = Depends(get_db), user: dict = Depends(require_auth)):
     if payload.auto_reply_enabled is not None:
         set_db_setting(db, "auto_reply_enabled", str(payload.auto_reply_enabled).lower())
 
@@ -77,8 +181,14 @@ def update_settings(payload: SettingsUpdate, db: DBSession = Depends(get_db)):
 
     if payload.custom_signature is not None:
         set_db_setting(db, "custom_signature", payload.custom_signature)
+        client = _client_from_user(db, user)
+        if client:
+            own = owned_profiles(db, client)
+            if own:
+                own[0].setdefault("wizard", {})["signoff"] = payload.custom_signature
+                _store_owned_profiles(db, client, own)
 
-    return get_settings(db)
+    return get_settings(db, user)
 
 
 DEFAULT_WIZARD_DATA = {
@@ -240,33 +350,24 @@ def save_reply_wizard(payload: dict, db: DBSession = Depends(get_db)):
 
 
 @router.get("/agency-profiles")
-def get_agency_profiles(db: DBSession = Depends(get_db)):
-    """Get up to 5 girl profiles for Agency (2-5 Girls) mode."""
-    raw = get_db_setting(db, "agency_profiles_json", "")
-    profiles = []
-    if raw:
-        try:
-            profiles = json.loads(raw)
-        except Exception:
-            profiles = []
-    if not profiles:
-        client = db.query(Client).filter(Client.status == "active").order_by(Client.id.desc()).first()
-        name = (client.model_name or "").strip() if client else ""
-        wiz = blank_wizard(name)
-        profiles = [{
-            "id": "girl-1",
-            "model_name": name,
-            "line_number": "",
-            "whatsapp_instance": "",
-            "wizard": wiz,
-            "system_prompt": "",
-        }]
+def get_agency_profiles(db: DBSession = Depends(get_db), user: dict = Depends(require_auth)):
+    """Return the signed-in model's saved setup, not another account's."""
+    client = _client_from_user(db, user)
     plan = get_db_setting(db, "account_plan", "independent_weekly")
-    return {"profiles": profiles[:5], "multi_girl": plan == "agency_monthly"}
+    multi = plan == "agency_monthly"
+    if client:
+        profiles = owned_profiles(db, client)
+        if not multi:
+            profiles = profiles[:1]
+        return {"profiles": profiles[:5], "multi_girl": multi}
+    profiles = _shared_profiles(db)
+    if not profiles:
+        profiles = [_blank_profile(Client(model_name="", email="unused@local", address="", postcode=""))]
+    return {"profiles": profiles[:5], "multi_girl": multi}
 
 
 @router.post("/agency-profiles")
-def save_agency_profile(payload: dict, db: DBSession = Depends(get_db)):
+def save_agency_profile(payload: dict, db: DBSession = Depends(get_db), user: dict = Depends(require_auth)):
     """Create or update a girl profile (max 5) for Agency mode."""
     raw = get_db_setting(db, "agency_profiles_json", "")
     profiles = []
@@ -292,9 +393,33 @@ def save_agency_profile(payload: dict, db: DBSession = Depends(get_db)):
         "system_prompt": compiled_prompt,
     }
 
-    idx = next((i for i, p in enumerate(profiles) if p.get("id") == profile_id), None)
+    client = _client_from_user(db, user)
     plan = get_db_setting(db, "account_plan", "independent_weekly")
-    if plan != "agency_monthly":
+    multi = plan == "agency_monthly"
+    if client:
+        new_profile["owner_client_id"] = client.id
+        owned = owned_profiles(db, client)
+        idx = next((i for i, p in enumerate(owned) if p.get("id") == profile_id), None)
+        if not multi:
+            owned = [new_profile]
+        elif idx is not None:
+            owned[idx] = new_profile
+        else:
+            if len(owned) >= 5:
+                raise HTTPException(status_code=400, detail="Maximum 5 girl profiles allowed on Agency (2-5 Girls) plan.")
+            owned.append(new_profile)
+        assert_account_lines(db, [p.get("line_number") for p in owned], client.id)
+        _store_owned_profiles(db, client, owned)
+        set_db_setting(db, "reply_wizard_json", json.dumps(merged_wiz))
+        set_db_setting(db, "system_prompt", compiled_prompt)
+        if merged_wiz.get("signoff"):
+            set_db_setting(db, "custom_signature", merged_wiz["signoff"])
+        if "alert_phone" in merged_wiz:
+            set_db_setting(db, "alert_phone", (merged_wiz.get("alert_phone") or "").strip())
+        return {"status": "ok", "profile": new_profile, "profiles": owned[:5], "multi_girl": multi}
+
+    idx = next((i for i, p in enumerate(profiles) if p.get("id") == profile_id), None)
+    if not multi:
         profiles = [new_profile]
     elif idx is not None:
         profiles[idx] = new_profile
@@ -303,19 +428,8 @@ def save_agency_profile(payload: dict, db: DBSession = Depends(get_db)):
             raise HTTPException(status_code=400, detail="Maximum 5 girl profiles allowed on Agency (2-5 Girls) plan.")
         profiles.append(new_profile)
 
-    owner = (
-        db.query(Client).filter(Client.onboarded_at.isnot(None)).order_by(Client.id.asc()).first()
-        or db.query(Client).filter(Client.phone_number.isnot(None)).order_by(Client.id.asc()).first()
-    )
-    assert_account_lines(
-        db,
-        [p.get("line_number") for p in profiles],
-        owner.id if owner else None,
-    )
-
+    assert_account_lines(db, [p.get("line_number") for p in profiles], None)
     set_db_setting(db, "agency_profiles_json", json.dumps(profiles))
-
-    # Keep primary profile synced with global single-girl settings
     if profiles and profiles[0].get("id") == profile_id:
         set_db_setting(db, "reply_wizard_json", json.dumps(merged_wiz))
         set_db_setting(db, "system_prompt", compiled_prompt)
@@ -324,7 +438,7 @@ def save_agency_profile(payload: dict, db: DBSession = Depends(get_db)):
         if "alert_phone" in merged_wiz:
             set_db_setting(db, "alert_phone", (merged_wiz.get("alert_phone") or "").strip())
 
-    return {"status": "ok", "profile": new_profile, "profiles": profiles}
+    return {"status": "ok", "profile": new_profile, "profiles": profiles, "multi_girl": multi}
 
 
 @router.delete("/agency-profiles/{profile_id}")

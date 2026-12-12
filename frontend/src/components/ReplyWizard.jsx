@@ -258,31 +258,14 @@ export default function ReplyWizard({ modelName = '', onSaved = () => {}, compac
   const [lineNumber, setLineNumber] = useState('');
   const [whatsappInstance, setWhatsappInstance] = useState('');
   const [showGirls, setShowGirls] = useState(multiGirl);
+  const [profileLoaded, setProfileLoaded] = useState(false);
   const [form, setForm] = useState({ ...EMPTY_FORM, model_name: modelName || '' });
 
   const loadProfileIntoForm = (prof) => {
     if (!prof) return;
     const savedName = (prof.model_name || prof.wizard?.model_name || '').trim();
     const wizard = { ...(prof.wizard || {}) };
-    if (!savedName || savedName === 'Anna') {
-      const template = {
-        rate_30: '£80',
-        rate_60: '£130',
-        discounts: 'No discounts (only in person for 1h+)',
-        door_number: 'Door 5',
-        arrival_note: 'Message me when you are in the street and buzz when you get to the door.',
-        boundaries: 'Protected only, respectful clients only.',
-        style: 'flirty',
-        signoff: 'thanks babe x',
-      };
-      Object.entries(template).forEach(([key, value]) => {
-        if (wizard[key] === value) wizard[key] = '';
-      });
-      if (JSON.stringify(wizard.services || []) === JSON.stringify(['Incall', 'GFE', 'Massage'])) {
-        wizard.services = [];
-      }
-    }
-    const name = savedName && savedName !== 'Anna' ? savedName : (modelName || '');
+    const name = savedName || modelName || '';
     setActiveProfileId(prof.id);
     setLineNumber(prof.line_number || '');
     setWhatsappInstance(prof.whatsapp_instance || '');
@@ -305,7 +288,8 @@ export default function ReplyWizard({ modelName = '', onSaved = () => {}, compac
           loadProfileIntoForm(list[0]);
         }
       })
-      .catch(() => {});
+      .catch(() => {})
+      .finally(() => setProfileLoaded(true));
   }, []);
 
   const handleAddGirl = () => {
@@ -397,6 +381,7 @@ export default function ReplyWizard({ modelName = '', onSaved = () => {}, compac
   };
 
   const handleSave = async () => {
+    if (!profileLoaded) return;
     setSaving(true);
     setSavedMsg(false);
     try {
@@ -1000,7 +985,7 @@ export default function ReplyWizard({ modelName = '', onSaved = () => {}, compac
         ) : (
           <button
             type="button"
-            disabled={saving}
+            disabled={saving || !profileLoaded}
             onClick={handleSave}
             className="hc-primary px-5 py-2.5 rounded-xl text-xs font-bold flex items-center gap-1.5"
           >
