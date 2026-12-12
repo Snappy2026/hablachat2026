@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { MessageCircle, Send, User, Sparkles, UserCheck, ArrowLeft } from 'lucide-react';
-import { getSessions, getSessionMessages, sendManualReply } from '../services/api';
+import { getSessions, getSessionMessages, getStreetActions, sendManualReply } from '../services/api';
+import { wsService } from '../services/websocket';
 import { useLanguage } from '../context/LanguageContext';
 
 export default function MessagesPage({ focusSessionId = null, onFocusHandled }) {
@@ -10,6 +11,8 @@ export default function MessagesPage({ focusSessionId = null, onFocusHandled }) 
   const [messages, setMessages] = useState([]);
   const [replyContent, setReplyContent] = useState('');
   const [loading, setLoading] = useState(false);
+  const [streetActions, setStreetActions] = useState(null);
+  const [sendingQuick, setSendingQuick] = useState(false);
 
   useEffect(() => {
     fetchSessions();
@@ -40,6 +43,12 @@ export default function MessagesPage({ focusSessionId = null, onFocusHandled }) 
         setMessages(messageResult.status === 'fulfilled' && Array.isArray(messageResult.value)
           ? messageResult.value
           : []);
+        try {
+          setStreetActions(await getStreetActions(focusSessionId));
+        } catch (streetErr) {
+          console.error('Error loading street actions:', streetErr);
+          setStreetActions(null);
+        }
       } catch (err) {
         console.error('Error opening booking chat:', err);
       } finally {
@@ -66,16 +75,36 @@ export default function MessagesPage({ focusSessionId = null, onFocusHandled }) 
 
   const handleSelectSession = async (sess) => {
     setSelectedSession(sess);
+    setStreetActions(null);
     setLoading(true);
     try {
-      const msgs = await getSessionMessages(sess.id);
+      const [msgs, actions] = await Promise.all([
+        getSessionMessages(sess.id),
+        getStreetActions(sess.id),
+      ]);
       setMessages(msgs);
+      setStreetActions(actions);
     } catch (err) {
       console.error('Error fetching messages:', err);
     } finally {
       setLoading(false);
     }
   };
+
+  useEffect(() => {
+    if (!selectedSession) return undefined;
+    const sessionId = selectedSession.id;
+    return wsService.subscribe((msg) => {
+      if (!msg?.data || msg.data.session_id !== sessionId) return;
+      if (msg.event !== 'STREET_ARRIVAL' && msg.event !== 'MESSAGE_RECEIVED' && msg.event !== 'MESSAGE_SENT') return;
+      Promise.all([getSessionMessages(sessionId), getStreetActions(sessionId)])
+        .then(([msgs, actions]) => {
+          setMessages(msgs);
+          setStreetActions(actions);
+        })
+        .catch((err) => console.error('Error refreshing street chat:', err));
+    });
+  }, [selectedSession]);
 
   const handleSendManualReply = async (e) => {
     e.preventDefault();
@@ -87,10 +116,32 @@ export default function MessagesPage({ focusSessionId = null, onFocusHandled }) 
     try {
       await sendManualReply(selectedSession.id, content);
       // Refresh messages
-      const msgs = await getSessionMessages(selectedSession.id);
+      const [msgs, actions] = await Promise.all([
+        getSessionMessages(selectedSession.id),
+        getStreetActions(selectedSession.id),
+      ]);
       setMessages(msgs);
+      setStreetActions(actions);
     } catch (err) {
       console.error('Error sending manual reply:', err);
+    }
+  };
+
+  const handleQuickReply = async (content) => {
+    if (!selectedSession || sendingQuick) return;
+    setSendingQuick(true);
+    try {
+      await sendManualReply(selectedSession.id, content);
+      const [msgs, actions] = await Promise.all([
+        getSessionMessages(selectedSession.id),
+        getStreetActions(selectedSession.id),
+      ]);
+      setMessages(msgs);
+      setStreetActions(actions);
+    } catch (err) {
+      console.error('Error sending street reply:', err);
+    } finally {
+      setSendingQuick(false);
     }
   };
 
@@ -100,7 +151,10 @@ export default function MessagesPage({ focusSessionId = null, onFocusHandled }) 
         {/* Chat Header */}
         <div className="glass-panel p-3 rounded-2xl border border-[#49303d] flex items-center gap-3 mb-3">
           <button
-            onClick={() => setSelectedSession(null)}
+            onClick={() => {
+              setSelectedSession(null);
+              setStreetActions(null);
+            }}
             className="p-1.5 text-[#bfb0b9] hover:text-[#fff5f7] rounded-lg hover:bg-[#351e2b]"
           >
             <ArrowLeft className="w-5 h-5" />
@@ -158,6 +212,27 @@ export default function MessagesPage({ focusSessionId = null, onFocusHandled }) 
             })
           )}
         </div>
+
+        {streetActions?.show && (
+          <div className="mt-2 grid grid-cols-1 gap-2">
+            <button
+              type="button"
+              disabled={sendingQuick}
+              onClick={() => handleQuickReply(streetActions.wait_message)}
+              className="rounded-xl border border-[#49303d] bg-[#24161e] px-3 py-2.5 text-left text-xs text-[#fff5f7] hover:border-[#ed87a5] disabled:opacity-50"
+            >
+              {streetActions.wait_message}
+            </button>
+            <button
+              type="button"
+              disabled={sendingQuick}
+              onClick={() => handleQuickReply(streetActions.door_message)}
+              className="rounded-xl border border-[#a75b75]/50 bg-[#351e2b] px-3 py-2.5 text-left text-xs text-[#fff5f7] hover:border-[#ed87a5] disabled:opacity-50"
+            >
+              {streetActions.door_message}
+            </button>
+          </div>
+        )}
 
         {/* Input Bar */}
         <form onSubmit={handleSendManualReply} className="mt-2 glass-panel p-2 rounded-2xl border border-[#49303d] flex gap-2">

@@ -65,6 +65,11 @@ export const getSessionMessages = async (sessionId) => {
   return response.data;
 };
 
+export const getStreetActions = async (sessionId) => {
+  const response = await api.get(`/sessions/${sessionId}/street-actions`);
+  return response.data;
+};
+
 export const sendManualReply = async (sessionId, content) => {
   const response = await api.post(`/sessions/${sessionId}/reply`, {
     sender: 'manager',

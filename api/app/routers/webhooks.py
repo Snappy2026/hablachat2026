@@ -15,6 +15,7 @@ from app.services.claude_engine import claude_engine
 from app.services.httpsms_service import dispatch_sms
 from app.services.whatsapp_service import whatsapp_service
 from app.services.websocket_mgr import ws_manager
+from app.street import is_street_arrival
 
 logger = logging.getLogger("webhooks_router")
 router = APIRouter(prefix="/api/webhooks", tags=["Webhooks & Simulator"])
@@ -104,8 +105,8 @@ async def process_inbound_message(
     db.commit()
     db.refresh(client_msg)
 
-    # Our own booking text to the model must not be treated as a client message.
-    if message_body.startswith("HablaChat booking:"):
+    # Our own alerts to the model must not be treated as a client message.
+    if message_body.startswith("HablaChat"):
         return {"status": "ignored", "reason": "own_alert"}
 
     # 2b. Detect SMS Verification / OTP Codes — never auto-reply with AI
@@ -161,6 +162,7 @@ async def process_inbound_message(
     escort_video_url = ""
     matched_girl_name = ""
     profile_alert_phone = ""
+    profile_door = ""
 
     try:
         agency_raw = get_setting(db, "agency_profiles_json", "")
@@ -186,6 +188,7 @@ async def process_inbound_message(
                 escort_video_url = wiz.get("escort_video_url") or ""
                 matched_girl_name = matched_profile.get("model_name") or wiz.get("model_name") or ""
                 profile_alert_phone = (wiz.get("alert_phone") or "").strip()
+                profile_door = (wiz.get("door_number") or "").strip()
     except Exception:
         pass
 
@@ -209,6 +212,45 @@ async def process_inbound_message(
                     entrance_video_url = active_client.entrance_video_url
         except Exception:
             pass
+
+    # He is outside. Text her real number, then wait for her to send wait-5 or the door from the chat.
+    if is_street_arrival(message_body):
+        from app.street import (
+            door_label_from_settings,
+            minutes_until,
+            remember_street_door,
+            should_alert_street,
+            street_alert_text,
+        )
+
+        minutes = minutes_until(message_body)
+        door = door_label_from_settings(db, profile_door)
+        remember_street_door(db, session_obj.id, door)
+        client_msg.intent = "street_arrival"
+        client_msg.status = "received"
+        db.commit()
+
+        alert_phone = (profile_alert_phone or get_setting(db, "alert_phone", "") or os.getenv("ALERT_PHONE_NUMBER", "")).strip()
+        if (
+            alert_phone
+            and alert_phone.replace(" ", "") != session_obj.phone_number.replace(" ", "")
+            and should_alert_street(db, session_obj.id, client_msg.id, minutes)
+        ):
+            try:
+                dispatch_sms(
+                    to_number=alert_phone,
+                    body=street_alert_text(session_obj.phone_number, minutes),
+                    from_number=from_sim_number,
+                )
+            except Exception as alert_err:
+                logger.warning(f"Street alert SMS failed: {alert_err}")
+
+        await ws_manager.broadcast("STREET_ARRIVAL", {
+            "session_id": session_obj.id,
+            "client_message": message_body,
+            "minutes": minutes,
+        })
+        return {"status": "street_arrival", "message_id": client_msg.id}
 
     # She confirmed this time in the app. Keep replying, just shorter, because the time is already agreed.
     model_confirmed = (

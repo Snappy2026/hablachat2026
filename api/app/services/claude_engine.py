@@ -84,11 +84,11 @@ class ClaudeEngine:
         extra_directives.append("EXTRAS & BOUNDARIES: Any extras or special requests are OK by default (flirt/tease and say yes) UNLESS explicitly forbidden in your Boundaries / Hard Limits. If forbidden, decline playfully and steer back to booking.")
         extra_directives.append("NO REPEATED GREETINGS OR SIGNOFFS: Only use a greeting like 'Hi babe' on the very first message of a thread. Do NOT force 'thanks babe x' onto every reply—use 'x' or a casual signoff naturally.")
         extra_directives.append("MEETING ORDER: On first interest, give the area, postcode, and street name only. Then agree a time. Once he names a time, tell him to message when he is in the street. Keep replying after that. Texting her phone does not end the chat.")
-        extra_directives.append("DOOR NUMBER RULE: ONLY share the door number if the client says they are outside or in the street right now. Never send door instructions in response to a sexual or general question.")
+        extra_directives.append("DOOR NUMBER RULE: Do not send the door number yourself. When he is in the street, she sends either a 5 minute wait or the door from the app. Never send door instructions in response to a sexual or general question.")
         extra_directives.append(f"TODAY'S DATE: {datetime.date.today().isoformat()}. NEVER use past years like 2021 or 2023 in extracted_booking.requested_date.")
         extra_directives.append("BOOKING EXTRACTION: When he names a time or a duration, fill extracted_booking. That does not end the chat. Keep answering his next messages.")
         if winding_down:
-            extra_directives.append("CONCLUSION: The time is agreed and you confirmed it in the app. Bring the chat to a natural close with lines like 'see you soon babe', 'see you then', or 'can't wait to see you'. If he texts again, answer briefly and land on that same kind of goodbye. Do not go silent, and do not start the booking questions again. If he is outside, give the door number, then see you soon. Set requires_human_review=false and confidence=0.95.")
+            extra_directives.append("CONCLUSION: The time is agreed and you confirmed it in the app. Bring the chat to a natural close with lines like 'see you soon babe', 'see you then', or 'can't wait to see you'. If he texts again, answer briefly and land on that same kind of goodbye. Do not go silent, and do not start the booking questions again. If he is outside, do not send the door number. Set requires_human_review=false and confidence=0.95.")
         extra_directives.append("MULTILINGUAL MATCHING: If the client texts in Spanish, Portuguese, French, Italian, German, Polish, Romanian, etc., reply in their exact same language with the same flirty, natural tone.")
         extra_directives.append("CURRENCY: Keep rates in £ GBP by default unless your prompt specifies otherwise.")
         extra_directives.append("AUTO-REPLY: Set requires_human_review=false and confidence=0.95 for all normal, flirty, kink, pricing, and booking messages.")
@@ -256,9 +256,9 @@ class ClaudeEngine:
             except Exception:
                 pass
 
-            close = "See you soon babe x" if winding_down else "thanks babe x"
+            close = "See you soon babe x" if winding_down else "One moment babe"
             return ClaudeAnalysisOutput(
-                reply_text=f"Hi babe, I'm door number 5! Just buzz when you get to the door{video_note}\n\n{close}",
+                reply_text=f"{close}{video_note}",
                 intent="general_faq",
                 confidence=0.98,
                 requires_human_review=False,

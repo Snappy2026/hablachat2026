@@ -10,6 +10,7 @@ from app.schemas import SessionOut, MessageOut, MessageCreate
 from app.services.httpsms_service import dispatch_sms
 from app.services.whatsapp_service import whatsapp_service
 from app.services.websocket_mgr import ws_manager
+from app.street import street_actions_for_session
 
 router = APIRouter(prefix="/api/sessions", tags=["Customer Conversations"], dependencies=[Depends(require_auth)])
 
@@ -33,6 +34,16 @@ def get_session_messages(session_id: int, db: DBSession = Depends(get_db)):
     db.commit()
 
     return db.query(Message).filter(Message.session_id == session_id).order_by(Message.timestamp.asc()).all()
+
+@router.get("/{session_id}/street-actions")
+def get_street_actions(session_id: int, db: DBSession = Depends(get_db)):
+    """
+    Wait / come-to-the-door buttons. Shown only after he says he is in the street.
+    """
+    session_obj = db.query(Session).filter(Session.id == session_id).first()
+    if not session_obj:
+        raise HTTPException(status_code=404, detail="Session not found")
+    return street_actions_for_session(db, session_id)
 
 @router.post("/{session_id}/reply")
 async def send_manual_reply(
