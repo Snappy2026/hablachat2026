@@ -311,7 +311,7 @@ export default function OnboardingFlow({ onComplete, onBack }) {
             {/* Plan Picker */}
             <div className="space-y-2">
               <p className="text-xs font-semibold text-[#f5a9bf]">Choose Your Membership Plan</p>
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+              <div className="grid grid-cols-2 gap-2">
                 {planOptions.map((plan) => {
                   const active = selectedPlan === plan.id;
                   return (
@@ -319,22 +319,20 @@ export default function OnboardingFlow({ onComplete, onBack }) {
                       key={plan.id}
                       type="button"
                       onClick={() => setSelectedPlan(plan.id)}
-                      className={`text-left p-3 rounded-2xl border transition ${
+                      className={`relative text-left px-2.5 py-2 rounded-xl border transition ${
                         active
                           ? 'bg-[#351e2b] border-[#ed87a5]'
                           : 'bg-[#1c131c]/80 border-[#49303d] hover:border-[#a75b75]'
                       }`}
                     >
-                      <div className="flex items-center justify-between">
-                        <span className="text-[10px] uppercase tracking-wider font-semibold text-[#ed87a5]">{plan.group}</span>
-                        {active && <CheckCircle className="w-4 h-4 text-[#ed87a5]" />}
-                      </div>
+                      {active && <CheckCircle className="absolute top-1.5 right-1.5 w-3.5 h-3.5 text-[#ed87a5]" />}
+                      <span className="block pr-4 text-[9px] uppercase tracking-wide font-semibold leading-tight text-[#ed87a5]">{plan.group}</span>
                       <div className="mt-1 flex items-baseline gap-1">
-                        <span className="text-base font-bold text-[#fff5f7]">£{plan.price.toFixed(2)}</span>
-                        <span className="text-[11px] text-[#bfb0b9]">{plan.period}</span>
+                        <span className="text-sm font-bold text-[#fff5f7]">£{plan.price.toFixed(2)}</span>
+                        <span className="text-[10px] text-[#bfb0b9]">{plan.period}</span>
                       </div>
-                      <p className="text-[11px] font-semibold text-[#fff5f7] mt-0.5">{plan.label}</p>
-                      <p className="text-[10px] text-[#bfb0b9] mt-0.5">{plan.desc}</p>
+                      <p className="text-[11px] font-semibold text-[#fff5f7] leading-tight">{plan.label}</p>
+                      <p className="text-[10px] text-[#bfb0b9] mt-0.5 leading-snug">{plan.desc}</p>
                     </button>
                   );
                 })}

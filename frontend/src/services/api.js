@@ -21,13 +21,35 @@ export const getPendingReviews = async () => {
 };
 
 export const getAllClients = async () => {
-  try {
-    const response = await api.get('/onboarding/clients');
-    return response.data;
-  } catch (err) {
-    console.error('Error fetching all clients:', err);
-    return [];
-  }
+  const response = await api.get('/onboarding/clients');
+  return response.data;
+};
+
+export const updateClientPlan = async (clientId, planType) => {
+  const response = await api.post(`/onboarding/clients/${clientId}/plan`, { plan_type: planType });
+  return response.data;
+};
+
+export const getClientProfiles = async (clientId) => {
+  const response = await api.get(`/onboarding/clients/${clientId}/profiles`);
+  return response.data;
+};
+
+export const saveClientProfile = async (clientId, profile) => {
+  const response = await api.post(`/onboarding/clients/${clientId}/profiles`, profile);
+  return response.data;
+};
+
+export const deleteClientProfile = async (clientId, profileId) => {
+  const response = await api.delete(`/onboarding/clients/${clientId}/profiles/${profileId}`);
+  return response.data;
+};
+
+export const updateClientGirlLine = async (clientId, profileId, lineNumber) => {
+  const response = await api.post(`/onboarding/clients/${clientId}/profiles/${profileId}/line`, {
+    line_number: lineNumber,
+  });
+  return response.data;
 };
 
 export const updateClientStatus = async (clientId, status) => {
@@ -55,8 +77,10 @@ export const rejectReview = async (reviewId) => {
   return response.data;
 };
 
-export const getSessions = async () => {
-  const response = await api.get('/sessions');
+export const getSessions = async (clientId = null) => {
+  const response = await api.get('/sessions', {
+    params: clientId ? { client_id: clientId } : {},
+  });
   return response.data;
 };
 

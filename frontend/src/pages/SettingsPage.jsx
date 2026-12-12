@@ -1,11 +1,32 @@
 import React, { useState, useEffect } from 'react';
 import { Sliders, Sparkles, Key, CheckCircle, AlertCircle, Save, MessageSquare, Tag, Smartphone } from 'lucide-react';
-import { getSettings, updateSettings, getReplyPatterns, createReplyPattern, deleteReplyPattern, getOnboardingStatus, getAllClients, updateClientStatus, updateClientPhone, updateClientPasscode, getWeeklyCharge, updateWeeklyCharge } from '../services/api';
+import { getSettings, updateSettings, getReplyPatterns, createReplyPattern, deleteReplyPattern, getOnboardingStatus, getAllClients, updateClientStatus, updateClientPhone, updateClientPasscode, updateClientPlan, updateClientGirlLine, deleteClientProfile, getWeeklyCharge, updateWeeklyCharge } from '../services/api';
 
 import { useLanguage } from '../context/LanguageContext';
 import ReplyWizard from '../components/ReplyWizard';
 
-export default function SettingsPage() {
+const PLAN_OPTIONS = [
+  { id: 'independent_weekly', label: 'Independent weekly' },
+  { id: 'independent_monthly', label: 'Independent monthly' },
+  { id: 'agency_monthly', label: 'Agency' },
+];
+
+function SetupChips({ missing = [], ready = false }) {
+  if (ready) {
+    return <span className="text-[10px] font-bold px-2 py-0.5 rounded-full border bg-emerald-500/20 text-emerald-300 border-emerald-500/40">Ready</span>;
+  }
+  return (
+    <span className="flex flex-wrap gap-1">
+      {missing.map((item) => (
+        <span key={item} className="text-[10px] font-bold px-2 py-0.5 rounded-full border bg-rose-500/15 text-rose-200 border-rose-500/40">
+          Needs {item}
+        </span>
+      ))}
+    </span>
+  );
+}
+
+export default function SettingsPage({ onOpenChats = () => {} }) {
   const { t } = useLanguage();
   const [settingsData, setSettingsData] = useState(null);
   const [assignedPhone, setAssignedPhone] = useState(localStorage.getItem('purchased_phone_number') || '+447562859247');
@@ -31,6 +52,8 @@ export default function SettingsPage() {
   const [passcodeSaved, setPasscodeSaved] = useState(false);
   const [clientList, setClientList] = useState([]);
   const [searchTerm, setSearchTerm] = useState('');
+  const [editingClient, setEditingClient] = useState(null);
+  const [editingProfileId, setEditingProfileId] = useState('');
   const [indWeeklyPrice, setIndWeeklyPrice] = useState('45.00');
   const [indMonthlyPrice, setIndMonthlyPrice] = useState('130.00');
   const [agencyMonthlyPrice, setAgencyMonthlyPrice] = useState('390.00');
@@ -52,11 +75,55 @@ export default function SettingsPage() {
   const fetchClients = async () => {
     try {
       const data = await getAllClients();
-      if (data && data.length > 0) {
+      if (Array.isArray(data)) {
         setClientList(data);
+        setEditingClient((current) => {
+          if (!current) return current;
+          return data.find((item) => item.id === current.id) || current;
+        });
       }
     } catch (err) {
       console.error('Error fetching clients list:', err);
+    }
+  };
+
+  const openSetup = (client, profileId = '') => {
+    setEditingClient(client);
+    setEditingProfileId(profileId || '');
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
+  const handlePlanChange = async (clientId, planType) => {
+    try {
+      await updateClientPlan(clientId, planType);
+      fetchClients();
+    } catch (err) {
+      alert(err.response?.data?.detail || err.message || 'Error updating plan');
+    }
+  };
+
+  const handleGirlLine = async (clientId, girl) => {
+    const next = prompt('Mobile line for this girl. Incoming texts on this number use her setup.', girl.line_number || '');
+    if (next === null) return;
+    try {
+      await updateClientGirlLine(clientId, girl.id, next.trim());
+      fetchClients();
+    } catch (err) {
+      alert(err.response?.data?.detail || err.message || 'Error saving line');
+    }
+  };
+
+  const handleRemoveGirl = async (clientId, girl) => {
+    if (!window.confirm(`Remove ${girl.model_name || 'this girl'} from the account?`)) return;
+    try {
+      await deleteClientProfile(clientId, girl.id);
+      if (editingProfileId === girl.id) {
+        setEditingClient(null);
+        setEditingProfileId('');
+      }
+      fetchClients();
+    } catch (err) {
+      alert(err.response?.data?.detail || err.message || 'Error removing girl');
     }
   };
 
@@ -191,12 +258,38 @@ export default function SettingsPage() {
     'Strict & Formal'
   ];
 
+  const query = searchTerm.trim().toLowerCase();
+  const visibleClients = clientList.filter((c) => {
+    if (!query) return true;
+    const girlHit = (c.girls || []).some((g) =>
+      (g.model_name || '').toLowerCase().includes(query)
+      || (g.line_number || '').toLowerCase().includes(query)
+    );
+    return girlHit
+      || (c.model_name || '').toLowerCase().includes(query)
+      || (c.email || '').toLowerCase().includes(query)
+      || (c.phone_number || '').toLowerCase().includes(query);
+  });
+
   return (
     <div className="space-y-4 pb-20">
       {isMasterAdmin && (
         <div className="glass-panel p-4 rounded-2xl border border-slate-800 space-y-3">
-          <h2 className="font-bold text-base text-white">👑 Master Agency Admin Portal</h2>
-          <p className="text-xs text-slate-400">Full control over client roster, pricing, and system prompts</p>
+          <div className="flex items-start justify-between gap-3">
+            <div>
+              <h2 className="font-bold text-base text-white">👑 Master Agency Admin Portal</h2>
+              <p className="text-xs text-slate-400">Open a profile below to edit her setup, plan, line, and chats</p>
+            </div>
+            {canAccessMasterAdmin && (
+              <button
+                type="button"
+                onClick={() => setIsMasterAdmin(false)}
+                className="px-3 py-1.5 rounded-xl text-xs font-extrabold border transition active:scale-95 flex-shrink-0 bg-amber-500/20 text-amber-300 border-amber-500/40"
+              >
+                📱 Member View
+              </button>
+            )}
+          </div>
           <div className="p-3 bg-amber-950/30 border border-amber-700/50 rounded-xl flex items-center justify-between text-xs text-amber-200">
             <span className="font-semibold">🔑 Master Passcode: <span className="font-mono text-white font-extrabold tracking-wider bg-amber-900/60 px-2 py-0.5 rounded">••••••••</span></span>
             <span className="text-[11px] text-amber-400 font-medium">Full Master Admin Privileges Granted</span>
@@ -204,27 +297,48 @@ export default function SettingsPage() {
         </div>
       )}
 
-      <ReplyWizard
-        modelName={typeof window !== 'undefined' ? (localStorage.getItem('onboarding_model_name') || '') : ''}
-        multiGirl={typeof window !== 'undefined' && localStorage.getItem('onboarding_plan') === 'agency_monthly'}
-        headerExtra={canAccessMasterAdmin ? (
-          <button
-            type="button"
-            onClick={() => setIsMasterAdmin(!isMasterAdmin)}
-            className={`px-3 py-1.5 rounded-xl text-xs font-extrabold border transition active:scale-95 flex items-center gap-1.5 flex-shrink-0 ${
-              isMasterAdmin
-                ? 'bg-amber-500/20 text-amber-300 border-amber-500/40 shadow-lg shadow-amber-950/40'
-                : 'bg-slate-800 text-slate-300 border-slate-700'
-            }`}
-          >
-            <span>{isMasterAdmin ? '👑 Master Admin Mode' : '📱 Member View'}</span>
-          </button>
-        ) : null}
-        onSaved={(res) => {
-          if (res?.system_prompt) setSystemPrompt(res.system_prompt);
-          if (res?.wizard?.signoff) setSignature(res.wizard.signoff);
-        }}
-      />
+      {isMasterAdmin && editingClient && (
+        <ReplyWizard
+          key={`${editingClient.id}:${editingProfileId || 'first'}`}
+          clientId={editingClient.id}
+          initialProfileId={editingProfileId}
+          modelName={editingClient.model_name || ''}
+          multiGirl={editingClient.plan_type === 'agency_monthly' || Boolean(editingClient.multi_girl)}
+          headerExtra={(
+            <button
+              type="button"
+              onClick={() => {
+                setEditingClient(null);
+                setEditingProfileId('');
+              }}
+              className="px-3 py-1.5 rounded-xl text-xs font-bold border border-[#49303d] text-[#fff5f7] bg-[#241722] flex-shrink-0"
+            >
+              Back to roster
+            </button>
+          )}
+          onSaved={() => fetchClients()}
+        />
+      )}
+
+      {!isMasterAdmin && (
+        <ReplyWizard
+          modelName={typeof window !== 'undefined' ? (localStorage.getItem('onboarding_model_name') || '') : ''}
+          multiGirl={typeof window !== 'undefined' && localStorage.getItem('onboarding_plan') === 'agency_monthly'}
+          headerExtra={canAccessMasterAdmin ? (
+            <button
+              type="button"
+              onClick={() => setIsMasterAdmin(true)}
+              className="px-3 py-1.5 rounded-xl text-xs font-extrabold border transition active:scale-95 flex-shrink-0 bg-slate-800 text-slate-300 border-slate-700"
+            >
+              👑 Master Admin Mode
+            </button>
+          ) : null}
+          onSaved={(res) => {
+            if (res?.system_prompt) setSystemPrompt(res.system_prompt);
+            if (res?.wizard?.signoff) setSignature(res.wizard.signoff);
+          }}
+        />
+      )}
 
       {/* 👑 MASTER ADMIN EXCLUSIVE CONTROLS */}
       {isMasterAdmin && (
@@ -376,12 +490,14 @@ export default function SettingsPage() {
                 type="button"
                 onClick={() => {
                   const items = clientList.length > 0 ? clientList : [];
-                  const csvHeader = 'ID,Model Name,Email,Assigned Line,Status,Member Since,Weeks,Months,Activated At\n';
+                  const csvHeader = 'ID,Model Name,Email,Assigned Line,Plan,Setup,Girls,Status,Member Since,Weeks,Months,Activated At\n';
                   const csvRows = items
                     .map((c) => {
                       const since = c.created_at ? new Date(c.created_at).toISOString().slice(0, 10) : '';
                       const act = c.onboarded_at ? new Date(c.onboarded_at).toISOString().slice(0, 10) : 'Pending';
-                      return `${c.id},"${c.model_name || ''}","${c.email || ''}","${c.phone_number || ''}",${c.status || 'active'},${since},${c.weeks_member ?? 0},${c.months_member ?? 0},${act}`;
+                      const setup = c.ready ? 'Ready' : (c.missing || []).join('; ');
+                      const girls = (c.girls || []).map((g) => g.model_name || 'Girl').join('; ');
+                      return `${c.id},"${c.model_name || ''}","${c.email || ''}","${c.phone_number || ''}","${c.plan_label || ''}","${setup}","${girls}",${c.status || 'active'},${since},${c.weeks_member ?? 0},${c.months_member ?? 0},${act}`;
                     })
                     .join('\n');
                   const blob = new Blob([csvHeader + csvRows], { type: 'text/csv' });
@@ -407,28 +523,14 @@ export default function SettingsPage() {
             />
 
             {/* Member Action Cards List */}
-            <div className="space-y-2 max-h-96 overflow-y-auto no-scrollbar">
-              {clientList
-                .filter(c =>
-                  !searchTerm ||
-                  (c.model_name && c.model_name.toLowerCase().includes(searchTerm.toLowerCase())) ||
-                  (c.email && c.email.toLowerCase().includes(searchTerm.toLowerCase())) ||
-                  (c.phone_number && c.phone_number.includes(searchTerm))
-                )
-                .length === 0 ? (
+            <div className="space-y-2 max-h-[40rem] overflow-y-auto no-scrollbar">
+              {visibleClients.length === 0 ? (
                   <div className="p-4 bg-[#100a0e]/60 rounded-xl border border-[#49303d] text-center space-y-1">
                     <p className="text-xs font-semibold text-[#fff5f7]">No registered member accounts yet</p>
                     <p className="text-[11px] text-[#bfb0b9]">New model signups and active subscriptions will appear here in real time.</p>
                   </div>
                 ) : (
-                  clientList
-                    .filter(c =>
-                      !searchTerm ||
-                      (c.model_name && c.model_name.toLowerCase().includes(searchTerm.toLowerCase())) ||
-                      (c.email && c.email.toLowerCase().includes(searchTerm.toLowerCase())) ||
-                      (c.phone_number && c.phone_number.includes(searchTerm))
-                    )
-                    .map((c) => {
+                  visibleClients.map((c) => {
                       const isSuspended = c.status === 'suspended';
                       const fmtDate = (iso) => {
                         if (!iso) return '—';
@@ -459,6 +561,20 @@ export default function SettingsPage() {
                             </span>
                           </div>
 
+                          <div className="flex flex-wrap items-center gap-2">
+                            <select
+                              value={c.plan_type || ''}
+                              onChange={(e) => handlePlanChange(c.id, e.target.value)}
+                              className="bg-[#1c131c] border border-[#49303d] rounded-lg px-2 py-1 text-[11px] text-[#fff5f7]"
+                            >
+                              <option value="">Plan not set</option>
+                              {PLAN_OPTIONS.map((plan) => (
+                                <option key={plan.id} value={plan.id}>{plan.label}</option>
+                              ))}
+                            </select>
+                            <SetupChips missing={c.missing || []} ready={Boolean(c.ready)} />
+                          </div>
+
                           {/* Membership History Badges */}
                           <div className="flex flex-wrap items-center gap-2 text-[11px] text-[#bfb0b9] bg-[#1c131c] border border-[#49303d]/60 rounded-lg px-2.5 py-1.5">
                             <span>📅 Joined: <strong className="text-[#fff5f7]">{memberSince}</strong></span>
@@ -468,8 +584,43 @@ export default function SettingsPage() {
                             <span>✅ Activated: <strong className="text-[#fff5f7]">{activatedDate}</strong></span>
                           </div>
 
+                          {(c.girls || []).length > 1 || c.plan_type === 'agency_monthly' ? (
+                            <div className="space-y-1.5">
+                              {(c.girls || []).map((girl) => (
+                                <div key={girl.id} className="rounded-lg border border-[#49303d] bg-[#1c131c] px-2.5 py-2 space-y-1.5">
+                                  <div className="flex items-center justify-between gap-2">
+                                    <p className="font-semibold text-[#fff5f7]">{girl.model_name || 'Girl'}</p>
+                                    <span className="text-[10px] font-mono text-[#bfb0b9]">{girl.line_number || 'No line'}</span>
+                                  </div>
+                                  <SetupChips missing={girl.missing || []} ready={Boolean(girl.ready)} />
+                                  <div className="flex flex-wrap gap-1.5">
+                                    <button type="button" onClick={() => openSetup(c, girl.id)} className="bg-[#241722] border border-[#49303d] text-[10px] font-bold px-2 py-1 rounded-lg text-[#fff5f7]">Edit setup</button>
+                                    <button type="button" onClick={() => handleGirlLine(c.id, girl)} className="bg-[#241722] border border-[#49303d] text-[10px] font-bold px-2 py-1 rounded-lg text-[#fff5f7]">Set line</button>
+                                    {(c.girls || []).length > 1 && (
+                                      <button type="button" onClick={() => handleRemoveGirl(c.id, girl)} className="bg-rose-950/60 border border-rose-800/60 text-[10px] font-bold px-2 py-1 rounded-lg text-rose-200">Remove</button>
+                                    )}
+                                  </div>
+                                </div>
+                              ))}
+                            </div>
+                          ) : null}
+
                           {/* 1-Click Action Controls */}
                           <div className="flex flex-wrap items-center justify-end gap-2 pt-1 border-t border-[#49303d]/50">
+                            <button
+                              type="button"
+                              onClick={() => openSetup(c, (c.girls || [])[0]?.id || '')}
+                              className="bg-[#351e2b] border border-[#ed87a5] text-[#fff5f7] text-[10px] font-bold px-2.5 py-1 rounded-lg"
+                            >
+                              Open setup
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => onOpenChats(c)}
+                              className="bg-[#241722] border border-[#49303d] text-[#fff5f7] text-[10px] font-bold px-2.5 py-1 rounded-lg"
+                            >
+                              Open chats
+                            </button>
                             <button
                               type="button"
                               onClick={() => handleUpdatePasscode(c.id, c.passcode)}
@@ -554,6 +705,7 @@ export default function SettingsPage() {
         </div>
       )}
 
+      {!(isMasterAdmin && editingClient) && (
       <form onSubmit={handleSave} className="space-y-4">
         {/* Custom Message Signature */}
         <div className="glass-card p-4 rounded-2xl border border-slate-800 space-y-2">
@@ -586,6 +738,7 @@ export default function SettingsPage() {
           </p>
         )}
       </form>
+      )}
     </div>
   );
 }

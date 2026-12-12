@@ -4,7 +4,7 @@ import { getSessions, getSessionMessages, getStreetActions, sendManualReply } fr
 import { wsService } from '../services/websocket';
 import { useLanguage } from '../context/LanguageContext';
 
-export default function MessagesPage({ focusSessionId = null, onFocusHandled }) {
+export default function MessagesPage({ focusSessionId = null, onFocusHandled, filterClientId = null, filterClientName = '', onClearFilter = () => {} }) {
   const { t } = useLanguage();
   const [sessions, setSessions] = useState([]);
   const [selectedSession, setSelectedSession] = useState(null);
@@ -15,8 +15,9 @@ export default function MessagesPage({ focusSessionId = null, onFocusHandled }) 
   const [sendingQuick, setSendingQuick] = useState(false);
 
   useEffect(() => {
+    setSelectedSession(null);
     fetchSessions();
-  }, []);
+  }, [filterClientId]);
 
   useEffect(() => {
     if (!focusSessionId) return undefined;
@@ -26,7 +27,7 @@ export default function MessagesPage({ focusSessionId = null, onFocusHandled }) 
       setLoading(true);
       try {
         const [sessionResult, messageResult] = await Promise.allSettled([
-          getSessions(),
+          getSessions(filterClientId),
           getSessionMessages(focusSessionId),
         ]);
         if (cancelled) return;
@@ -66,7 +67,7 @@ export default function MessagesPage({ focusSessionId = null, onFocusHandled }) 
 
   const fetchSessions = async () => {
     try {
-      const data = await getSessions();
+      const data = await getSessions(filterClientId);
       setSessions(data);
     } catch (err) {
       console.error('Error fetching sessions:', err);
@@ -258,16 +259,33 @@ export default function MessagesPage({ focusSessionId = null, onFocusHandled }) 
   return (
     <div className="space-y-4 pb-20">
       <div className="glass-panel p-4 rounded-2xl border border-[#49303d]">
-        <h2 className="hc-serif font-semibold text-lg text-[#fff5f7] flex items-center gap-2">
-          <MessageCircle className="w-5 h-5 text-[#ed87a5]" />
-          <span>{t('messages.title')}</span>
-        </h2>
-        <p className="text-xs text-[#bfb0b9] mt-0.5">{t('messages.noChatSelected')}</p>
+        <div className="flex items-start justify-between gap-3">
+          <div>
+            <h2 className="hc-serif font-semibold text-lg text-[#fff5f7] flex items-center gap-2">
+              <MessageCircle className="w-5 h-5 text-[#ed87a5]" />
+              <span>{filterClientName ? `${filterClientName}'s chats` : t('messages.title')}</span>
+            </h2>
+            <p className="text-xs text-[#bfb0b9] mt-0.5">
+              {filterClientName ? 'Conversations that arrived on her line' : t('messages.noChatSelected')}
+            </p>
+          </div>
+          {filterClientId && (
+            <button
+              type="button"
+              onClick={onClearFilter}
+              className="text-[11px] font-bold px-2.5 py-1 rounded-lg border border-[#49303d] text-[#fff5f7] bg-[#241722] flex-shrink-0"
+            >
+              All chats
+            </button>
+          )}
+        </div>
       </div>
 
       <div className="space-y-2">
         {sessions.length === 0 ? (
-          <div className="text-center py-8 text-xs text-[#bfb0b9]">{t('messages.noClientsFound')}</div>
+          <div className="text-center py-8 text-xs text-[#bfb0b9]">
+            {filterClientName ? `No chats for ${filterClientName} yet` : t('messages.noClientsFound')}
+          </div>
         ) : (
           sessions.map((sess) => (
             <button

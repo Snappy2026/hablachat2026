@@ -25,6 +25,44 @@ engine = create_engine(
 SessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=engine)
 Base = declarative_base()
 _tables_initialized = False
+_columns_ready = False
+
+
+def ensure_columns():
+    """Add columns that create_all will not attach to tables that already exist."""
+    global _columns_ready
+    if _columns_ready:
+        return
+    from sqlalchemy import inspect, text
+    try:
+        insp = inspect(engine)
+        names = set(insp.get_table_names())
+    except Exception as e:
+        print("DB inspect warning:", e)
+        return
+    statements = []
+    if "clients" in names:
+        cols = {c["name"] for c in insp.get_columns("clients")}
+        if "plan_type" not in cols:
+            statements.append("ALTER TABLE clients ADD COLUMN plan_type VARCHAR(40)")
+    if "sessions" in names:
+        cols = {c["name"] for c in insp.get_columns("sessions")}
+        if "owner_client_id" not in cols:
+            statements.append("ALTER TABLE sessions ADD COLUMN owner_client_id INTEGER")
+        if "owner_line" not in cols:
+            statements.append("ALTER TABLE sessions ADD COLUMN owner_line VARCHAR(50)")
+    try:
+        if statements:
+            with engine.begin() as conn:
+                for sql in statements:
+                    conn.execute(text(sql))
+        _columns_ready = True
+    except Exception as e:
+        msg = str(e).lower()
+        if "duplicate" in msg or "already exists" in msg:
+            _columns_ready = True
+        else:
+            print("DB column warning:", e)
 
 def get_db():
     global _tables_initialized
@@ -34,6 +72,7 @@ def get_db():
             _tables_initialized = True
         except Exception as e:
             print("DB table creation warning:", e)
+    ensure_columns()
     db = SessionLocal()
     try:
         yield db

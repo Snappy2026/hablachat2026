@@ -13,6 +13,8 @@ class Session(Base):
     unread_count = Column(Integer, default=0)
     last_message_at = Column(DateTime, default=datetime.datetime.utcnow)
     created_at = Column(DateTime, default=datetime.datetime.utcnow)
+    owner_client_id = Column(Integer, nullable=True, index=True)
+    owner_line = Column(String(50), nullable=True)
 
     messages = relationship("Message", back_populates="session", cascade="all, delete-orphan")
     bookings = relationship("Booking", back_populates="session", cascade="all, delete-orphan")
@@ -105,6 +107,7 @@ class Client(Base):
     country_code = Column(String(10), default="GB")
     weekly_charge = Column(Float, default=0.50)
     status = Column(String(20), default="active")  # "pending", "active", "cancelled", "suspended"
+    plan_type = Column(String(40), nullable=True)
     created_at = Column(DateTime, default=datetime.datetime.utcnow)
     onboarded_at = Column(DateTime, nullable=True)
 

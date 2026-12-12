@@ -16,6 +16,8 @@ from app.services.httpsms_service import dispatch_sms
 from app.services.whatsapp_service import whatsapp_service
 from app.services.websocket_mgr import ws_manager
 from app.street import is_street_arrival
+from app.work_hours import apply_hours
+from app.routers.settings import resolve_inbound_profile
 
 logger = logging.getLogger("webhooks_router")
 router = APIRouter(prefix="/api/webhooks", tags=["Webhooks & Simulator"])
@@ -93,6 +95,12 @@ async def process_inbound_message(
     if client_name and not session_obj.client_name:
         session_obj.client_name = client_name
 
+    matched_profile, owner_client_id = resolve_inbound_profile(db, from_sim_number, wa_instance)
+    if owner_client_id:
+        session_obj.owner_client_id = owner_client_id
+    if from_sim_number:
+        session_obj.owner_line = from_sim_number
+
     # 2. Record Customer Inbound Message
     client_msg = Message(
         session_id=session_obj.id,
@@ -164,37 +172,37 @@ async def process_inbound_message(
     profile_alert_phone = ""
     profile_door = ""
     profile_location = ""
+    profile_work_start = ""
+    profile_work_finish = ""
 
-    try:
-        agency_raw = get_setting(db, "agency_profiles_json", "")
-        if agency_raw:
-            agency_profiles = json.loads(agency_raw)
-            sim_digits = "".join(ch for ch in (from_sim_number or "") if ch.isdigit())
-            inst_lower = (wa_instance or "").strip().lower()
-            matched_profile = None
-            for prof in agency_profiles:
-                p_digits = "".join(ch for ch in (prof.get("line_number") or "") if ch.isdigit())
-                p_inst = (prof.get("whatsapp_instance") or "").strip().lower()
-                if (sim_digits and p_digits and sim_digits == p_digits) or (inst_lower and p_inst and inst_lower == p_inst):
-                    matched_profile = prof
-                    break
-            if matched_profile:
-                wiz = matched_profile.get("wizard") or {}
-                if matched_profile.get("system_prompt"):
-                    system_prompt = matched_profile["system_prompt"]
-                if wiz.get("signoff"):
-                    signature_setting = wiz["signoff"]
-                photo_urls = wiz.get("photo_urls") or []
-                entrance_video_url = wiz.get("entrance_video_url") or ""
-                escort_video_url = wiz.get("escort_video_url") or ""
-                matched_girl_name = matched_profile.get("model_name") or wiz.get("model_name") or ""
-                profile_alert_phone = (wiz.get("alert_phone") or "").strip()
-                profile_door = (wiz.get("door_number") or "").strip()
-                profile_location = (wiz.get("road_postcode") or "").strip()
-    except Exception:
+    active_accounts = db.query(Client).filter(Client.status != "suspended").count()
+    profile_unmatched = matched_profile is None and active_accounts > 1
+
+    if matched_profile:
+        wiz = matched_profile.get("wizard") or {}
+        if matched_profile.get("system_prompt"):
+            system_prompt = matched_profile["system_prompt"]
+        if wiz.get("signoff"):
+            signature_setting = wiz["signoff"]
+        photo_urls = wiz.get("photo_urls") or []
+        entrance_video_url = wiz.get("entrance_video_url") or ""
+        escort_video_url = wiz.get("escort_video_url") or ""
+        matched_girl_name = matched_profile.get("model_name") or wiz.get("model_name") or ""
+        profile_alert_phone = (wiz.get("alert_phone") or "").strip()
+        profile_door = (wiz.get("door_number") or "").strip()
+        profile_location = (wiz.get("road_postcode") or "").strip()
+        profile_work_start = (wiz.get("work_start") or "").strip()
+        profile_work_finish = (wiz.get("work_finish") or "").strip()
+    elif profile_unmatched:
+        system_prompt = (
+            "This message is not tied to a saved profile. "
+            "Do not mention rates, an address, a door, photos, or any girl's details."
+        )
+        signature_setting = ""
+
+    if active_accounts > 1:
         pass
-
-    if not photo_urls and not entrance_video_url and not escort_video_url:
+    elif not photo_urls and not entrance_video_url and not escort_video_url:
         try:
             wizard_raw = get_setting(db, "reply_wizard_json", "")
             if wizard_raw:
@@ -206,7 +214,7 @@ async def process_inbound_message(
                 escort_video_url = wizard_obj.get("escort_video_url") or ""
         except Exception:
             pass
-    if not photo_urls or not entrance_video_url:
+    if active_accounts <= 1 and (not photo_urls or not entrance_video_url):
         try:
             active_client = db.query(Client).filter(Client.status == "active").order_by(Client.id.desc()).first()
             if active_client:
@@ -217,7 +225,7 @@ async def process_inbound_message(
         except Exception:
             pass
 
-    if not profile_location:
+    if not profile_location and active_accounts <= 1:
         try:
             wizard_raw = get_setting(db, "reply_wizard_json", "")
             if wizard_raw:
@@ -242,7 +250,9 @@ async def process_inbound_message(
         client_msg.status = "received"
         db.commit()
 
-        alert_phone = (profile_alert_phone or get_setting(db, "alert_phone", "") or os.getenv("ALERT_PHONE_NUMBER", "")).strip()
+        alert_phone = (profile_alert_phone or "").strip()
+        if not profile_unmatched:
+            alert_phone = (alert_phone or get_setting(db, "alert_phone", "") or os.getenv("ALERT_PHONE_NUMBER", "")).strip()
         if (
             alert_phone
             and alert_phone.replace(" ", "") != session_obj.phone_number.replace(" ", "")
@@ -272,6 +282,40 @@ async def process_inbound_message(
         is not None
     )
 
+    if profile_unmatched:
+        client_msg.status = "pending_review"
+        client_msg.intent = "unmatched_profile"
+        client_msg.confidence = 0.0
+        db.commit()
+        review_item = ReviewItem(
+            message_id=client_msg.id,
+            session_id=session_obj.id,
+            proposed_reply="",
+            review_reason="This message did not match a girl's line, so it was held instead of using another profile.",
+            confidence=0.0,
+            intent="unmatched_profile",
+            status="pending",
+        )
+        db.add(review_item)
+        db.commit()
+        await ws_manager.broadcast("NEW_REVIEW_ITEM", {
+            "review_id": review_item.id,
+            "session_id": session_obj.id,
+            "client_name": session_obj.client_name,
+            "phone_number": session_obj.phone_number,
+            "client_message": message_body,
+            "proposed_reply": "",
+            "review_reason": review_item.review_reason,
+            "intent": "unmatched_profile",
+            "confidence": 0.0,
+        })
+        return {
+            "status": "queued_for_review",
+            "review_id": review_item.id,
+            "proposed_reply": "",
+            "intent": "unmatched_profile",
+        }
+
     # 4. Venice AI Analysis
     analysis = claude_engine.analyze_message(
         message_body=message_body,
@@ -284,7 +328,28 @@ async def process_inbound_message(
         channel=channel,
         winding_down=model_confirmed,
         saved_location=profile_location,
+        work_start=profile_work_start,
+        work_finish=profile_work_finish,
     )
+
+    analysis, hours_alert = apply_hours(
+        analysis,
+        message_body,
+        formatted_history,
+        profile_work_start,
+        profile_work_finish,
+    )
+    if hours_alert:
+        already_hours = (
+            db.query(ReviewItem)
+            .filter(
+                ReviewItem.session_id == session_obj.id,
+                ReviewItem.review_reason == "He still wants a time outside her working hours.",
+            )
+            .first()
+        )
+        if already_hours:
+            hours_alert = None
 
     client_msg.intent = analysis.intent
     client_msg.confidence = analysis.confidence
@@ -313,6 +378,14 @@ async def process_inbound_message(
         db.add(review_item)
         db.commit()
         db.refresh(review_item)
+
+        if hours_alert:
+            alert_phone = (profile_alert_phone or "").strip()
+            if active_accounts <= 1:
+                alert_phone = (alert_phone or get_setting(db, "alert_phone", "") or os.getenv("ALERT_PHONE_NUMBER", "")).strip()
+            client_number = (session_obj.phone_number or "").replace(" ", "")
+            if alert_phone and alert_phone.replace(" ", "") != client_number:
+                dispatch_sms(to_number=alert_phone, body=hours_alert, from_number=from_sim_number)
 
         # Broadcast via WebSocket to PWA
         await ws_manager.broadcast("NEW_REVIEW_ITEM", {
@@ -468,7 +541,9 @@ async def process_inbound_message(
 
             # Text the model's own phone only after he confirms the time.
             # This never stops replies to the client; the chat stays open.
-            alert_phone = (profile_alert_phone or get_setting(db, "alert_phone", "") or os.getenv("ALERT_PHONE_NUMBER", "")).strip()
+            alert_phone = (profile_alert_phone or "").strip()
+            if active_accounts <= 1:
+                alert_phone = (alert_phone or get_setting(db, "alert_phone", "") or os.getenv("ALERT_PHONE_NUMBER", "")).strip()
             if should_alert and alert_phone and alert_phone.replace(" ", "") != session_obj.phone_number.replace(" ", ""):
                 girl_tag = f" for {matched_girl_name}" if matched_girl_name else ""
                 alert_text = (

@@ -4,7 +4,9 @@ import {
 } from 'lucide-react';
 import { useLanguage } from '../context/LanguageContext';
 import {
-  getAgencyProfiles, saveAgencyProfile, deleteAgencyProfile, uploadPhoto, uploadVideo
+  getAgencyProfiles, saveAgencyProfile, deleteAgencyProfile,
+  getClientProfiles, saveClientProfile, deleteClientProfile,
+  uploadPhoto, uploadVideo
 } from '../services/api';
 
 const WIZARD_COPY = {
@@ -31,6 +33,10 @@ const WIZARD_COPY = {
         roadPostcode: 'Road / Postcode',
         door: 'Door / Flat number',
         alertPhone: 'My real phone (for booking SMS alerts)',
+        hoursTitle: 'Working times',
+        hoursStart: 'Start in the morning',
+        hoursFinish: 'Finish',
+        hoursHint: 'New bookings stay inside these times. Outside that, she offers another day.',
         arrival: 'Arrival instructions',
         arrivalPresets: [
           'Message when in the street and buzz when at the door.',
@@ -98,6 +104,10 @@ const WIZARD_COPY = {
         roadPostcode: 'Calle / Código postal',
         door: 'Puerta / Piso',
         alertPhone: 'Mi teléfono real (alertas de reservas por SMS)',
+        hoursTitle: 'Horario de trabajo',
+        hoursStart: 'Empieza por la mañana',
+        hoursFinish: 'Termina',
+        hoursHint: 'Las reservas nuevas quedan dentro de este horario. Fuera de él, ofrece otro día.',
         arrival: 'Instrucciones de llegada',
         arrivalPresets: [
           'Escríbeme cuando estés en la calle y toca el timbre al llegar.',
@@ -165,6 +175,10 @@ const WIZARD_COPY = {
         roadPostcode: 'Rua / Código postal',
         door: 'Porta / Apartamento',
         alertPhone: 'Meu telefone real (alertas de reserva por SMS)',
+        hoursTitle: 'Horário de trabalho',
+        hoursStart: 'Começa de manhã',
+        hoursFinish: 'Termina',
+        hoursHint: 'Novas reservas ficam dentro desse horário. Fora dele, ela oferece outro dia.',
         arrival: 'Instruções de chegada',
         arrivalPresets: [
           'Mande mensagem quando estiver na rua e toque o interfone.',
@@ -231,13 +245,15 @@ const EMPTY_FORM = {
   signoff: '',
   about_me: '',
   alert_phone: '',
+  work_start: '',
+  work_finish: '',
   extra_notes: '',
   entrance_video_url: '',
   escort_video_url: '',
   photo_urls: [],
 };
 
-export default function ReplyWizard({ modelName = '', onSaved = () => {}, compact = false, multiGirl = false, headerExtra = null }) {
+export default function ReplyWizard({ modelName = '', onSaved = () => {}, compact = false, multiGirl = false, headerExtra = null, clientId = null, initialProfileId = '' }) {
   const { language } = useLanguage();
   const langKey = WIZARD_COPY[language] ? language : 'en';
   const c = WIZARD_COPY[langKey];
@@ -279,18 +295,28 @@ export default function ReplyWizard({ modelName = '', onSaved = () => {}, compac
   };
 
   useEffect(() => {
-    getAgencyProfiles()
+    let cancelled = false;
+    setProfileLoaded(false);
+    const request = clientId ? getClientProfiles(clientId) : getAgencyProfiles();
+    request
       .then((res) => {
+        if (cancelled) return;
         setShowGirls(Boolean(res?.multi_girl) || multiGirl);
         const list = res?.profiles || [];
         if (list.length > 0) {
           setProfiles(list);
-          loadProfileIntoForm(list[0]);
+          const picked = list.find((p) => p.id === initialProfileId) || list[0];
+          loadProfileIntoForm(picked);
         }
       })
       .catch(() => {})
-      .finally(() => setProfileLoaded(true));
-  }, []);
+      .finally(() => {
+        if (!cancelled) setProfileLoaded(true);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [clientId, initialProfileId]);
 
   const handleAddGirl = () => {
     if (profiles.length >= 5) return;
@@ -311,7 +337,9 @@ export default function ReplyWizard({ modelName = '', onSaved = () => {}, compac
   const handleDeleteGirl = async (profId) => {
     if (profiles.length <= 1) return;
     try {
-      const res = await deleteAgencyProfile(profId);
+      const res = clientId
+        ? await deleteClientProfile(clientId, profId)
+        : await deleteAgencyProfile(profId);
       const updated = res?.profiles || profiles.filter((p) => p.id !== profId);
       setProfiles(updated);
       if (activeProfileId === profId && updated[0]) {
@@ -392,7 +420,9 @@ export default function ReplyWizard({ modelName = '', onSaved = () => {}, compac
         whatsapp_instance: whatsappInstance,
         wizard: form,
       };
-      const res = await saveAgencyProfile(payload);
+      const res = clientId
+        ? await saveClientProfile(clientId, payload)
+        : await saveAgencyProfile(payload);
       if (res?.profiles) setProfiles(res.profiles);
       setSavedMsg(true);
       onSaved({ system_prompt: res?.profile?.system_prompt, wizard: form });
@@ -627,6 +657,30 @@ export default function ReplyWizard({ modelName = '', onSaved = () => {}, compac
                 placeholder="+447..."
                 className={inputClass}
               />
+            </div>
+            <div>
+              <label className="block text-[11px] text-[#bfb0b9] mb-1">{currentStep.hoursTitle}</label>
+              <div className="grid grid-cols-2 gap-2">
+                <div>
+                  <span className="block text-[10px] text-[#8f7d87] mb-1">{currentStep.hoursStart}</span>
+                  <input
+                    type="time"
+                    value={form.work_start || ''}
+                    onChange={(e) => setForm({ ...form, work_start: e.target.value })}
+                    className={inputClass}
+                  />
+                </div>
+                <div>
+                  <span className="block text-[10px] text-[#8f7d87] mb-1">{currentStep.hoursFinish}</span>
+                  <input
+                    type="time"
+                    value={form.work_finish || ''}
+                    onChange={(e) => setForm({ ...form, work_finish: e.target.value })}
+                    className={inputClass}
+                  />
+                </div>
+              </div>
+              <p className="text-[10px] text-[#8f7d87] mt-1.5">{currentStep.hoursHint}</p>
             </div>
             <div>
               <label className="block text-[11px] text-[#bfb0b9] mb-1.5">{currentStep.arrival}</label>

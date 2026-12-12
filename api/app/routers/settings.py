@@ -11,7 +11,7 @@ from sqlalchemy.orm import Session as DBSession
 from app.auth import require_auth
 from app.database import get_db
 from app.models import BotSetting, Client
-from app.phones import assert_account_lines
+from app.phones import assert_account_lines, assert_number_available, normalize_phone
 from app.schemas import SettingsOut, SettingsUpdate
 from app.config import settings as env_settings
 from app.services.claude_engine import DEFAULT_SYSTEM_PROMPT
@@ -130,6 +130,262 @@ def _store_owned_profiles(db: DBSession, client: Client, profiles: list):
     set_db_setting(db, "agency_profiles_json", json.dumps(shared + profiles))
 
 
+VALID_PLANS = {"independent_weekly", "independent_monthly", "agency_monthly"}
+PLAN_LABELS = {
+    "independent_weekly": "Independent weekly",
+    "independent_monthly": "Independent monthly",
+    "agency_monthly": "Agency",
+}
+
+
+def plan_for_client(db: DBSession, client: Client) -> str:
+    """The plan saved on this account. A lone older account can keep the previous global plan."""
+    stored = (getattr(client, "plan_type", None) or "").strip()
+    if stored in VALID_PLANS:
+        return stored
+    if client is not None and db.query(Client).count() == 1:
+        legacy = get_db_setting(db, "account_plan", "").strip()
+        if legacy in VALID_PLANS:
+            client.plan_type = legacy
+            db.commit()
+            return legacy
+    return ""
+
+
+def profile_missing(profile: dict, account_phone: str = "", require_own_line: bool = False) -> list:
+    wizard = profile.get("wizard") or {}
+    missing = []
+    has_rate = any((wizard.get(key) or "").strip() for key in ("rate_15", "rate_30", "rate_60", "rate_overnight"))
+    if not has_rate:
+        missing.append("rates")
+    if not wizard.get("photo_urls"):
+        missing.append("photos")
+    if not (wizard.get("road_postcode") or "").strip():
+        missing.append("street")
+    if not (wizard.get("alert_phone") or "").strip():
+        missing.append("alert phone")
+    if not (wizard.get("work_start") or "").strip() or not (wizard.get("work_finish") or "").strip():
+        missing.append("hours")
+    line = (profile.get("line_number") or "").strip()
+    if not line and not require_own_line:
+        line = (account_phone or "").strip()
+    if not line:
+        missing.append("line")
+    return missing
+
+
+def public_girl(profile: dict, account_phone: str, require_own_line: bool) -> dict:
+    wizard = profile.get("wizard") or {}
+    missing = profile_missing(profile, account_phone, require_own_line)
+    return {
+        "id": profile.get("id"),
+        "model_name": profile.get("model_name") or wizard.get("model_name") or "",
+        "line_number": profile.get("line_number") or "",
+        "whatsapp_instance": profile.get("whatsapp_instance") or "",
+        "photo_count": len(wizard.get("photo_urls") or []),
+        "missing": missing,
+        "ready": not missing,
+    }
+
+
+def roster_entry(db: DBSession, client: Client) -> dict:
+    plan = plan_for_client(db, client)
+    profiles = owned_profiles(db, client)
+    multi = plan == "agency_monthly" or len(profiles) > 1
+    phone = client.phone_number or ""
+    if len(profiles) == 1 and phone and not (profiles[0].get("line_number") or "").strip():
+        profiles[0]["line_number"] = normalize_phone(phone) or phone
+        _store_owned_profiles(db, client, profiles)
+    girls = [public_girl(p, phone, require_own_line=len(profiles) > 1) for p in profiles]
+    missing = []
+    for girl in girls:
+        for item in girl["missing"]:
+            if item not in missing:
+                missing.append(item)
+    return {
+        "plan_type": plan,
+        "plan_label": PLAN_LABELS.get(plan, "Plan not set"),
+        "multi_girl": multi,
+        "ready": bool(girls) and all(girl["ready"] for girl in girls),
+        "missing": missing,
+        "girls": girls,
+    }
+
+
+def _sync_global_prompt(db: DBSession, merged_wiz: dict, compiled_prompt: str):
+    """One account can still drive the fallback prompt. Extra accounts must not replace it."""
+    if db.query(Client).count() > 1:
+        return
+    set_db_setting(db, "reply_wizard_json", json.dumps(merged_wiz))
+    set_db_setting(db, "system_prompt", compiled_prompt)
+    if merged_wiz.get("signoff"):
+        set_db_setting(db, "custom_signature", merged_wiz["signoff"])
+    if "alert_phone" in merged_wiz:
+        set_db_setting(db, "alert_phone", (merged_wiz.get("alert_phone") or "").strip())
+
+
+def _profile_payload(payload: dict) -> dict:
+    profile_id = (payload.get("id") or "").strip() or f"girl-{uuid.uuid4().hex[:6]}"
+    wizard_in = payload.get("wizard") or {}
+    merged_wiz = {**blank_wizard(), **wizard_in}
+    model_name = (payload.get("model_name") or merged_wiz.get("model_name") or "").strip()
+    merged_wiz["model_name"] = model_name
+    compiled_prompt = build_prompt_from_wizard(merged_wiz)
+    return {
+        "id": profile_id,
+        "model_name": model_name,
+        "line_number": (payload.get("line_number") or "").strip(),
+        "whatsapp_instance": (payload.get("whatsapp_instance") or "").strip(),
+        "wizard": merged_wiz,
+        "system_prompt": compiled_prompt,
+    }, merged_wiz, compiled_prompt
+
+
+def _assert_line_unused(db: DBSession, phone: str, owner_client_id: int, profile_id: str = None):
+    key = normalize_phone(phone)
+    if not key:
+        return
+    assert_number_available(db, phone, owner_client_id)
+    for prof in _shared_profiles(db):
+        if prof.get("owner_client_id") == owner_client_id and profile_id and prof.get("id") == profile_id:
+            continue
+        if prof.get("owner_client_id") == owner_client_id:
+            continue
+        if normalize_phone(prof.get("line_number")) == key:
+            raise HTTPException(status_code=409, detail="This number is already on another profile.")
+
+
+def save_profile_for_client(db: DBSession, client: Client, payload: dict, sync_global: bool = False):
+    built, merged_wiz, compiled_prompt = _profile_payload(payload)
+    profile_id = built["id"]
+    plan = plan_for_client(db, client)
+    multi = plan == "agency_monthly"
+    built["owner_client_id"] = client.id
+    owned = owned_profiles(db, client)
+    idx = next((i for i, p in enumerate(owned) if p.get("id") == profile_id), None)
+    if not built.get("line_number"):
+        if idx is not None and owned[idx].get("line_number"):
+            built["line_number"] = owned[idx]["line_number"]
+        elif client.phone_number and not multi:
+            built["line_number"] = client.phone_number
+    if built.get("line_number"):
+        _assert_line_unused(db, built["line_number"], client.id, profile_id)
+    if not multi:
+        owned = [built]
+    elif idx is not None:
+        owned[idx] = built
+    else:
+        if len(owned) >= 5:
+            raise HTTPException(status_code=400, detail="Maximum 5 girl profiles allowed on Agency (2-5 Girls) plan.")
+        owned.append(built)
+    assert_account_lines(db, [p.get("line_number") for p in owned], client.id)
+    _store_owned_profiles(db, client, owned)
+    if sync_global:
+        _sync_global_prompt(db, merged_wiz, compiled_prompt)
+    elif len(owned) == 1 and built.get("line_number") and not client.phone_number:
+        client.phone_number = built["line_number"]
+        db.commit()
+    return built, owned[:5], multi
+
+
+def delete_profile_for_client(db: DBSession, client: Client, profile_id: str):
+    owned = owned_profiles(db, client)
+    if len(owned) <= 1:
+        raise HTTPException(status_code=400, detail="At least 1 girl profile is required.")
+    kept = [p for p in owned if p.get("id") != profile_id]
+    if len(kept) == len(owned):
+        raise HTTPException(status_code=404, detail="Profile not found.")
+    _store_owned_profiles(db, client, kept)
+    return kept
+
+
+def set_profile_line(db: DBSession, client: Client, profile_id: str, line_number: str):
+    owned = owned_profiles(db, client)
+    target = next((p for p in owned if p.get("id") == profile_id), None)
+    if target is None and len(owned) == 1:
+        target = owned[0]
+    if target is None:
+        raise HTTPException(status_code=404, detail="Profile not found.")
+    new_line = (line_number or "").strip()
+    if new_line:
+        _assert_line_unused(db, new_line, client.id, target.get("id"))
+        target["line_number"] = normalize_phone(new_line)
+    else:
+        target["line_number"] = ""
+    if len(owned) == 1:
+        client.phone_number = target["line_number"] or None
+        db.commit()
+    assert_account_lines(db, [p.get("line_number") for p in owned], client.id)
+    _store_owned_profiles(db, client, owned)
+    return target, owned
+
+
+def sync_account_phone(db: DBSession, client: Client, new_phone: str, old_phone: str):
+    """The number on the account is the number the bot matches, including her saved profile line."""
+    owned = owned_profiles(db, client)
+    old_key = normalize_phone(old_phone)
+    new_key = normalize_phone(new_phone) if new_phone else ""
+    for profile in owned:
+        line_key = normalize_phone(profile.get("line_number"))
+        if len(owned) == 1 or not line_key or (old_key and line_key == old_key):
+            profile["line_number"] = new_key
+    _store_owned_profiles(db, client, owned)
+
+
+def _owner_id_for_line(db: DBSession, raw: str):
+    key = normalize_phone(raw)
+    if not key:
+        return None
+    for client in db.query(Client).all():
+        if normalize_phone(client.phone_number) == key:
+            return client.id
+    return None
+
+
+def match_profile(db: DBSession, from_sim: str, wa_instance: str):
+    """Pick the girl whose saved line or WhatsApp instance received this message."""
+    sim_key = normalize_phone(from_sim)
+    inst = (wa_instance or "").strip().lower()
+    profiles = _shared_profiles(db)
+    for prof in profiles:
+        p_key = normalize_phone(prof.get("line_number"))
+        p_inst = (prof.get("whatsapp_instance") or "").strip().lower()
+        if (sim_key and p_key and sim_key == p_key) or (inst and p_inst and inst == p_inst):
+            return prof
+    if not sim_key:
+        return None
+    for client in db.query(Client).all():
+        if normalize_phone(client.phone_number) != sim_key:
+            continue
+        owned = [p for p in profiles if p.get("owner_client_id") == client.id]
+        if not owned:
+            owned = owned_profiles(db, client)
+        lined = [p for p in owned if normalize_phone(p.get("line_number")) == sim_key]
+        if lined:
+            return lined[0]
+        if len(owned) == 1:
+            return owned[0]
+        return None
+    return None
+
+
+def resolve_inbound_profile(db: DBSession, from_sim: str, wa_instance: str):
+    """Return the matching profile and the account that should see the chat."""
+    profile = match_profile(db, from_sim, wa_instance)
+    owner_id = profile.get("owner_client_id") if profile else None
+    if profile and not owner_id:
+        owner_id = _owner_id_for_line(db, profile.get("line_number") or from_sim)
+    active = db.query(Client).filter(Client.status != "suspended").all()
+    if owner_id is None and len(active) == 1:
+        owner_id = active[0].id
+        if profile is None:
+            owned = owned_profiles(db, active[0])
+            profile = owned[0] if len(owned) == 1 else None
+            if profile and not profile.get("owner_client_id"):
+                profile["owner_client_id"] = owner_id
+    return profile, owner_id
+
+
 @router.get("", response_model=SettingsOut)
 def get_settings(db: DBSession = Depends(get_db), user: dict = Depends(require_auth)):
     auto_reply = get_db_setting(db, "auto_reply_enabled", "true").lower() == "true"
@@ -209,6 +465,8 @@ DEFAULT_WIZARD_DATA = {
     "signoff": "thanks babe x",
     "about_me": "",
     "alert_phone": "",
+    "work_start": "",
+    "work_finish": "",
     "extra_notes": "",
     "entrance_video_url": "",
     "escort_video_url": "",
@@ -229,6 +487,8 @@ def build_prompt_from_wizard(data: dict) -> str:
     name = (data.get("model_name") or "").strip() or "me"
     nationality = (data.get("nationality") or "").strip()
     general_details = (data.get("general_details") or "").strip()
+    from app.work_hours import hours_directive
+    hours_rule = hours_directive(data.get("work_start") or "", data.get("work_finish") or "")
     rate_15 = (data.get("rate_15") or "").strip()
     rate_30 = (data.get("rate_30") or "").strip() or "Not set"
     rate_60 = (data.get("rate_60") or "").strip() or "Not set"
@@ -280,7 +540,8 @@ MY DETAILS & RULES:
 - **Location you may send (exact postcode and street name only):** {location_line}. Do not add a building number, another street, or the door.
 - **Door number (the model sends this herself, never you):** {door}. {arrival}
 - **Meeting order:** First give only the saved postcode and street name. Then agree a time. Once he names a time, tell him to message when he is in the street. Do not send the door number yourself. She sends a 5 minute wait or the door from the chat once he is outside. After you confirm the time in the app, close naturally with something like "see you soon babe". Keep answering if he texts again, and land on that goodbye. Do not stop mid-chat.
-- **Facts:** Use only the rates, services, boundaries, and place details written here. Do not invent them. The model can type a different detail herself.
+- **Facts:** Use only the rates, services, boundaries, hours, and place details written here. Do not invent them. The model can type a different detail herself.
+{f'- {hours_rule}' if hours_rule else ''}
 - **Services Offered:** {services}
 - **Boundaries / Hard Limits (ONLY decline these; all other extras/kinks are OK by default):** {boundaries}
 {f'- **Personal Knowledge Base (About Me & My Vibe):** {about_me}' if about_me else ''}
@@ -353,109 +614,52 @@ def save_reply_wizard(payload: dict, db: DBSession = Depends(get_db)):
 def get_agency_profiles(db: DBSession = Depends(get_db), user: dict = Depends(require_auth)):
     """Return the signed-in model's saved setup, not another account's."""
     client = _client_from_user(db, user)
-    plan = get_db_setting(db, "account_plan", "independent_weekly")
-    multi = plan == "agency_monthly"
     if client:
+        plan = plan_for_client(db, client)
+        multi = plan == "agency_monthly"
         profiles = owned_profiles(db, client)
         if not multi:
             profiles = profiles[:1]
-        return {"profiles": profiles[:5], "multi_girl": multi}
+        return {"profiles": profiles[:5], "multi_girl": multi, "plan_type": plan}
     profiles = _shared_profiles(db)
     if not profiles:
         profiles = [_blank_profile(Client(model_name="", email="unused@local", address="", postcode=""))]
-    return {"profiles": profiles[:5], "multi_girl": multi}
+    return {"profiles": profiles[:5], "multi_girl": False, "plan_type": ""}
 
 
 @router.post("/agency-profiles")
 def save_agency_profile(payload: dict, db: DBSession = Depends(get_db), user: dict = Depends(require_auth)):
     """Create or update a girl profile (max 5) for Agency mode."""
-    raw = get_db_setting(db, "agency_profiles_json", "")
-    profiles = []
-    if raw:
-        try:
-            profiles = json.loads(raw)
-        except Exception:
-            profiles = []
-
-    profile_id = (payload.get("id") or "").strip() or f"girl-{uuid.uuid4().hex[:6]}"
-    wizard_in = payload.get("wizard") or {}
-    merged_wiz = {**blank_wizard(), **wizard_in}
-    model_name = (payload.get("model_name") or merged_wiz.get("model_name") or "").strip()
-    merged_wiz["model_name"] = model_name
-    compiled_prompt = build_prompt_from_wizard(merged_wiz)
-
-    new_profile = {
-        "id": profile_id,
-        "model_name": model_name,
-        "line_number": (payload.get("line_number") or "").strip(),
-        "whatsapp_instance": (payload.get("whatsapp_instance") or "").strip(),
-        "wizard": merged_wiz,
-        "system_prompt": compiled_prompt,
-    }
-
     client = _client_from_user(db, user)
-    plan = get_db_setting(db, "account_plan", "independent_weekly")
-    multi = plan == "agency_monthly"
     if client:
-        new_profile["owner_client_id"] = client.id
-        owned = owned_profiles(db, client)
-        idx = next((i for i, p in enumerate(owned) if p.get("id") == profile_id), None)
-        if not multi:
-            owned = [new_profile]
-        elif idx is not None:
-            owned[idx] = new_profile
-        else:
-            if len(owned) >= 5:
-                raise HTTPException(status_code=400, detail="Maximum 5 girl profiles allowed on Agency (2-5 Girls) plan.")
-            owned.append(new_profile)
-        assert_account_lines(db, [p.get("line_number") for p in owned], client.id)
-        _store_owned_profiles(db, client, owned)
-        set_db_setting(db, "reply_wizard_json", json.dumps(merged_wiz))
-        set_db_setting(db, "system_prompt", compiled_prompt)
-        if merged_wiz.get("signoff"):
-            set_db_setting(db, "custom_signature", merged_wiz["signoff"])
-        if "alert_phone" in merged_wiz:
-            set_db_setting(db, "alert_phone", (merged_wiz.get("alert_phone") or "").strip())
-        return {"status": "ok", "profile": new_profile, "profiles": owned[:5], "multi_girl": multi}
+        profile, owned, multi = save_profile_for_client(db, client, payload, sync_global=True)
+        return {"status": "ok", "profile": profile, "profiles": owned, "multi_girl": multi}
 
+    built, merged_wiz, compiled_prompt = _profile_payload(payload)
+    profiles = _shared_profiles(db)
+    profile_id = built["id"]
     idx = next((i for i, p in enumerate(profiles) if p.get("id") == profile_id), None)
-    if not multi:
-        profiles = [new_profile]
-    elif idx is not None:
-        profiles[idx] = new_profile
+    if idx is not None:
+        profiles[idx] = built
     else:
         if len(profiles) >= 5:
             raise HTTPException(status_code=400, detail="Maximum 5 girl profiles allowed on Agency (2-5 Girls) plan.")
-        profiles.append(new_profile)
+        profiles.append(built)
 
     assert_account_lines(db, [p.get("line_number") for p in profiles], None)
     set_db_setting(db, "agency_profiles_json", json.dumps(profiles))
-    if profiles and profiles[0].get("id") == profile_id:
-        set_db_setting(db, "reply_wizard_json", json.dumps(merged_wiz))
-        set_db_setting(db, "system_prompt", compiled_prompt)
-        if merged_wiz.get("signoff"):
-            set_db_setting(db, "custom_signature", merged_wiz["signoff"])
-        if "alert_phone" in merged_wiz:
-            set_db_setting(db, "alert_phone", (merged_wiz.get("alert_phone") or "").strip())
-
-    return {"status": "ok", "profile": new_profile, "profiles": profiles, "multi_girl": multi}
+    _sync_global_prompt(db, merged_wiz, compiled_prompt)
+    return {"status": "ok", "profile": built, "profiles": profiles, "multi_girl": False}
 
 
 @router.delete("/agency-profiles/{profile_id}")
-def delete_agency_profile(profile_id: str, db: DBSession = Depends(get_db)):
-    """Remove a girl profile from Agency mode (at least 1 must remain)."""
-    raw = get_db_setting(db, "agency_profiles_json", "")
-    profiles = []
-    if raw:
-        try:
-            profiles = json.loads(raw)
-        except Exception:
-            profiles = []
-    if len(profiles) <= 1:
-        raise HTTPException(status_code=400, detail="At least 1 girl profile is required.")
-    profiles = [p for p in profiles if p.get("id") != profile_id]
-    set_db_setting(db, "agency_profiles_json", json.dumps(profiles))
-    return {"status": "ok", "profiles": profiles}
+def delete_agency_profile(profile_id: str, db: DBSession = Depends(get_db), user: dict = Depends(require_auth)):
+    """Remove one of this account's girls. At least one profile stays."""
+    client = _client_from_user(db, user)
+    if not client:
+        raise HTTPException(status_code=400, detail="Open the account in the roster to remove a girl.")
+    kept = delete_profile_for_client(db, client, profile_id)
+    return {"status": "ok", "profiles": kept}
 
 
 @router.post("/voice-wizard")

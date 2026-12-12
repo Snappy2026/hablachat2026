@@ -72,6 +72,8 @@ class ClaudeEngine:
         channel: str = "sms",
         winding_down: bool = False,
         saved_location: str = "",
+        work_start: str = "",
+        work_finish: str = "",
     ) -> ClaudeAnalysisOutput:
         """
         Calls Anthropic Claude (Haiku 4.5), Venice AI (Uncensored), or OpenAI (GPT-4o-mini) API to analyze incoming message.
@@ -98,6 +100,10 @@ class ClaudeEngine:
             )
         extra_directives.append("FACTS: Rates, services, boundaries, and place details come only from settings and the knowledge in this prompt. Do not make up a price, service, street, or number. The model can override those details by typing the message herself. You cannot.")
         extra_directives.append("MEETING ORDER: On first interest, give only the saved postcode and street name. Then agree a time. Once he names a time, tell him to message when he is in the street. Keep replying after that. Texting her phone does not end the chat.")
+        from app.work_hours import hours_directive
+        hours_rule = hours_directive(work_start, work_finish)
+        if hours_rule:
+            extra_directives.append(hours_rule)
         extra_directives.append("DOOR NUMBER RULE: Do not send the door number yourself. When he is in the street, she sends either a 5 minute wait or the door from the app. Never send door instructions in response to a sexual or general question.")
         extra_directives.append(f"TODAY'S DATE: {datetime.date.today().isoformat()}. NEVER use past years like 2021 or 2023 in extracted_booking.requested_date.")
         extra_directives.append("BOOKING EXTRACTION: When he names a time or a duration, fill extracted_booking. That does not end the chat. Keep answering his next messages.")
@@ -218,7 +224,13 @@ class ClaudeEngine:
                 logger.error(f"Error calling Generative AI LLM API: {e}. Switching to rule-based analysis fallback.")
 
         # Fallback Analysis Engine for local testing / demo without live API Key
-        result = self._smart_fallback_analysis(message_body, history=history, winding_down=winding_down)
+        result = self._smart_fallback_analysis(
+            message_body,
+            history=history,
+            winding_down=winding_down,
+            work_start=work_start,
+            work_finish=work_finish,
+        )
         if signature and signature.lower() not in result.reply_text.lower():
             result.reply_text = f"{result.reply_text}\n\n{signature}"
         return self._guard_location(result, saved_location)
@@ -228,8 +240,18 @@ class ClaudeEngine:
         result.reply_text = sanitize_client_location(result.reply_text, saved_location)
         return result
 
-    def _smart_fallback_analysis(self, text: str, history: List[Dict[str, str]] = None, winding_down: bool = False) -> ClaudeAnalysisOutput:
+    def _smart_fallback_analysis(self, text: str, history: List[Dict[str, str]] = None, winding_down: bool = False, work_start: str = "", work_finish: str = "") -> ClaudeAnalysisOutput:
+        from app.work_hours import hours_answer, outside_clocks, steer_reply
         lower = text.lower().strip()
+        if outside_clocks(text, work_start, work_finish):
+            return ClaudeAnalysisOutput(
+                reply_text=steer_reply(work_start, work_finish, text),
+                intent="booking_inquiry",
+                confidence=0.95,
+                requires_human_review=False,
+                review_reason="Time is outside her working hours, so another day was offered.",
+                extracted_booking=None,
+            )
         last_bot_msg = ""
         if history:
             for h in reversed(history):
@@ -409,7 +431,7 @@ class ClaudeEngine:
         # 10. Opening Hours / Working Days
         if any(w in lower for w in ["whattimedoyouopen", "openinghours", "what days", "whenareyouopen", "hours", "working hours", "closed"]):
             return ClaudeAnalysisOutput(
-                reply_text="Babe, im flexible just confirm when you want to come so we can make a booking",
+                reply_text=hours_answer(work_start, work_finish),
                 intent="general_faq",
                 confidence=0.95,
                 requires_human_review=False,

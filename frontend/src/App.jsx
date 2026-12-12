@@ -25,6 +25,7 @@ export default function App() {
 
   const [activeTab, setActiveTab] = useState('messages');
   const [chatSessionId, setChatSessionId] = useState(null);
+  const [messageFilter, setMessageFilter] = useState(null);
   const [reviews, setReviews] = useState([]);
   const [isConnected, setIsConnected] = useState(false);
   const [isSimulatorOpen, setIsSimulatorOpen] = useState(false);
@@ -428,6 +429,9 @@ export default function App() {
             <MessagesPage
               focusSessionId={chatSessionId}
               onFocusHandled={() => setChatSessionId(null)}
+              filterClientId={messageFilter?.id || null}
+              filterClientName={messageFilter?.name || ''}
+              onClearFilter={() => setMessageFilter(null)}
             />
           )}
           {activeTab === 'bookings' && (
@@ -438,7 +442,14 @@ export default function App() {
               }}
             />
           )}
-          {activeTab === 'settings' && <SettingsPage />}
+          {activeTab === 'settings' && (
+            <SettingsPage
+              onOpenChats={(client) => {
+                setMessageFilter({ id: client.id, name: client.model_name || 'Account' });
+                setActiveTab('messages');
+              }}
+            />
+          )}
         </Suspense>
       </main>
 

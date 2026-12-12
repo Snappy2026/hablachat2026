@@ -8,8 +8,18 @@ from app.auth import (
     require_auth, require_master_admin
 )
 from app.database import get_db
-from app.models import Client, BotSetting, ReviewItem, Booking, Message, Session
+from app.models import Client, BotSetting
 from app.phones import assert_number_available
+from app.routers.settings import (
+    delete_profile_for_client,
+    owned_profiles,
+    plan_for_client,
+    roster_entry,
+    save_profile_for_client,
+    set_profile_line,
+    sync_account_phone,
+    VALID_PLANS,
+)
 from app.schemas import (
     ClientRegister, ClientOut, OnboardingStatusOut, OnboardingCompleteRequest
 )
@@ -23,15 +33,12 @@ def get_setting(db: DBSession, key: str, default: str) -> str:
     return s.value if s else default
 
 
-def _store_plan(db: DBSession, plan_type: str):
+def _store_plan(db: DBSession, plan_type: str, client: Client = None):
+    """Save the plan on this account only."""
     plan = (plan_type or "").strip()
-    if plan not in {"independent_weekly", "independent_monthly", "agency_monthly"}:
+    if plan not in VALID_PLANS or client is None:
         return
-    row = db.query(BotSetting).filter(BotSetting.key == "account_plan").first()
-    if row:
-        row.value = plan
-    else:
-        db.add(BotSetting(key="account_plan", value=plan))
+    client.plan_type = plan
     db.commit()
 
 
@@ -118,7 +125,7 @@ def register_business(payload: ClientRegister, db: DBSession = Depends(get_db)):
             existing.passcode = "••••"
         db.commit()
         db.refresh(existing)
-        _store_plan(db, payload.plan_type)
+        _store_plan(db, payload.plan_type, existing)
         return existing
 
     weekly_charge = float(get_setting(db, "weekly_charge", "45.00"))
@@ -138,7 +145,7 @@ def register_business(payload: ClientRegister, db: DBSession = Depends(get_db)):
         db.add(client)
         db.commit()
         db.refresh(client)
-        _store_plan(db, payload.plan_type)
+        _store_plan(db, payload.plan_type, client)
 
         logger.info(f"New client registered: {client.model_name} ({client.email})")
         return client
@@ -175,16 +182,6 @@ def complete_onboarding(payload: OnboardingCompleteRequest, db: DBSession = Depe
         client.country_code = payload.country_code
 
     client.onboarded_at = datetime.datetime.utcnow()
-
-    # Ensure complete clean slate for the newly onboarded user
-    try:
-        db.query(ReviewItem).delete()
-        db.query(Booking).delete()
-        db.query(Message).delete()
-        db.query(Session).delete()
-    except Exception as e:
-        logger.warning(f"Clean slate purge notice: {e}")
-
     db.commit()
     db.refresh(client)
 
@@ -216,6 +213,7 @@ def get_all_clients(db: DBSession = Depends(get_db)):
             days_member = max(0, (now - j_aware).days)
         weeks_member = round(days_member / 7, 1) if days_member else 0
         months_member = round(days_member / 30.44, 1) if days_member else 0
+        entry = roster_entry(db, c)
         result.append({
             "id": c.id,
             "model_name": c.model_name,
@@ -228,6 +226,7 @@ def get_all_clients(db: DBSession = Depends(get_db)):
             "weeks_member": weeks_member,
             "months_member": months_member,
             "passcode": "••••",
+            **entry,
         })
     return result
 
@@ -251,12 +250,15 @@ def update_client_phone(client_id: int, payload: dict, db: DBSession = Depends(g
     client = db.query(Client).filter(Client.id == client_id).first()
     if not client:
         raise HTTPException(status_code=404, detail="Client not found.")
+    old_phone = client.phone_number or ""
     if not new_phone:
         client.phone_number = None
         db.commit()
+        sync_account_phone(db, client, "", old_phone)
         return {"status": "ok", "client_id": client_id, "new_phone": ""}
     client.phone_number = assert_number_available(db, new_phone, client.id)
     db.commit()
+    sync_account_phone(db, client, client.phone_number, old_phone)
     return {"status": "ok", "client_id": client_id, "new_phone": client.phone_number}
 
 
@@ -273,6 +275,78 @@ def update_client_passcode(client_id: int, payload: dict, db: DBSession = Depend
     client.passcode = "••••"
     db.commit()
     return {"status": "ok", "client_id": client_id}
+
+
+def _client_or_404(db: DBSession, client_id: int) -> Client:
+    client = db.query(Client).filter(Client.id == client_id).first()
+    if not client:
+        raise HTTPException(status_code=404, detail="Client not found.")
+    return client
+
+
+@router.post("/clients/{client_id}/plan", dependencies=[Depends(require_master_admin)])
+def update_client_plan(client_id: int, payload: dict, db: DBSession = Depends(get_db)):
+    """Master Admin: Set this account's plan without changing anyone else's."""
+    client = _client_or_404(db, client_id)
+    plan = (payload.get("plan_type") or "").strip()
+    if plan not in VALID_PLANS:
+        raise HTTPException(status_code=400, detail="Choose a weekly, monthly, or agency plan.")
+    client.plan_type = plan
+    db.commit()
+    return {"status": "ok", "client_id": client_id, "plan_type": plan, "plan_label": roster_entry(db, client)["plan_label"]}
+
+
+@router.get("/clients/{client_id}/profiles", dependencies=[Depends(require_master_admin)])
+def get_client_profiles(client_id: int, db: DBSession = Depends(get_db)):
+    """Master Admin: This account's setup, including each girl on an agency login."""
+    client = _client_or_404(db, client_id)
+    plan = plan_for_client(db, client)
+    profiles = owned_profiles(db, client)
+    multi = plan == "agency_monthly"
+    if not multi:
+        profiles = profiles[:1]
+    summary = roster_entry(db, client)
+    return {
+        "client_id": client.id,
+        "model_name": client.model_name,
+        "plan_type": plan,
+        "phone_number": client.phone_number or "",
+        "multi_girl": multi,
+        "profiles": profiles[:5],
+        "girls": summary["girls"],
+        "missing": summary["missing"],
+        "ready": summary["ready"],
+    }
+
+
+@router.post("/clients/{client_id}/profiles", dependencies=[Depends(require_master_admin)])
+def save_client_profile(client_id: int, payload: dict, db: DBSession = Depends(get_db)):
+    """Master Admin: Save one girl's setup onto her account only."""
+    client = _client_or_404(db, client_id)
+    profile, owned, multi = save_profile_for_client(db, client, payload, sync_global=False)
+    return {"status": "ok", "profile": profile, "profiles": owned, "multi_girl": multi}
+
+
+@router.delete("/clients/{client_id}/profiles/{profile_id}", dependencies=[Depends(require_master_admin)])
+def remove_client_profile(client_id: int, profile_id: str, db: DBSession = Depends(get_db)):
+    """Master Admin: Remove one girl from an agency account."""
+    client = _client_or_404(db, client_id)
+    kept = delete_profile_for_client(db, client, profile_id)
+    return {"status": "ok", "profiles": kept}
+
+
+@router.post("/clients/{client_id}/profiles/{profile_id}/line", dependencies=[Depends(require_master_admin)])
+def update_client_profile_line(client_id: int, profile_id: str, payload: dict, db: DBSession = Depends(get_db)):
+    """Master Admin: Set the line the bot matches for this girl."""
+    client = _client_or_404(db, client_id)
+    target, owned = set_profile_line(db, client, profile_id, payload.get("line_number") or "")
+    return {
+        "status": "ok",
+        "profile_id": target.get("id"),
+        "line_number": target.get("line_number") or "",
+        "phone_number": client.phone_number or "",
+        "profiles": owned,
+    }
 
 
 @router.post("/login")

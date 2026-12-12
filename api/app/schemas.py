@@ -50,6 +50,7 @@ class SessionOut(BaseModel):
     unread_count: int
     last_message_at: datetime
     created_at: datetime
+    owner_client_id: Optional[int] = None
 
     class Config:
         from_attributes = True

@@ -6,7 +6,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
 
-from app.database import engine, Base
+from app.database import engine, Base, ensure_columns
 from app.seed import seed_demo_data
 from app.routers import webhooks, reviews, sessions, bookings, settings, ws, reply_patterns, uploads, onboarding, phone_numbers, payments
 
@@ -27,6 +27,7 @@ async def lifespan(app: FastAPI):
     # Initialize Database Tables
     logger.info("Initializing database tables...")
     Base.metadata.create_all(bind=engine)
+    ensure_columns()
     # Seed initial demo data
     seed_demo_data()
     yield

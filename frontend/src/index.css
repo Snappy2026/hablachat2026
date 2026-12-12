@@ -52,6 +52,60 @@
   border-color: rgba(232, 139, 170, 0.2) !important;
 }
 
+.hc-phone-rise,
+.hc-chip,
+.hc-bubble {
+  opacity: 0;
+}
+
+.hc-phone-stage.is-in .hc-phone-rise {
+  animation: hc-phone-in 0.9s ease forwards;
+}
+
+.hc-phone-stage.is-in .hc-phone-float {
+  animation: hc-phone-float 5.5s ease-in-out 0.9s infinite;
+}
+
+.hc-phone-stage.is-in .hc-chip {
+  animation: hc-chip-in 0.6s ease forwards;
+}
+
+.hc-phone-stage.is-in .hc-bubble {
+  animation: hc-bubble-in 0.5s ease forwards;
+}
+
+@keyframes hc-phone-in {
+  from { opacity: 0; transform: translateY(28px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+@keyframes hc-phone-float {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-8px); }
+}
+
+@keyframes hc-chip-in {
+  from { opacity: 0; transform: translateY(10px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+@keyframes hc-bubble-in {
+  from { opacity: 0; transform: translateY(8px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .hc-phone-rise,
+  .hc-chip,
+  .hc-bubble {
+    opacity: 1;
+    animation: none !important;
+  }
+  .hc-phone-float {
+    animation: none !important;
+  }
+}
+
 /* Custom Utilities */
 .glass-panel {
   background: rgba(28, 19, 28, 0.85);
