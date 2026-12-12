@@ -3,6 +3,10 @@ import logging
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.orm import Session as DBSession
 
+from app.auth import (
+    create_access_token, hash_password, verify_password,
+    require_auth, require_master_admin
+)
 from app.database import get_db
 from app.models import Client, BotSetting, ReviewItem, Booking, Message, Session
 from app.schemas import (
@@ -62,7 +66,7 @@ def get_weekly_charge(db: DBSession = Depends(get_db)):
     }
 
 
-@router.post("/weekly-charge")
+@router.post("/weekly-charge", dependencies=[Depends(require_master_admin)])
 def update_weekly_charge(payload: dict, db: DBSession = Depends(get_db)):
     """Master Admin: Set Independent (weekly/monthly) & Agency (2-5 girls monthly) subscription prices."""
     mapping = {
@@ -97,20 +101,23 @@ def register_business(payload: ClientRegister, db: DBSession = Depends(get_db)):
         existing.address = payload.address
         existing.postcode = payload.postcode
         if payload.passcode:
-            existing.passcode = payload.passcode
+            existing.password_hash = hash_password(payload.passcode)
+            existing.passcode = "••••"
         db.commit()
         db.refresh(existing)
         return existing
 
-    weekly_charge = float(get_setting(db, "weekly_charge", "29.99"))
+    weekly_charge = float(get_setting(db, "weekly_charge", "45.00"))
 
     try:
+        raw_pass = payload.passcode or "1234"
         client = Client(
             model_name=payload.model_name,
             email=payload.email,
             address=payload.address,
             postcode=payload.postcode,
-            passcode=payload.passcode or "197666666",
+            password_hash=hash_password(raw_pass),
+            passcode="••••",
             weekly_charge=weekly_charge,
             status="active"
         )
@@ -179,7 +186,7 @@ def get_current_client(db: DBSession = Depends(get_db)):
     return client
 
 
-@router.get("/clients")
+@router.get("/clients", dependencies=[Depends(require_master_admin)])
 def get_all_clients(db: DBSession = Depends(get_db)):
     """Master Admin: Get list of all registered clients and models with membership history."""
     import os
@@ -207,12 +214,12 @@ def get_all_clients(db: DBSession = Depends(get_db)):
             "days_member": days_member,
             "weeks_member": weeks_member,
             "months_member": months_member,
-            "passcode": c.passcode or "197666666",
+            "passcode": "••••",
         })
     return result
 
 
-@router.post("/clients/{client_id}/status")
+@router.post("/clients/{client_id}/status", dependencies=[Depends(require_master_admin)])
 def update_client_status(client_id: int, payload: dict, db: DBSession = Depends(get_db)):
     """Master Admin: Suspend or Reactivate a model account."""
     new_status = payload.get("status", "active")
@@ -224,9 +231,9 @@ def update_client_status(client_id: int, payload: dict, db: DBSession = Depends(
     return {"status": "ok", "client_id": client_id, "new_status": new_status}
 
 
-@router.post("/clients/{client_id}/phone")
+@router.post("/clients/{client_id}/phone", dependencies=[Depends(require_master_admin)])
 def update_client_phone(client_id: int, payload: dict, db: DBSession = Depends(get_db)):
-    """Master Admin: Reassign or update Telnyx line for a model."""
+    """Master Admin: Reassign or update line for a model."""
     new_phone = payload.get("phone_number")
     client = db.query(Client).filter(Client.id == client_id).first()
     if not client:
@@ -236,16 +243,19 @@ def update_client_phone(client_id: int, payload: dict, db: DBSession = Depends(g
     return {"status": "ok", "client_id": client_id, "new_phone": new_phone}
 
 
-@router.post("/clients/{client_id}/passcode")
+@router.post("/clients/{client_id}/passcode", dependencies=[Depends(require_master_admin)])
 def update_client_passcode(client_id: int, payload: dict, db: DBSession = Depends(get_db)):
     """Master Admin: Set or update passcode/PIN for a model account."""
-    new_passcode = payload.get("passcode", "197666666")
+    new_passcode = (payload.get("passcode") or "").strip()
+    if len(new_passcode) < 4:
+        raise HTTPException(status_code=400, detail="Passcode must be at least 4 characters.")
     client = db.query(Client).filter(Client.id == client_id).first()
     if not client:
         raise HTTPException(status_code=404, detail="Client not found.")
-    client.passcode = new_passcode
+    client.password_hash = hash_password(new_passcode)
+    client.passcode = "••••"
     db.commit()
-    return {"status": "ok", "client_id": client_id, "new_passcode": new_passcode}
+    return {"status": "ok", "client_id": client_id}
 
 
 @router.post("/login")
@@ -259,24 +269,33 @@ def login_account(payload: dict, db: DBSession = Depends(get_db)):
         raise HTTPException(status_code=400, detail="Please enter your password or PIN.")
 
     master_pass = get_setting(db, "master_admin_passcode", os.getenv("MASTER_ADMIN_PASSCODE", "197666666"))
-    if passcode == master_pass and not email:
-        return {"status": "ok", "role": "master_admin", "model_name": "Master Admin"}
+    if verify_password(passcode, master_pass) and not email:
+        token = create_access_token(role="master_admin", email="admin@hablachat.app")
+        return {
+            "status": "ok",
+            "role": "master_admin",
+            "model_name": "Master Admin",
+            "access_token": token,
+        }
 
     if not email:
         raise HTTPException(status_code=400, detail="Please enter your registered email address.")
 
     from sqlalchemy import func
     client = db.query(Client).filter(func.lower(Client.email) == email).first()
-    if not client or (client.passcode or "") != passcode:
+    stored_secret = (client.password_hash or client.passcode or "") if client else ""
+    if not client or not verify_password(passcode, stored_secret):
         raise HTTPException(status_code=401, detail="Incorrect email or password/PIN.")
 
     if (client.status or "").lower() == "suspended":
         raise HTTPException(status_code=403, detail="Your account is suspended. Please contact support.")
 
+    token = create_access_token(role="member", client_id=client.id, email=client.email)
     return {
         "status": "ok",
         "role": "member",
         "client_id": client.id,
         "model_name": client.model_name,
         "email": client.email,
+        "access_token": token,
     }

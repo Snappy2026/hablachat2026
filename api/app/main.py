@@ -32,20 +32,31 @@ async def lifespan(app: FastAPI):
     yield
     logger.info("Shutting down application...")
 
+is_prod = os.environ.get("VERCEL") == "1"
+
 app = FastAPI(
-    title="Claude (Haiku 4.5) Massage Bot & Admin API",
-    description="Backend API for Telnyx SMS bot powered by Anthropic Claude (Haiku 4.5) with PWA Admin Dashboard",
+    title="HablaChat API",
+    description="Backend API for HablaChat WhatsApp & SMS AI Manager",
     version="1.0.0",
-    lifespan=lifespan
+    lifespan=lifespan,
+    docs_url=None if is_prod else "/docs",
+    redoc_url=None if is_prod else "/redoc",
+    openapi_url=None if is_prod else "/openapi.json",
 )
 
-# Enable CORS for local PWA frontend dev & production
+# Restrict CORS to trusted frontend origins
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["*"],
+    allow_origins=[
+        "https://www.hablachat.app",
+        "https://hablachat.app",
+        "https://hablachat2026.vercel.app",
+        "http://localhost:5173",
+        "http://localhost:3000",
+    ],
     allow_credentials=True,
-    allow_methods=["*"],
-    allow_headers=["*"],
+    allow_methods=["GET", "POST", "PUT", "DELETE", "OPTIONS"],
+    allow_headers=["Authorization", "Content-Type"],
 )
 
 # Mount static file serving for uploaded videos

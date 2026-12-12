@@ -3,6 +3,7 @@ from typing import List
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.orm import Session as DBSession
 
+from app.auth import require_auth
 from app.database import get_db
 from app.models import Session, Message
 from app.schemas import SessionOut, MessageOut, MessageCreate
@@ -10,7 +11,7 @@ from app.services.httpsms_service import dispatch_sms
 from app.services.whatsapp_service import whatsapp_service
 from app.services.websocket_mgr import ws_manager
 
-router = APIRouter(prefix="/api/sessions", tags=["Customer Conversations"])
+router = APIRouter(prefix="/api/sessions", tags=["Customer Conversations"], dependencies=[Depends(require_auth)])
 
 @router.get("", response_model=List[SessionOut])
 def get_sessions(db: DBSession = Depends(get_db)):

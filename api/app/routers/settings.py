@@ -7,13 +7,14 @@ import requests
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.orm import Session as DBSession
 
+from app.auth import require_auth
 from app.database import get_db
 from app.models import BotSetting, Client
 from app.schemas import SettingsOut, SettingsUpdate
 from app.config import settings as env_settings
 from app.services.claude_engine import DEFAULT_SYSTEM_PROMPT
 
-router = APIRouter(prefix="/api/settings", tags=["Bot Settings"])
+router = APIRouter(prefix="/api/settings", tags=["Bot Settings"], dependencies=[Depends(require_auth)])
 
 def get_db_setting(db: DBSession, key: str, default: str) -> str:
     s = db.query(BotSetting).filter(BotSetting.key == key).first()

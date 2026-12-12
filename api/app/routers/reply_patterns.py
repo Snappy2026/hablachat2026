@@ -3,10 +3,11 @@ from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel
 from sqlalchemy.orm import Session as DBSession
 
+from app.auth import require_auth
 from app.database import get_db
 from app.models import ReplyPattern
 
-router = APIRouter(prefix="/api/reply-library", tags=["Reply Library"])
+router = APIRouter(prefix="/api/reply-library", tags=["Reply Library"], dependencies=[Depends(require_auth)])
 
 class ReplyPatternSchema(BaseModel):
     id: Optional[int] = None

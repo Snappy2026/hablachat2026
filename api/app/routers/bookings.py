@@ -2,11 +2,12 @@ from typing import List
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.orm import Session as DBSession
 
+from app.auth import require_auth
 from app.database import get_db
 from app.models import Booking
 from app.schemas import BookingOut
 
-router = APIRouter(prefix="/api/bookings", tags=["Massage Bookings"])
+router = APIRouter(prefix="/api/bookings", tags=["Massage Bookings"], dependencies=[Depends(require_auth)])
 
 @router.get("", response_model=List[BookingOut])
 def get_bookings(db: DBSession = Depends(get_db)):

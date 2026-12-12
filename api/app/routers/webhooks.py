@@ -7,6 +7,7 @@ from typing import Optional
 from fastapi import APIRouter, Depends, Form, Request, HTTPException
 from sqlalchemy.orm import Session as DBSession
 
+from app.auth import require_auth
 from app.database import get_db
 from app.models import Session, Message, ReviewItem, Booking, BotSetting, Client
 from app.schemas import SimulatorRequest
@@ -547,7 +548,7 @@ async def whatsapp_webhook(
         logger.error(f"WhatsApp webhook parse error: {e}")
     return {"status": "ok"}
 
-@router.post("/simulator")
+@router.post("/simulator", dependencies=[Depends(require_auth)])
 async def simulator_webhook(
     payload: SimulatorRequest,
     db: DBSession = Depends(get_db)

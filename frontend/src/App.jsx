@@ -11,7 +11,7 @@ import SettingsPage from './pages/SettingsPage';
 import LandingPage from './pages/LandingPage';
 import OnboardingFlow from './pages/OnboardingFlow';
 import PublicChatPage from './pages/PublicChatPage';
-import { getPendingReviews, approveReview, rejectReview, getOnboardingStatus, getWeeklyCharge, loginAccount } from './services/api';
+import { getPendingReviews, approveReview, rejectReview, getOnboardingStatus, getWeeklyCharge, loginAccount, verifyStripeSession } from './services/api';
 import { wsService } from './services/websocket';
 
 import { LanguageProvider } from './context/LanguageContext';
@@ -51,10 +51,11 @@ export default function App() {
       const tabParam = urlParams.get('tab');
       const chatParam = urlParams.get('chat') || urlParams.get('model');
       const statusParam = urlParams.get('status');
-      const isAuth = localStorage.getItem('admin_authenticated') === 'true';
+      const sessionIdParam = urlParams.get('session_id');
+      const isAuth = localStorage.getItem('admin_authenticated') === 'true' && Boolean(localStorage.getItem('auth_token'));
       const savedView = localStorage.getItem('app_view');
 
-      getWeeklyCharge().then(data => setWeeklyCharge(data.weekly_charge || 0.05)).catch(() => {});
+      getWeeklyCharge().then(data => setWeeklyCharge(data.weekly_charge || 45.00)).catch(() => {});
 
       if (chatParam || window.location.pathname.startsWith('/chat/')) {
         const pathName = window.location.pathname.replace('/chat/', '');
@@ -64,18 +65,29 @@ export default function App() {
         return;
       }
 
-      if (statusParam === 'success' || viewParam === 'dashboard' || viewParam === '1') {
-        localStorage.setItem('admin_authenticated', 'true');
-        localStorage.setItem('app_view', 'dashboard');
-        if (statusParam === 'success' || tabParam === 'settings') {
-          setActiveTab('settings');
-          if (statusParam === 'success') {
-            showToast('✅ Payment complete! Complete your 6-step setup below.');
+      if (statusParam === 'success' && sessionIdParam) {
+        try {
+          const verified = await verifyStripeSession(sessionIdParam);
+          if (verified?.access_token) {
+            localStorage.setItem('auth_token', verified.access_token);
+            localStorage.setItem('admin_authenticated', 'true');
+            localStorage.setItem('is_master_admin', 'false');
+            localStorage.setItem('app_view', 'dashboard');
+            if (verified.email) localStorage.setItem('onboarding_email', verified.email);
+            if (verified.model_name) localStorage.setItem('onboarding_model_name', verified.model_name);
+            setActiveTab('settings');
+            showToast('✅ Payment verified! Complete your 6-step setup below.');
+            setAppView('dashboard');
+            initDashboard();
+            return;
           }
+        } catch (err) {
+          console.error('Stripe session verification failed:', err);
         }
-        setAppView('dashboard');
-        initDashboard();
-      } else if (savedView === 'dashboard' && isAuth) {
+      }
+
+      if (isAuth && (savedView === 'dashboard' || viewParam === 'dashboard' || viewParam === '1')) {
+        if (tabParam === 'settings') setActiveTab('settings');
         setAppView('dashboard');
         initDashboard();
       } else if (viewParam === 'onboarding') {
@@ -150,7 +162,7 @@ export default function App() {
 
   const switchView = (view) => {
     if (view === 'dashboard') {
-      const isAuth = localStorage.getItem('admin_authenticated') === 'true';
+      const isAuth = localStorage.getItem('admin_authenticated') === 'true' && Boolean(localStorage.getItem('auth_token'));
       if (!isAuth) {
         setPendingView('dashboard');
         setIsPinModalOpen(true);
@@ -174,6 +186,9 @@ export default function App() {
     setPinError('');
     try {
       const res = await loginAccount(emailInput.trim(), pinInput.trim());
+      if (res.access_token) {
+        localStorage.setItem('auth_token', res.access_token);
+      }
       localStorage.setItem('admin_authenticated', 'true');
       localStorage.setItem('is_master_admin', res.role === 'master_admin' ? 'true' : 'false');
       if (res.email) localStorage.setItem('onboarding_email', res.email);
@@ -209,6 +224,7 @@ export default function App() {
   };
 
   const handleLogout = () => {
+    localStorage.removeItem('auth_token');
     localStorage.removeItem('admin_authenticated');
     localStorage.removeItem('is_master_admin');
     localStorage.removeItem('app_view');

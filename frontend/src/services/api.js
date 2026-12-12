@@ -7,6 +7,14 @@ const api = axios.create({
   },
 });
 
+api.interceptors.request.use((config) => {
+  const token = localStorage.getItem('auth_token');
+  if (token) {
+    config.headers.Authorization = `Bearer ${token}`;
+  }
+  return config;
+});
+
 export const getPendingReviews = async () => {
   const response = await api.get('/reviews/pending');
   return response.data;
@@ -161,6 +169,11 @@ export const loginAccount = async (email, passcode) => {
   return response.data;
 };
 
+export const verifyStripeSession = async (sessionId) => {
+  const response = await api.get(`/payments/verify-session?session_id=${encodeURIComponent(sessionId)}`);
+  return response.data;
+};
+
 export const completeOnboarding = async (data) => {
   const response = await api.post('/onboarding/complete', data);
   return response.data;
@@ -206,7 +219,7 @@ export const uploadVideo = async (file, onProgress = null) => {
   const formData = new FormData();
   formData.append('file', file);
 
-  const response = await axios.post('/api/uploads/video', formData, {
+  const response = await api.post('/uploads/video', formData, {
     headers: { 'Content-Type': 'multipart/form-data' },
     onUploadProgress: (progressEvent) => {
       if (onProgress && progressEvent.total) {
@@ -222,7 +235,7 @@ export const uploadPhoto = async (file, onProgress = null) => {
   const formData = new FormData();
   formData.append('file', file);
 
-  const response = await axios.post('/api/uploads/photo', formData, {
+  const response = await api.post('/uploads/photo', formData, {
     headers: { 'Content-Type': 'multipart/form-data' },
     onUploadProgress: (progressEvent) => {
       if (onProgress && progressEvent.total) {

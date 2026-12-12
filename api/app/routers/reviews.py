@@ -4,6 +4,7 @@ from typing import List, Optional
 from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.orm import Session as DBSession, joinedload
 
+from app.auth import require_auth
 from app.database import get_db
 from app.models import ReviewItem, Message, Session, Booking
 from app.schemas import ReviewItemOut, ApproveReviewRequest
@@ -12,7 +13,7 @@ from app.services.whatsapp_service import whatsapp_service
 from app.services.websocket_mgr import ws_manager
 
 logger = logging.getLogger("reviews_router")
-router = APIRouter(prefix="/api/reviews", tags=["Review Queue"])
+router = APIRouter(prefix="/api/reviews", tags=["Review Queue"], dependencies=[Depends(require_auth)])
 
 @router.get("/pending", response_model=List[ReviewItemOut])
 def get_pending_reviews(db: DBSession = Depends(get_db)):

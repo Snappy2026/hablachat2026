@@ -5,6 +5,7 @@ import logging
 from fastapi import APIRouter, UploadFile, File, HTTPException, Depends, Response
 from sqlalchemy.orm import Session as DBSession
 
+from app.auth import require_auth
 from app.database import get_db
 from app.models import MediaFile
 
@@ -16,7 +17,7 @@ MAX_FILE_SIZE = 50 * 1024 * 1024  # 50MB
 ALLOWED_TYPES = {"video/mp4", "video/quicktime", "video/webm", "video/mov", "video/x-m4v"}
 
 
-@router.post("/video")
+@router.post("/video", dependencies=[Depends(require_auth)])
 async def upload_video(file: UploadFile = File(...), db: DBSession = Depends(get_db)):
     """
     Upload a building entrance or profile video.
@@ -64,7 +65,7 @@ PHOTO_UPLOAD_DIR = os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(
 ALLOWED_PHOTO_TYPES = {"image/jpeg", "image/png", "image/webp", "image/gif", "image/jpg"}
 MAX_PHOTO_SIZE = 15 * 1024 * 1024  # 15MB
 
-@router.post("/photo")
+@router.post("/photo", dependencies=[Depends(require_auth)])
 async def upload_photo(file: UploadFile = File(...), db: DBSession = Depends(get_db)):
     """
     Upload a model photo for auto-sending to customers.
