@@ -4,8 +4,11 @@ import {
   Sparkles, CheckCircle, AlertCircle, Smartphone, CreditCard, ShieldCheck
 } from 'lucide-react';
 import {
-  registerBusiness, getWeeklyCharge, createStripeCheckoutSession, processCheckout
+  registerBusiness, getWeeklyCharge, createStripeCheckoutSession, processCheckout, loginAccount
 } from '../services/api';
+
+// Turn back on when this signup test is finished.
+const PAYMENTS_ENABLED = false;
 import ReplyWizard from '../components/ReplyWizard';
 
 const STEPS = [
@@ -117,6 +120,28 @@ export default function OnboardingFlow({ onComplete, onBack }) {
     const emailToUse = email.trim() || localStorage.getItem('onboarding_email') || 'client@hablachat.app';
 
     try {
+      if (!PAYMENTS_ENABLED) {
+        const client = await registerBusiness({
+          model_name: (modelName || localStorage.getItem('onboarding_model_name') || 'Anna').trim(),
+          email: emailToUse,
+          address: 'Configured in Setup',
+          postcode: 'UK',
+          passcode: passcode || localStorage.getItem('user_custom_pin') || '1234',
+        });
+        if (client?.id) setClientId(client.id);
+        const res = await loginAccount(emailToUse, passcode || localStorage.getItem('user_custom_pin') || '1234');
+        if (res?.access_token) {
+          localStorage.setItem('auth_token', res.access_token);
+          localStorage.setItem('admin_authenticated', 'true');
+          localStorage.setItem('is_master_admin', 'false');
+          if (res.email) localStorage.setItem('onboarding_email', res.email);
+          if (res.model_name) localStorage.setItem('onboarding_model_name', res.model_name);
+        }
+        if (onComplete) onComplete('settings');
+        else setCurrentStep(3);
+        return;
+      }
+
       const stripeRes = await createStripeCheckoutSession({
         client_id: clientId || 1,
         email: emailToUse,
@@ -318,7 +343,7 @@ export default function OnboardingFlow({ onComplete, onBack }) {
               type="submit"
               className="hc-primary w-full font-bold text-sm py-3.5 rounded-xl shadow-lg transition-all active:scale-95 flex items-center justify-center gap-1.5 mt-4"
             >
-              <span>Continue to Payment</span>
+              <span>{PAYMENTS_ENABLED ? 'Continue to Payment' : 'Continue to Setup'}</span>
               <ArrowRight className="w-4 h-4" />
             </button>
           </form>
@@ -328,8 +353,8 @@ export default function OnboardingFlow({ onComplete, onBack }) {
         {currentStep === 2 && !activated && (
           <div className="space-y-4">
             <div className="text-center mb-4">
-              <h2 className="hc-serif text-2xl font-semibold text-[#fff5f7] mb-1">Activate Membership</h2>
-              <p className="text-xs text-[#bfb0b9]">Complete payment to unlock your 6-step AI setup</p>
+              <h2 className="hc-serif text-2xl font-semibold text-[#fff5f7] mb-1">{PAYMENTS_ENABLED ? 'Activate Membership' : 'Continue Setup'}</h2>
+              <p className="text-xs text-[#bfb0b9]">{PAYMENTS_ENABLED ? 'Complete payment to unlock your 6-step AI setup' : 'Payment is turned off for this test. Continue into setup.'}</p>
             </div>
 
             <div className="bg-[#1c131c]/90 border border-[#49303d] rounded-2xl p-5 space-y-4">
@@ -361,12 +386,12 @@ export default function OnboardingFlow({ onComplete, onBack }) {
                 {activating ? (
                   <>
                     <Loader2 className="w-5 h-5 animate-spin" />
-                    <span>Processing Payment...</span>
+                    <span>{PAYMENTS_ENABLED ? 'Processing Payment...' : 'Opening setup...'}</span>
                   </>
                 ) : (
                   <>
                     <CreditCard className="w-5 h-5" />
-                    <span>Pay £{activePlan.price.toFixed(2)} &amp; Continue to Setup</span>
+                    <span>{PAYMENTS_ENABLED ? `Pay £${activePlan.price.toFixed(2)} & Continue to Setup` : 'Continue to Setup'}</span>
                   </>
                 )}
               </button>

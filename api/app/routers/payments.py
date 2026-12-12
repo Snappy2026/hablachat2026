@@ -10,6 +10,9 @@ import uuid, datetime, requests
 
 router = APIRouter(prefix="/api/payments", tags=["payments"])
 
+# Turn back on when this signup test is finished.
+PAYMENTS_ENABLED = False
+
 def get_setting(db: Session, key: str, default: str) -> str:
     s = db.query(BotSetting).filter(BotSetting.key == key).first()
     return s.value if s else default
@@ -35,6 +38,8 @@ class SubscriptionResponse(BaseModel):
 @router.post("/create-checkout-session")
 def create_checkout_session(payload: CheckoutRequest, db: Session = Depends(get_db)):
     """Create a live Stripe Checkout Session for the selected Independent or Agency plan."""
+    if not PAYMENTS_ENABLED:
+        return {"checkout_url": None, "payments_enabled": False}
     try:
         url = "https://api.stripe.com/v1/checkout/sessions"
         headers = {
