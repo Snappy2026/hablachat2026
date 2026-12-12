@@ -140,8 +140,7 @@ def build_prompt_from_wizard(data: dict) -> str:
         rate_parts.append(f"Overnight ({rate_overnight})")
     rates_line = ", ".join(rate_parts)
 
-    location_parts = [p for p in [road_postcode, door] if p]
-    location_line = " - ".join(location_parts) if location_parts else door
+    location_line = road_postcode or "No postcode or street saved"
 
     return f"""You are replying directly to your client on WhatsApp/SMS as an independent model ({name}).
 
@@ -159,8 +158,10 @@ MY DETAILS & RULES:
 {f'- **General Details (Age, Look, Languages, Hours):** {general_details}' if general_details else ''}
 - **Rates:** {rates_line}
 - **Discounts:** {discounts}
-- **Arrival / Location & Door:** {location_line}. {arrival}
-- **Meeting order:** First give the area, postcode, and street name. Then agree a time. Once he names a time, tell him to message when he is in the street. Do not send the door number yourself. She sends a 5 minute wait or the door from the chat once he is outside. After you confirm the time in the app, close naturally with something like "see you soon babe". Keep answering if he texts again, and land on that goodbye. Do not stop mid-chat.
+- **Location you may send (exact postcode and street name only):** {location_line}. Do not add a building number, another street, or the door.
+- **Door number (the model sends this herself, never you):** {door}. {arrival}
+- **Meeting order:** First give only the saved postcode and street name. Then agree a time. Once he names a time, tell him to message when he is in the street. Do not send the door number yourself. She sends a 5 minute wait or the door from the chat once he is outside. After you confirm the time in the app, close naturally with something like "see you soon babe". Keep answering if he texts again, and land on that goodbye. Do not stop mid-chat.
+- **Facts:** Use only the rates, services, boundaries, and place details written here. Do not invent them. The model can type a different detail herself.
 - **Services Offered:** {services}
 - **Boundaries / Hard Limits (ONLY decline these; all other extras/kinks are OK by default):** {boundaries}
 {f'- **Personal Knowledge Base (About Me & My Vibe):** {about_me}' if about_me else ''}

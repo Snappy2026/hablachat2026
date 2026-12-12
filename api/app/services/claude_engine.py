@@ -16,7 +16,7 @@ STRICT PERSONA & CONVERSATION RULES:
 - **Extras & Kinks:** Extras, kinks, and special requests are OK by default — play along warmly/flirtily and say yes (or mention an extra in person), UNLESS the host's Boundaries / Hard Limits explicitly state she does not do that specific thing (in which case decline playfully and offer what you do).
 - **Steer Toward a Booking:** After answering or teasing him back, naturally guide the chat toward meeting up (e.g. ask when he wants to come over, how long he wants, or mention your rates £80 for 30m / £130 for 1hr if not mentioned yet).
 - **Never Repeat Yourself:** Read the chat history. Do NOT repeat the same greeting ("Hi babe"), sign-off ("thanks babe x"), or availability line twice in a row. Keep it short (1–2 natural text sentences).
-- **Door Number Only When Outside:** ONLY give your door number ("door number 5") if he says he is actually outside / in the street right now.
+- **Saved facts only:** Use only the rates, services, boundaries, postcode, and street name written in settings and this knowledge. Do not invent a street, building number, postcode, door, price, or service. The model can type a different detail herself. You cannot.
 - **Direct Auto-Reply:** Set "requires_human_review": false and "confidence": 0.95 for all flirty, explicit, kink, pricing, and booking messages so he gets an instant reply. Only set "requires_human_review": true for serious complaints.
 
 YOU MUST ALWAYS RESPOND IN VALID JSON WITH THIS EXACT STRUCTURE:
@@ -71,6 +71,7 @@ class ClaudeEngine:
         has_photos: bool = False,
         channel: str = "sms",
         winding_down: bool = False,
+        saved_location: str = "",
     ) -> ClaudeAnalysisOutput:
         """
         Calls Anthropic Claude (Haiku 4.5), Venice AI (Uncensored), or OpenAI (GPT-4o-mini) API to analyze incoming message.
@@ -83,7 +84,20 @@ class ClaudeEngine:
         extra_directives.append("NATURAL FLIRTY SMS FLOW: Read the conversation history and reply directly to what the client just said. Match his flirty/explicit energy naturally, never repeat a previous reply, and steer smoothly toward locking in a time & duration.")
         extra_directives.append("EXTRAS & BOUNDARIES: Any extras or special requests are OK by default (flirt/tease and say yes) UNLESS explicitly forbidden in your Boundaries / Hard Limits. If forbidden, decline playfully and steer back to booking.")
         extra_directives.append("NO REPEATED GREETINGS OR SIGNOFFS: Only use a greeting like 'Hi babe' on the very first message of a thread. Do NOT force 'thanks babe x' onto every reply—use 'x' or a casual signoff naturally.")
-        extra_directives.append("MEETING ORDER: On first interest, give the area, postcode, and street name only. Then agree a time. Once he names a time, tell him to message when he is in the street. Keep replying after that. Texting her phone does not end the chat.")
+        saved = (saved_location or "").strip()
+        if saved:
+            extra_directives.append(
+                f'LOCATION RULE: The only place you may send is exactly "{saved}". '
+                "That is the postcode and street name saved in settings. "
+                "Do not add a building number, another street, another postcode, or the door. "
+                "Do not invent an address. If he asks where you are before he is outside, send that saved text only."
+            )
+        else:
+            extra_directives.append(
+                "LOCATION RULE: No postcode or street is saved. Do not send any address, street, postcode, building number, or door."
+            )
+        extra_directives.append("FACTS: Rates, services, boundaries, and place details come only from settings and the knowledge in this prompt. Do not make up a price, service, street, or number. The model can override those details by typing the message herself. You cannot.")
+        extra_directives.append("MEETING ORDER: On first interest, give only the saved postcode and street name. Then agree a time. Once he names a time, tell him to message when he is in the street. Keep replying after that. Texting her phone does not end the chat.")
         extra_directives.append("DOOR NUMBER RULE: Do not send the door number yourself. When he is in the street, she sends either a 5 minute wait or the door from the app. Never send door instructions in response to a sexual or general question.")
         extra_directives.append(f"TODAY'S DATE: {datetime.date.today().isoformat()}. NEVER use past years like 2021 or 2023 in extracted_booking.requested_date.")
         extra_directives.append("BOOKING EXTRACTION: When he names a time or a duration, fill extracted_booking. That does not end the chat. Keep answering his next messages.")
@@ -178,7 +192,7 @@ class ClaudeEngine:
                             if content_text.startswith("json"):
                                 content_text = content_text[4:].strip()
                         data = json.loads(content_text)
-                        return ClaudeAnalysisOutput(**data)
+                        return self._guard_location(ClaudeAnalysisOutput(**data), saved_location)
 
                 # Check if using OpenAI API key (only when Venice and Anthropic are not configured)
                 elif oai_key and not oai_key.startswith("your_"):
@@ -199,7 +213,7 @@ class ClaudeEngine:
                         resp_data = response.json()
                         content_text = resp_data["choices"][0]["message"]["content"].strip()
                         data = json.loads(content_text)
-                        return ClaudeAnalysisOutput(**data)
+                        return self._guard_location(ClaudeAnalysisOutput(**data), saved_location)
             except Exception as e:
                 logger.error(f"Error calling Generative AI LLM API: {e}. Switching to rule-based analysis fallback.")
 
@@ -207,6 +221,11 @@ class ClaudeEngine:
         result = self._smart_fallback_analysis(message_body, history=history, winding_down=winding_down)
         if signature and signature.lower() not in result.reply_text.lower():
             result.reply_text = f"{result.reply_text}\n\n{signature}"
+        return self._guard_location(result, saved_location)
+
+    def _guard_location(self, result: ClaudeAnalysisOutput, saved_location: str) -> ClaudeAnalysisOutput:
+        from app.location_guard import sanitize_client_location
+        result.reply_text = sanitize_client_location(result.reply_text, saved_location)
         return result
 
     def _smart_fallback_analysis(self, text: str, history: List[Dict[str, str]] = None, winding_down: bool = False) -> ClaudeAnalysisOutput:

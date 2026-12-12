@@ -163,6 +163,7 @@ async def process_inbound_message(
     matched_girl_name = ""
     profile_alert_phone = ""
     profile_door = ""
+    profile_location = ""
 
     try:
         agency_raw = get_setting(db, "agency_profiles_json", "")
@@ -189,6 +190,7 @@ async def process_inbound_message(
                 matched_girl_name = matched_profile.get("model_name") or wiz.get("model_name") or ""
                 profile_alert_phone = (wiz.get("alert_phone") or "").strip()
                 profile_door = (wiz.get("door_number") or "").strip()
+                profile_location = (wiz.get("road_postcode") or "").strip()
     except Exception:
         pass
 
@@ -197,6 +199,8 @@ async def process_inbound_message(
             wizard_raw = get_setting(db, "reply_wizard_json", "")
             if wizard_raw:
                 wizard_obj = json.loads(wizard_raw)
+                if not profile_location:
+                    profile_location = (wizard_obj.get("road_postcode") or "").strip()
                 photo_urls = wizard_obj.get("photo_urls") or []
                 entrance_video_url = wizard_obj.get("entrance_video_url") or ""
                 escort_video_url = wizard_obj.get("escort_video_url") or ""
@@ -210,6 +214,14 @@ async def process_inbound_message(
                     photo_urls = json.loads(active_client.photo_urls)
                 if not entrance_video_url and active_client.entrance_video_url:
                     entrance_video_url = active_client.entrance_video_url
+        except Exception:
+            pass
+
+    if not profile_location:
+        try:
+            wizard_raw = get_setting(db, "reply_wizard_json", "")
+            if wizard_raw:
+                profile_location = (json.loads(wizard_raw).get("road_postcode") or "").strip()
         except Exception:
             pass
 
@@ -271,6 +283,7 @@ async def process_inbound_message(
         has_photos=bool(photo_urls),
         channel=channel,
         winding_down=model_confirmed,
+        saved_location=profile_location,
     )
 
     client_msg.intent = analysis.intent
