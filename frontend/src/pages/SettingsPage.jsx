@@ -13,15 +13,15 @@ const PLAN_OPTIONS = [
 
 function SetupChips({ missing = [], ready = false }) {
   if (ready) {
-    return <span className="text-[10px] font-bold px-2 py-0.5 rounded-full border bg-emerald-500/20 text-emerald-300 border-emerald-500/40">Ready</span>;
+    return <span className="text-[10px] font-bold px-2 py-0.5 rounded-full border bg-emerald-500/20 text-emerald-300 border-emerald-500/40 whitespace-nowrap">Ready</span>;
   }
+  const label = missing.length === 1 ? `Needs ${missing[0]}` : `Needs ${missing.length || 'setup'}`;
   return (
-    <span className="flex flex-wrap gap-1">
-      {missing.map((item) => (
-        <span key={item} className="text-[10px] font-bold px-2 py-0.5 rounded-full border bg-rose-500/15 text-rose-200 border-rose-500/40">
-          Needs {item}
-        </span>
-      ))}
+    <span
+      title={missing.map((item) => `Needs ${item}`).join(', ')}
+      className="text-[10px] font-bold px-2 py-0.5 rounded-full border bg-rose-500/15 text-rose-200 border-rose-500/40 whitespace-nowrap"
+    >
+      {label}
     </span>
   );
 }
@@ -135,16 +135,6 @@ export default function SettingsPage({ onOpenChats = () => {} }) {
       fetchClients();
     } catch (err) {
       alert(err.response?.data?.detail || err.message || 'Error removing girl');
-    }
-  };
-
-  const handleToggleStatus = async (clientId, currentStatus) => {
-    const nextStatus = currentStatus === 'suspended' ? 'active' : 'suspended';
-    try {
-      await updateClientStatus(clientId, nextStatus);
-      fetchClients();
-    } catch (err) {
-      alert('Error updating status: ' + err.message);
     }
   };
 
@@ -490,10 +480,11 @@ export default function SettingsPage({ onOpenChats = () => {} }) {
             )}
           </div>
 
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-3 items-start">
           <div className="rounded-2xl border border-[#49303d] bg-[#1c131c]/90 p-3.5 space-y-2.5">
             <h3 className="hc-serif font-semibold text-sm text-[#fff5f7]">24-hour trial link</h3>
             <p className="text-[11px] text-[#bfb0b9]">Give this out for 24 hours on 07562859247. A new link turns the previous one off.</p>
-            <div className="flex gap-2">
+            <div className="flex flex-wrap gap-2">
               <input
                 type="text"
                 readOnly
@@ -539,7 +530,7 @@ export default function SettingsPage({ onOpenChats = () => {} }) {
               <h3 className="hc-serif font-semibold text-sm text-[#fff5f7]">Affiliate links</h3>
               <p className="mt-1 text-[11px] text-[#bfb0b9]">Each person gets their own link. You see visits, signups, trials, and payments.</p>
             </div>
-            <div className="flex gap-2">
+            <div className="flex flex-wrap gap-2">
               <input
                 type="text"
                 value={affiliateName}
@@ -622,6 +613,7 @@ export default function SettingsPage({ onOpenChats = () => {} }) {
               </div>
             ))}
           </div>
+          </div>
 
           {/* Registered Agency Members Roster */}
           <div className="rounded-2xl border border-[#49303d] bg-[#1c131c]/90 p-4 space-y-3">
@@ -666,135 +658,136 @@ export default function SettingsPage({ onOpenChats = () => {} }) {
               className="w-full bg-[#100a0e]/70 border border-[#49303d] rounded-xl px-3 py-2 text-xs text-[#fff5f7] placeholder-[#bfb0b9]/60 focus:outline-none focus:border-[#ed87a5]"
             />
 
-            {/* Member Action Cards List */}
-            <div className="space-y-2 max-h-[40rem] overflow-y-auto no-scrollbar">
+            {/* CRM roster */}
+            <div className="max-h-[40rem] overflow-y-auto no-scrollbar">
               {visibleClients.length === 0 ? (
                   <div className="p-4 bg-[#100a0e]/60 rounded-xl border border-[#49303d] text-center space-y-1">
                     <p className="text-xs font-semibold text-[#fff5f7]">No registered member accounts yet</p>
                     <p className="text-[11px] text-[#bfb0b9]">New model signups and active subscriptions will appear here in real time.</p>
                   </div>
                 ) : (
-                  visibleClients.map((c) => {
-                      const isSuspended = c.status === 'suspended';
-                      const fmtDate = (iso) => {
-                        if (!iso) return '—';
-                        const d = new Date(iso);
-                        return isNaN(d.getTime()) ? String(iso) : d.toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' });
-                      };
-                      const memberSince = fmtDate(c.created_at || c.onboarded_at);
-                      const activatedDate = c.onboarded_at ? fmtDate(c.onboarded_at) : 'Pending';
-                      const weeks = c.weeks_member ?? 0;
-                      const months = c.months_member ?? 0;
-                      const tenureLabel = months >= 1
-                        ? `${months} mo${months === 1 ? '' : 's'} (${weeks} wks)`
-                        : `${weeks} wk${weeks === 1 ? '' : 's'}`;
+                  <div className="overflow-x-auto">
+                    <div className="min-w-[760px]">
+                      <div className="grid grid-cols-[6.5rem_minmax(0,1.5fr)_minmax(0,1fr)_10.5rem_7rem_8.25rem] gap-2 px-2.5 pb-1 text-[10px] uppercase tracking-wide text-[#8f7d87]">
+                        <span>Joined</span>
+                        <span>Name</span>
+                        <span>Mobile</span>
+                        <span>Type</span>
+                        <span>Status</span>
+                        <span>Actions</span>
+                      </div>
+                      <div className="space-y-1">
+                        {visibleClients.map((c) => {
+                          const status = (c.status || 'active').toLowerCase();
+                          const joined = (() => {
+                            const iso = c.created_at || c.onboarded_at;
+                            if (!iso) return '—';
+                            const d = new Date(iso);
+                            return isNaN(d.getTime()) ? String(iso) : d.toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' });
+                          })();
+                          const multi = (c.girls || []).length > 1 || c.plan_type === 'agency_monthly';
+                          const runAction = (action) => {
+                            if (action === 'setup') openSetup(c, (c.girls || [])[0]?.id || '');
+                            if (action === 'chats') onOpenChats(c);
+                            if (action === 'pin') handleUpdatePasscode(c.id, c.passcode);
+                            if (action === 'line') handleReassignPhone(c.id, c.phone_number);
+                          };
+                          const setStatus = async (next) => {
+                            if (!next || next === status) return;
+                            try {
+                              await updateClientStatus(c.id, next);
+                              fetchClients();
+                            } catch (err) {
+                              alert('Error updating status: ' + err.message);
+                            }
+                          };
 
-                      return (
-                        <div key={c.id} className="p-3 bg-[#100a0e]/70 rounded-xl border border-[#49303d] space-y-2 text-xs">
-                          <div className="flex items-start justify-between gap-2">
-                            <div>
-                              <p className="font-bold text-[#fff5f7]">{c.model_name || 'Anna Model'}</p>
-                              <p className="text-[11px] text-[#bfb0b9] font-mono">{c.email} • {c.phone_number || 'No line'}</p>
-                            </div>
-                            <span className={`text-[10px] font-extrabold px-2.5 py-0.5 rounded-full border ${
-                              isSuspended
-                                ? 'bg-rose-500/20 text-rose-300 border-rose-500/40'
-                                : 'bg-emerald-500/20 text-emerald-300 border-emerald-500/40'
-                            }`}>
-                              {isSuspended ? 'SUSPENDED' : 'ACTIVE'}
-                            </span>
-                          </div>
-
-                          <div className="flex flex-wrap items-center gap-2">
-                            <select
-                              value={c.plan_type || ''}
-                              onChange={(e) => handlePlanChange(c.id, e.target.value)}
-                              className="bg-[#1c131c] border border-[#49303d] rounded-lg px-2 py-1 text-[11px] text-[#fff5f7]"
-                            >
-                              <option value="">Plan not set</option>
-                              {PLAN_OPTIONS.map((plan) => (
-                                <option key={plan.id} value={plan.id}>{plan.label}</option>
-                              ))}
-                            </select>
-                            <SetupChips missing={c.missing || []} ready={Boolean(c.ready)} />
-                          </div>
-
-                          {/* Membership History Badges */}
-                          <div className="flex flex-wrap items-center gap-2 text-[11px] text-[#bfb0b9] bg-[#1c131c] border border-[#49303d]/60 rounded-lg px-2.5 py-1.5">
-                            <span>📅 Joined: <strong className="text-[#fff5f7]">{memberSince}</strong></span>
-                            <span className="text-[#49303d]">|</span>
-                            <span>⏱️ Tenure: <strong className="text-[#ed87a5]">{tenureLabel}</strong></span>
-                            <span className="text-[#49303d]">|</span>
-                            <span>✅ Activated: <strong className="text-[#fff5f7]">{activatedDate}</strong></span>
-                          </div>
-
-                          {(c.girls || []).length > 1 || c.plan_type === 'agency_monthly' ? (
-                            <div className="space-y-1.5">
-                              {(c.girls || []).map((girl) => (
-                                <div key={girl.id} className="rounded-lg border border-[#49303d] bg-[#1c131c] px-2.5 py-2 space-y-1.5">
-                                  <div className="flex items-center justify-between gap-2">
-                                    <p className="font-semibold text-[#fff5f7]">{girl.model_name || 'Girl'}</p>
-                                    <span className="text-[10px] font-mono text-[#bfb0b9]">{girl.line_number || 'No line'}</span>
+                          return (
+                            <div key={c.id} className="bg-[#100a0e]/70 rounded-lg border border-[#49303d] px-2.5 py-1.5 text-xs">
+                              <div className="grid grid-cols-[6.5rem_minmax(0,1.5fr)_minmax(0,1fr)_10.5rem_7rem_8.25rem] items-center gap-2">
+                                <span className="text-[11px] text-[#c4b3bc] whitespace-nowrap">{joined}</span>
+                                <div className="min-w-0">
+                                  <div className="flex items-center gap-1.5 min-w-0">
+                                    <p className="truncate font-semibold text-[#fff5f7]">{c.model_name || 'Anna Model'}</p>
+                                    <SetupChips missing={c.missing || []} ready={Boolean(c.ready)} />
                                   </div>
-                                  <SetupChips missing={girl.missing || []} ready={Boolean(girl.ready)} />
-                                  <div className="flex flex-wrap gap-1.5">
-                                    <button type="button" onClick={() => openSetup(c, girl.id)} className="bg-[#241722] border border-[#49303d] text-[10px] font-bold px-2 py-1 rounded-lg text-[#fff5f7]">Edit setup</button>
-                                    <button type="button" onClick={() => handleGirlLine(c.id, girl)} className="bg-[#241722] border border-[#49303d] text-[10px] font-bold px-2 py-1 rounded-lg text-[#fff5f7]">Set line</button>
-                                    {(c.girls || []).length > 1 && (
-                                      <button type="button" onClick={() => handleRemoveGirl(c.id, girl)} className="bg-rose-950/60 border border-rose-800/60 text-[10px] font-bold px-2 py-1 rounded-lg text-rose-200">Remove</button>
-                                    )}
-                                  </div>
+                                  {c.email && <p className="truncate text-[10px] text-[#8f7d87]">{c.email}</p>}
                                 </div>
-                              ))}
+                                <span className={`truncate font-mono text-[11px] ${c.phone_number ? 'text-[#fff5f7]' : 'text-rose-300'}`}>
+                                  {c.phone_number || 'No line'}
+                                </span>
+                                <select
+                                  value={c.plan_type || ''}
+                                  onChange={(e) => handlePlanChange(c.id, e.target.value)}
+                                  className="w-full bg-[#1c131c] border border-[#49303d] rounded-lg px-2 py-1 text-[11px] text-[#fff5f7]"
+                                >
+                                  <option value="">Plan not set</option>
+                                  {PLAN_OPTIONS.map((plan) => (
+                                    <option key={plan.id} value={plan.id}>{plan.label}</option>
+                                  ))}
+                                </select>
+                                <select
+                                  value={status === 'suspended' || status === 'pending' ? status : 'active'}
+                                  onChange={(e) => setStatus(e.target.value)}
+                                  className={`w-full bg-[#1c131c] border rounded-lg px-2 py-1 text-[11px] font-semibold ${
+                                    status === 'suspended'
+                                      ? 'border-rose-800/70 text-rose-300'
+                                      : status === 'pending'
+                                        ? 'border-[#49303d] text-[#f5a9bf]'
+                                        : 'border-emerald-800/60 text-emerald-300'
+                                  }`}
+                                >
+                                  {status === 'pending' && <option value="pending">Pending</option>}
+                                  <option value="active">Active</option>
+                                  <option value="suspended">Suspended</option>
+                                </select>
+                                <select
+                                  value=""
+                                  onChange={(e) => runAction(e.target.value)}
+                                  className="w-full bg-[#1c131c] border border-[#49303d] rounded-lg px-2 py-1 text-[11px] text-[#fff5f7]"
+                                >
+                                  <option value="">Actions</option>
+                                  <option value="setup">Open setup</option>
+                                  <option value="chats">Open chats</option>
+                                  <option value="pin">Change PIN</option>
+                                  <option value="line">Reassign line</option>
+                                </select>
+                              </div>
+                              {multi && (
+                                <div className="mt-1.5 space-y-1 border-t border-[#49303d]/60 pt-1.5">
+                                  {(c.girls || []).map((girl) => (
+                                    <div key={girl.id} className="grid grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)_auto_8.25rem] items-center gap-2 pl-[6.5rem]">
+                                      <div className="min-w-0 flex items-center gap-1.5">
+                                        <p className="truncate text-[11px] text-[#fff5f7]">{girl.model_name || 'Girl'}</p>
+                                        <SetupChips missing={girl.missing || []} ready={Boolean(girl.ready)} />
+                                      </div>
+                                      <span className="truncate font-mono text-[11px] text-[#bfb0b9]">{girl.line_number || 'No line'}</span>
+                                      <span />
+                                      <select
+                                        value=""
+                                        onChange={(e) => {
+                                          const action = e.target.value;
+                                          if (action === 'setup') openSetup(c, girl.id);
+                                          if (action === 'line') handleGirlLine(c.id, girl);
+                                          if (action === 'remove') handleRemoveGirl(c.id, girl);
+                                        }}
+                                        className="w-full bg-[#1c131c] border border-[#49303d] rounded-lg px-2 py-1 text-[11px] text-[#fff5f7]"
+                                      >
+                                        <option value="">Actions</option>
+                                        <option value="setup">Edit setup</option>
+                                        <option value="line">Set line</option>
+                                        {(c.girls || []).length > 1 && <option value="remove">Remove</option>}
+                                      </select>
+                                    </div>
+                                  ))}
+                                </div>
+                              )}
                             </div>
-                          ) : null}
-
-                          {/* 1-Click Action Controls */}
-                          <div className="flex flex-wrap items-center justify-end gap-2 pt-1 border-t border-[#49303d]/50">
-                            <button
-                              type="button"
-                              onClick={() => openSetup(c, (c.girls || [])[0]?.id || '')}
-                              className="bg-[#351e2b] border border-[#ed87a5] text-[#fff5f7] text-[10px] font-bold px-2.5 py-1 rounded-lg"
-                            >
-                              Open setup
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() => onOpenChats(c)}
-                              className="bg-[#241722] border border-[#49303d] text-[#fff5f7] text-[10px] font-bold px-2.5 py-1 rounded-lg"
-                            >
-                              Open chats
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() => handleUpdatePasscode(c.id, c.passcode)}
-                              className="bg-[#241722] hover:border-[#ed87a5] text-[#f5a9bf] border border-[#49303d] text-[10px] font-bold px-2.5 py-1 rounded-lg transition active:scale-95 flex items-center gap-1"
-                              title="Set or Update Account PIN / Password"
-                            >
-                              🔑 PIN: {c.passcode || '••••'}
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() => handleReassignPhone(c.id, c.phone_number)}
-                              className="bg-[#241722] hover:border-[#ed87a5] text-[#fff5f7] border border-[#49303d] text-[10px] font-bold px-2.5 py-1 rounded-lg transition active:scale-95"
-                            >
-                              📱 Reassign Line
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() => handleToggleStatus(c.id, c.status)}
-                              className={`border text-[10px] font-extrabold px-2.5 py-1 rounded-lg transition active:scale-95 ${
-                                isSuspended
-                                  ? 'bg-emerald-950/60 hover:bg-emerald-900 text-emerald-300 border-emerald-700/60'
-                                  : 'bg-rose-950/60 hover:bg-rose-900 text-rose-300 border-rose-800/60'
-                              }`}
-                            >
-                              {isSuspended ? '🟢 Reactivate Account' : '🔴 Suspend Account'}
-                            </button>
-                          </div>
-                        </div>
-                      );
-                    })
+                          );
+                        })}
+                      </div>
+                    </div>
+                  </div>
                 )}
             </div>
           </div>
