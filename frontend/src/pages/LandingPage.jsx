@@ -300,26 +300,28 @@ function SubscriptionCard({ copy, language, onGetStarted }) {
   return (
     <section className="px-5 pb-24 pt-4">
       <div
-        className="relative mx-auto max-w-[380px] rounded-[28px] bg-[#ececee] px-6 pb-6 pt-16 text-[#1c1c1f] shadow-[0_30px_80px_-24px_rgba(0,0,0,0.65)]"
+        className="relative mx-auto max-w-[380px] rounded-[28px] border border-[#e7b4c6] bg-[#120d10] px-6 pb-6 pt-16 text-[#f6f1f3] shadow-[0_30px_80px_-24px_rgba(0,0,0,0.65)]"
         style={{ fontFamily: 'Inter, system-ui, sans-serif' }}
       >
         <div className="absolute left-1/2 top-0 -translate-x-1/2 -translate-y-1/2">
-          <div className="flex h-[74px] w-[68px] items-center justify-center bg-[#e7b4c6] shadow-[0_12px_24px_rgba(231,180,198,0.45)] [clip-path:polygon(50%_0,100%_16%,100%_52%,50%_100%,0_52%,0_16%)]">
-            <ShieldCheck className="mb-1 h-8 w-8 text-[#2a1520]" strokeWidth={2.4} />
+          <div className="flex h-[74px] w-[68px] items-center justify-center bg-[#e7b4c6] [clip-path:polygon(50%_0,100%_16%,100%_52%,50%_100%,0_52%,0_16%)]">
+            <div className="flex h-[66px] w-[60px] items-center justify-center bg-[#120d10] [clip-path:polygon(50%_0,100%_16%,100%_52%,50%_100%,0_52%,0_16%)]">
+              <ShieldCheck className="mb-1 h-7 w-7 text-[#e7b4c6]" strokeWidth={1.75} />
+            </div>
           </div>
         </div>
 
-        <h2 className="text-center text-[28px] font-bold tracking-tight">HablaChat</h2>
+        <h2 className="text-center text-[28px] font-bold tracking-tight text-[#f6f1f3]">HablaChat</h2>
 
         <ul className="mt-6 space-y-3.5">
           {copy.features.map(([feature, means], index) => {
             const Icon = FEATURE_ICONS[index] || Sparkles;
             return (
               <li key={feature} className="flex items-start gap-3">
-                <Icon className="mt-0.5 h-5 w-5 shrink-0 text-[#8b8e96]" strokeWidth={1.75} />
+                <Icon className="mt-0.5 h-5 w-5 shrink-0 text-[#e7b4c6]" strokeWidth={1.75} />
                 <span>
-                  <span className="block text-[15px] font-medium leading-snug text-[#3a3d44]">{feature}</span>
-                  <span className="block text-[13px] leading-snug text-[#7c8088]">{means}</span>
+                  <span className="block text-[15px] font-medium leading-snug text-[#f6f1f3]">{feature}</span>
+                  <span className="block text-[13px] leading-snug text-[#c4b3bc]">{means}</span>
                 </span>
               </li>
             );
@@ -337,16 +339,16 @@ function SubscriptionCard({ copy, language, onGetStarted }) {
                 aria-checked={selected}
                 onClick={() => setPlanId(plan.id)}
                 className={`flex w-full items-center gap-3 rounded-2xl px-4 py-3.5 text-left transition ${
-                  selected ? 'border-2 border-[#e7b4c6] bg-white' : 'border-2 border-transparent bg-[#f4f4f5]'
+                  selected ? 'border border-[#e7b4c6] bg-white/[0.04]' : 'border border-[#e7b4c6]/35 bg-transparent'
                 }`}
               >
-                <span className={`flex h-5 w-5 items-center justify-center rounded-full border ${selected ? 'border-[#e7b4c6]' : 'border-[#c5c6ca]'}`}>
+                <span className={`flex h-5 w-5 items-center justify-center rounded-full border ${selected ? 'border-[#e7b4c6]' : 'border-[#e7b4c6]/50'}`}>
                   {selected && <span className="h-2.5 w-2.5 rounded-full bg-[#e7b4c6]" />}
                 </span>
-                <span className="text-[16px] font-semibold">{plan.price}</span>
-                <span className="text-[15px] text-[#6d7078]">{labels[plan.periodKey]}</span>
+                <span className="text-[16px] font-semibold text-[#f6f1f3]">{plan.price}</span>
+                <span className="text-[15px] text-[#c4b3bc]">{labels[plan.periodKey]}</span>
                 {plan.badge && (
-                  <span className="ml-auto rounded-full bg-[#e7b4c6] px-2.5 py-1 text-[10px] font-bold uppercase tracking-wide text-[#2a1520]">
+                  <span className="ml-auto rounded-full border border-[#e7b4c6] px-2.5 py-1 text-[10px] font-bold uppercase tracking-wide text-[#e7b4c6]">
                     {labels.badge}
                   </span>
                 )}
