@@ -7,6 +7,12 @@ export default {
   theme: {
     extend: {
       colors: {
+        background: '#100a0e',
+        foreground: '#fff5f7',
+        muted: {
+          DEFAULT: '#bfb0b9',
+          foreground: '#bfb0b9',
+        },
         brand: {
           50: '#f0fdf4',
           100: '#dcfce7',

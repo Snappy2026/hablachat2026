@@ -41,6 +41,15 @@
   --hc-rose: #ed87a5;
   --hc-soft: #fff5f7;
   --hc-muted: #bfb0b9;
+  --color-foreground: #fff5f7;
+  --color-background: #100a0e;
+  --dh-accent: #e88baa;
+  --dh-on-accent: #211019;
+}
+
+.hc-cinematic .premium-depth-card {
+  background: linear-gradient(145deg, #5c2840 0%, #12080e 100%) !important;
+  border-color: rgba(232, 139, 170, 0.2) !important;
 }
 
 /* Custom Utilities */
