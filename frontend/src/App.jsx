@@ -1,20 +1,21 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, Suspense, lazy } from 'react';
 import { Eye, EyeOff } from 'lucide-react';
 import Navbar from './components/Navbar';
 import BottomNav from './components/BottomNav';
-import SimulatorModal from './components/SimulatorModal';
-import InstallPrompt from './components/InstallPrompt';
-import QueuePage from './pages/QueuePage';
-import MessagesPage from './pages/MessagesPage';
-import BookingsPage from './pages/BookingsPage';
-import SettingsPage from './pages/SettingsPage';
 import LandingPage from './pages/LandingPage';
-import OnboardingFlow from './pages/OnboardingFlow';
-import PublicChatPage from './pages/PublicChatPage';
-import { getPendingReviews, approveReview, rejectReview, getOnboardingStatus, getWeeklyCharge, loginAccount, verifyStripeSession } from './services/api';
+import { getPendingReviews, approveReview, rejectReview, getWeeklyCharge, loginAccount, verifyStripeSession } from './services/api';
 import { wsService } from './services/websocket';
 
 import { LanguageProvider } from './context/LanguageContext';
+
+const SimulatorModal = lazy(() => import('./components/SimulatorModal'));
+const InstallPrompt = lazy(() => import('./components/InstallPrompt'));
+const QueuePage = lazy(() => import('./pages/QueuePage'));
+const MessagesPage = lazy(() => import('./pages/MessagesPage'));
+const BookingsPage = lazy(() => import('./pages/BookingsPage'));
+const SettingsPage = lazy(() => import('./pages/SettingsPage'));
+const OnboardingFlow = lazy(() => import('./pages/OnboardingFlow'));
+const PublicChatPage = lazy(() => import('./pages/PublicChatPage'));
 
 export default function App() {
   // App view: 'landing' | 'onboarding' | 'dashboard' | 'public_chat'
@@ -78,7 +79,6 @@ export default function App() {
             setActiveTab('settings');
             showToast('✅ Payment verified! Complete your 6-step setup below.');
             setAppView('dashboard');
-            initDashboard();
             return;
           }
         } catch (err) {
@@ -89,7 +89,6 @@ export default function App() {
       if (isAuth && (savedView === 'dashboard' || viewParam === 'dashboard' || viewParam === '1')) {
         if (tabParam === 'settings') setActiveTab('settings');
         setAppView('dashboard');
-        initDashboard();
       } else if (viewParam === 'onboarding') {
         setAppView('onboarding');
       }
@@ -98,14 +97,14 @@ export default function App() {
     }
   };
 
-  const initDashboard = () => {
-    fetchReviews();
+  // Manage dashboard WebSocket & visibility-aware polling cleanly (no leaked intervals)
+  useEffect(() => {
+    if (appView !== 'dashboard') return;
 
-    // Connect WebSocket
+    fetchReviews();
     wsService.connect();
 
-    // Subscribe to events
-    wsService.subscribe((msg) => {
+    const unsubscribe = wsService.subscribe((msg) => {
       if (msg.event === 'CONNECTED') {
         setIsConnected(true);
       } else if (msg.event === 'DISCONNECTED') {
@@ -118,12 +117,23 @@ export default function App() {
       }
     });
 
-    // Auto-poll review queue every 5 seconds
     const interval = setInterval(() => {
-      fetchReviews();
-    }, 5000);
-    return () => clearInterval(interval);
-  };
+      if (!document.hidden) {
+        fetchReviews();
+      }
+    }, 8000);
+
+    const onVisibility = () => {
+      if (!document.hidden) fetchReviews();
+    };
+    document.addEventListener('visibilitychange', onVisibility);
+
+    return () => {
+      clearInterval(interval);
+      document.removeEventListener('visibilitychange', onVisibility);
+      if (typeof unsubscribe === 'function') unsubscribe();
+    };
+  }, [appView]);
 
   const fetchReviews = async () => {
     try {
@@ -171,9 +181,6 @@ export default function App() {
     }
     localStorage.setItem('app_view', view);
     setAppView(view);
-    if (view === 'dashboard') {
-      initDashboard();
-    }
   };
 
   const handlePinSubmit = async (e) => {
@@ -199,9 +206,6 @@ export default function App() {
       setPinError('');
       const targetView = pendingView || 'dashboard';
       setAppView(targetView);
-      if (targetView === 'dashboard') {
-        initDashboard();
-      }
     } catch (err) {
       // Fallback check for locally customized Master Passcode if offline
       const savedMasterPasscode = localStorage.getItem('master_admin_passcode');
@@ -213,7 +217,6 @@ export default function App() {
         setPinInput('');
         setPinError('');
         setAppView('dashboard');
-        initDashboard();
       } else {
         const msg = err.response?.data?.detail || 'Incorrect email or password/PIN.';
         setPinError(msg);
@@ -362,18 +365,30 @@ export default function App() {
     );
   }
 
+  const routeFallback = (
+    <div className="min-h-[40vh] flex items-center justify-center text-xs text-[#bfb0b9]">
+      Loading…
+    </div>
+  );
+
   // ─── Direct AI Web Chat ───
   if (appView === 'public_chat') {
-    return <PublicChatPage modelName={chatModelName} />;
+    return (
+      <Suspense fallback={routeFallback}>
+        <PublicChatPage modelName={chatModelName} />
+      </Suspense>
+    );
   }
 
   // ─── Onboarding Flow ───
   if (appView === 'onboarding') {
     return (
-      <OnboardingFlow
-        onComplete={handleOnboardingComplete}
-        onBack={() => switchView('landing')}
-      />
+      <Suspense fallback={routeFallback}>
+        <OnboardingFlow
+          onComplete={handleOnboardingComplete}
+          onBack={() => switchView('landing')}
+        />
+      </Suspense>
     );
   }
 
@@ -399,17 +414,19 @@ export default function App() {
 
       {/* Main Page Content */}
       <main className="flex-1 p-4 overflow-y-auto">
-        {activeTab === 'queue' && (
-          <QueuePage
-            reviews={reviews}
-            onApprove={handleApprove}
-            onReject={handleReject}
-            onOpenSimulator={() => setIsSimulatorOpen(true)}
-          />
-        )}
-        {activeTab === 'messages' && <MessagesPage />}
-        {activeTab === 'bookings' && <BookingsPage />}
-        {activeTab === 'settings' && <SettingsPage />}
+        <Suspense fallback={routeFallback}>
+          {activeTab === 'queue' && (
+            <QueuePage
+              reviews={reviews}
+              onApprove={handleApprove}
+              onReject={handleReject}
+              onOpenSimulator={() => setIsSimulatorOpen(true)}
+            />
+          )}
+          {activeTab === 'messages' && <MessagesPage />}
+          {activeTab === 'bookings' && <BookingsPage />}
+          {activeTab === 'settings' && <SettingsPage />}
+        </Suspense>
       </main>
 
       {/* Mobile Bottom Navigation Bar */}
@@ -420,17 +437,23 @@ export default function App() {
       />
 
       {/* Interactive Simulator Modal */}
-      <SimulatorModal
-        isOpen={isSimulatorOpen}
-        onClose={() => setIsSimulatorOpen(false)}
-        onSuccess={() => fetchReviews()}
-      />
+      <Suspense fallback={null}>
+        {isSimulatorOpen && (
+          <SimulatorModal
+            isOpen={isSimulatorOpen}
+            onClose={() => setIsSimulatorOpen(false)}
+            onSuccess={() => fetchReviews()}
+          />
+        )}
 
-      {/* PWA Mobile Installation Guide Modal */}
-      <InstallPrompt
-        isOpen={isInstallOpen}
-        onClose={() => setIsInstallOpen(false)}
-      />
+        {/* PWA Mobile Installation Guide Modal */}
+        {isInstallOpen && (
+          <InstallPrompt
+            isOpen={isInstallOpen}
+            onClose={() => setIsInstallOpen(false)}
+          />
+        )}
+      </Suspense>
     </div>
   );
 }
