@@ -128,7 +128,8 @@ def complete_onboarding(payload: OnboardingCompleteRequest, db: DBSession = Depe
         client.photo_urls = json.dumps(payload.photo_urls)
 
     if payload.phone_number:
-        client.phone_number = payload.phone_number
+        from app.phones import assert_number_available
+        client.phone_number = assert_number_available(db, payload.phone_number, client.id)
         client.twilio_number_sid = payload.twilio_number_sid
         client.country_code = payload.country_code
 
@@ -168,7 +169,7 @@ def get_all_clients(db: DBSession = Depends(get_db)):
             "id": c.id,
             "model_name": c.model_name,
             "email": c.email,
-            "phone_number": c.phone_number or "+447562859247",
+            "phone_number": c.phone_number or "",
             "status": c.status,
             "onboarded_at": c.onboarded_at.isoformat() if c.onboarded_at else "Pending Payment",
             "created_at": c.created_at.isoformat() if c.created_at else None,
@@ -193,13 +194,18 @@ def update_client_status(client_id: int, payload: dict, db: DBSession = Depends(
 @router.post("/clients/{client_id}/phone")
 def update_client_phone(client_id: int, payload: dict, db: DBSession = Depends(get_db)):
     """Master Admin: Reassign or update Telnyx line for a model."""
-    new_phone = payload.get("phone_number")
+    new_phone = (payload.get("phone_number") or "").strip()
     client = db.query(Client).filter(Client.id == client_id).first()
     if not client:
         raise HTTPException(status_code=404, detail="Client not found.")
-    client.phone_number = new_phone
+    if not new_phone:
+        client.phone_number = None
+        db.commit()
+        return {"status": "ok", "client_id": client_id, "new_phone": ""}
+    from app.phones import assert_number_available
+    client.phone_number = assert_number_available(db, new_phone, client.id)
     db.commit()
-    return {"status": "ok", "client_id": client_id, "new_phone": new_phone}
+    return {"status": "ok", "client_id": client_id, "new_phone": client.phone_number}
 
 
 @router.post("/clients/{client_id}/passcode")

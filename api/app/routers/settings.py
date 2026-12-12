@@ -10,6 +10,7 @@ from sqlalchemy.orm import Session as DBSession
 from app.auth import require_auth
 from app.database import get_db
 from app.models import BotSetting, Client
+from app.phones import assert_account_lines
 from app.schemas import SettingsOut, SettingsUpdate
 from app.config import settings as env_settings
 from app.services.claude_engine import DEFAULT_SYSTEM_PROMPT
@@ -290,6 +291,16 @@ def save_agency_profile(payload: dict, db: DBSession = Depends(get_db)):
         if len(profiles) >= 5:
             raise HTTPException(status_code=400, detail="Maximum 5 girl profiles allowed on Agency (2-5 Girls) plan.")
         profiles.append(new_profile)
+
+    owner = (
+        db.query(Client).filter(Client.onboarded_at.isnot(None)).order_by(Client.id.asc()).first()
+        or db.query(Client).filter(Client.phone_number.isnot(None)).order_by(Client.id.asc()).first()
+    )
+    assert_account_lines(
+        db,
+        [p.get("line_number") for p in profiles],
+        owner.id if owner else None,
+    )
 
     set_db_setting(db, "agency_profiles_json", json.dumps(profiles))
 

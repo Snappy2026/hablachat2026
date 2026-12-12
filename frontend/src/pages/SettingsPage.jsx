@@ -80,7 +80,7 @@ export default function SettingsPage() {
       fetchClients();
       alert(`Reassigned line for account #${clientId} to: ${newPhone.trim()}`);
     } catch (err) {
-      alert('Error reassigning phone: ' + err.message);
+      alert(err.response?.data?.detail || err.message || 'Error reassigning phone');
     }
   };
 
@@ -614,7 +614,7 @@ export default function SettingsPage() {
                           <div className="flex items-start justify-between gap-2">
                             <div>
                               <p className="font-bold text-[#fff5f7]">{c.model_name || 'Anna Model'}</p>
-                              <p className="text-[11px] text-[#bfb0b9] font-mono">{c.email} • {c.phone_number}</p>
+                              <p className="text-[11px] text-[#bfb0b9] font-mono">{c.email} • {c.phone_number || 'No line'}</p>
                             </div>
                             <span className={`text-[10px] font-extrabold px-2.5 py-0.5 rounded-full border ${
                               isSuspended
