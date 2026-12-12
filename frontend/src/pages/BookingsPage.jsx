@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { Calendar } from 'lucide-react';
-import { deleteBooking, getBookings } from '../services/api';
+import { deleteBooking, getBookings, updateBookingStatus } from '../services/api';
 import BookingCard from '../components/BookingCard';
 import { useLanguage } from '../context/LanguageContext';
 
@@ -120,6 +120,14 @@ export default function BookingsPage({ onOpenChat }) {
     }
   };
 
+  const handleConfirm = async (bookingId) => {
+    await updateBookingStatus(bookingId, 'confirmed');
+    setBookings((prev) => prev.map((booking) => (
+      booking.id === bookingId ? { ...booking, status: 'confirmed' } : booking
+    )));
+    setOpenMenuId(null);
+  };
+
   const handleDelete = async (bookingId) => {
     await deleteBooking(bookingId);
     setBookings((prev) => prev.filter((booking) => booking.id !== bookingId));
@@ -220,6 +228,7 @@ export default function BookingsPage({ onOpenChat }) {
                     onToggleMenu={() => setOpenMenuId((current) => (current === booking.id ? null : booking.id))}
                     onCloseMenu={() => setOpenMenuId(null)}
                     onOpenChat={onOpenChat}
+                    onConfirm={handleConfirm}
                     onDelete={handleDelete}
                   />
                 ))}

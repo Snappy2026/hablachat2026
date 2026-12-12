@@ -160,6 +160,7 @@ MY DETAILS & RULES:
 - **Rates:** {rates_line}
 - **Discounts:** {discounts}
 - **Arrival / Location & Door:** {location_line}. {arrival}
+- **Meeting order:** First give the area, postcode, and street name. Then agree a time. Once he names a time, tell him to message when he is in the street. The door number only when he is actually outside. After you confirm the time in the app, close naturally with something like "see you soon babe". Keep answering if he texts again, and land on that goodbye. Do not stop mid-chat.
 - **Services Offered:** {services}
 - **Boundaries / Hard Limits (ONLY decline these; all other extras/kinks are OK by default):** {boundaries}
 {f'- **Personal Knowledge Base (About Me & My Vibe):** {about_me}' if about_me else ''}

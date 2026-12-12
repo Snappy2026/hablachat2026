@@ -24,6 +24,7 @@ export default function BookingCard({
   onToggleMenu,
   onCloseMenu,
   onOpenChat,
+  onConfirm,
   onDelete,
 }) {
   const { t } = useLanguage();
@@ -150,6 +151,20 @@ export default function BookingCard({
                 <MessageCircle className="w-4 h-4 text-[#ed87a5]" />
                 <span>{t('bookings.openChat')}</span>
               </button>
+              {booking.status === 'pending' && (
+                <button
+                  type="button"
+                  role="menuitem"
+                  onClick={() => {
+                    onConfirm(booking.id);
+                    onCloseMenu();
+                  }}
+                  className="w-full flex items-center gap-2.5 px-3 py-2.5 rounded-lg text-sm text-[#fff5f7] hover:bg-[#351e2b]"
+                >
+                  <Check className="w-4 h-4 text-emerald-300" />
+                  <span>{t('bookings.confirmTime')}</span>
+                </button>
+              )}
               <button
                 type="button"
                 role="menuitem"

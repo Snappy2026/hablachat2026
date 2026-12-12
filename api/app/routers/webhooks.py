@@ -23,6 +23,37 @@ def get_setting(db: DBSession, key: str, default: str) -> str:
     setting = db.query(BotSetting).filter(BotSetting.key == key).first()
     return setting.value if setting else default
 
+_TIME_RE = re.compile(
+    r"\b\d{1,2}(:\d{2})?\s*(am|pm)\b|\b\d{1,2}\s*(am|pm)\b|\bin\s+\d{1,3}\s*mins?\b",
+    re.I,
+)
+_STRONG_CONFIRM = (
+    "i'll be there", "ill be there", "i will be there",
+    "i'll come", "ill come", "i will come",
+    "i'm coming", "im coming", "on my way",
+    "that time works", "that works", "works for me",
+    "see you then", "be there at", "coming at",
+)
+_SOFT_CONFIRM = {
+    "yes", "yeah", "yep", "ok", "okay", "perfect", "confirmed",
+    "sounds good", "yes babe", "ok babe", "yeah babe",
+}
+_UNREAL_TIMES = {"", "unspecified", "tbd", "short notice / in 15-20 mins"}
+
+
+def _time_is_real(value: str) -> bool:
+    return (value or "").strip().lower() not in _UNREAL_TIMES
+
+
+def _client_confirmed_time(message: str, prior_time_saved: bool) -> bool:
+    """True only when he agrees the time he will actually be there, not when he first shows interest."""
+    lower = (message or "").lower().strip()
+    has_time = bool(_TIME_RE.search(lower))
+    if any(phrase in lower for phrase in _STRONG_CONFIRM) and (has_time or prior_time_saved):
+        return True
+    soft = re.sub(r"[^a-z\s']", "", lower).strip()
+    return soft in _SOFT_CONFIRM and prior_time_saved
+
 async def process_inbound_message(
     db: DBSession,
     phone_number: str,
@@ -72,6 +103,10 @@ async def process_inbound_message(
     db.add(client_msg)
     db.commit()
     db.refresh(client_msg)
+
+    # Our own booking text to the model must not be treated as a client message.
+    if message_body.startswith("HablaChat booking:"):
+        return {"status": "ignored", "reason": "own_alert"}
 
     # 2b. Detect SMS Verification / OTP Codes — never auto-reply with AI
     otp_keywords = (
@@ -175,6 +210,14 @@ async def process_inbound_message(
         except Exception:
             pass
 
+    # She confirmed this time in the app. Keep replying, just shorter, because the time is already agreed.
+    model_confirmed = (
+        db.query(Booking)
+        .filter(Booking.session_id == session_obj.id, Booking.status == "confirmed")
+        .first()
+        is not None
+    )
+
     # 4. Venice AI Analysis
     analysis = claude_engine.analyze_message(
         message_body=message_body,
@@ -184,7 +227,8 @@ async def process_inbound_message(
         tone=tone_setting,
         signature=signature_setting,
         has_photos=bool(photo_urls),
-        channel=channel
+        channel=channel,
+        winding_down=model_confirmed,
     )
 
     client_msg.intent = analysis.intent
@@ -317,11 +361,9 @@ async def process_inbound_message(
                 .first()
             )
             should_alert = False
+            prior_time_saved = False
             if existing_booking:
-                changed = (
-                    existing_booking.booking_time != new_time
-                    or existing_booking.duration_minutes != new_dur
-                )
+                prior_time_saved = _time_is_real(existing_booking.booking_time)
                 if eb.client_name:
                     existing_booking.client_name = eb.client_name
                 if eb.requested_date:
@@ -330,11 +372,10 @@ async def process_inbound_message(
                     existing_booking.booking_time = new_time
                 if eb.duration_minutes:
                     existing_booking.duration_minutes = new_dur
-                if eb.notes:
+                if eb.notes and "model_alerted" not in (existing_booking.notes or ""):
                     existing_booking.notes = eb.notes
                 db.commit()
                 booking = existing_booking
-                should_alert = changed and existing_booking.booking_time.lower() not in ("unspecified", "tbd")
             else:
                 booking = Booking(
                     session_id=session_obj.id,
@@ -351,7 +392,16 @@ async def process_inbound_message(
                 db.add(booking)
                 db.commit()
                 db.refresh(booking)
-                should_alert = True
+
+            already_alerted = "model_alerted" in (booking.notes or "")
+            should_alert = (
+                _time_is_real(booking.booking_time)
+                and _client_confirmed_time(message_body, prior_time_saved)
+                and not already_alerted
+            )
+            if should_alert:
+                booking.notes = f"{(booking.notes or '').strip()} | model_alerted".strip(" |")
+                db.commit()
 
             await ws_manager.broadcast("BOOKING_CREATED", {
                 "booking_id": booking.id,
@@ -361,12 +411,13 @@ async def process_inbound_message(
                 "booking_time": booking.booking_time
             })
 
-            # Send instant SMS alert to the girl's real phone if configured
+            # Text the model's own phone only after he confirms the time.
+            # This never stops replies to the client; the chat stays open.
             alert_phone = (profile_alert_phone or get_setting(db, "alert_phone", "") or os.getenv("ALERT_PHONE_NUMBER", "")).strip()
             if should_alert and alert_phone and alert_phone.replace(" ", "") != session_obj.phone_number.replace(" ", ""):
                 girl_tag = f" for {matched_girl_name}" if matched_girl_name else ""
                 alert_text = (
-                    f"📅 New Booking Alert{girl_tag}!\n"
+                    f"HablaChat booking:{girl_tag}\n"
                     f"Client: {session_obj.phone_number} ({session_obj.channel.upper()})\n"
                     f"Time: {booking.booking_date} @ {booking.booking_time}\n"
                     f"Duration: {booking.duration_minutes} mins"

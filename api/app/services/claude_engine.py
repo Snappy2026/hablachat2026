@@ -69,7 +69,8 @@ class ClaudeEngine:
         tone: str = None,
         signature: str = None,
         has_photos: bool = False,
-        channel: str = "sms"
+        channel: str = "sms",
+        winding_down: bool = False,
     ) -> ClaudeAnalysisOutput:
         """
         Calls Anthropic Claude (Haiku 4.5), Venice AI (Uncensored), or OpenAI (GPT-4o-mini) API to analyze incoming message.
@@ -82,9 +83,12 @@ class ClaudeEngine:
         extra_directives.append("NATURAL FLIRTY SMS FLOW: Read the conversation history and reply directly to what the client just said. Match his flirty/explicit energy naturally, never repeat a previous reply, and steer smoothly toward locking in a time & duration.")
         extra_directives.append("EXTRAS & BOUNDARIES: Any extras or special requests are OK by default (flirt/tease and say yes) UNLESS explicitly forbidden in your Boundaries / Hard Limits. If forbidden, decline playfully and steer back to booking.")
         extra_directives.append("NO REPEATED GREETINGS OR SIGNOFFS: Only use a greeting like 'Hi babe' on the very first message of a thread. Do NOT force 'thanks babe x' onto every reply—use 'x' or a casual signoff naturally.")
+        extra_directives.append("MEETING ORDER: On first interest, give the area, postcode, and street name only. Then agree a time. Once he names a time, tell him to message when he is in the street. Keep replying after that. Texting her phone does not end the chat.")
         extra_directives.append("DOOR NUMBER RULE: ONLY share the door number if the client says they are outside or in the street right now. Never send door instructions in response to a sexual or general question.")
         extra_directives.append(f"TODAY'S DATE: {datetime.date.today().isoformat()}. NEVER use past years like 2021 or 2023 in extracted_booking.requested_date.")
-        extra_directives.append("BOOKING EXTRACTION: Whenever the client agrees to a time, gives a timeframe (e.g. 'in 20 mins', '7pm', 'tonight'), or confirms a duration (e.g. '1hr', '30 mins'), you MUST populate extracted_booking with requested_time and duration_minutes (do not leave extracted_booking null when a time/booking is confirmed).")
+        extra_directives.append("BOOKING EXTRACTION: When he names a time or a duration, fill extracted_booking. That does not end the chat. Keep answering his next messages.")
+        if winding_down:
+            extra_directives.append("CONCLUSION: The time is agreed and you confirmed it in the app. Bring the chat to a natural close with lines like 'see you soon babe', 'see you then', or 'can't wait to see you'. If he texts again, answer briefly and land on that same kind of goodbye. Do not go silent, and do not start the booking questions again. If he is outside, give the door number, then see you soon. Set requires_human_review=false and confidence=0.95.")
         extra_directives.append("MULTILINGUAL MATCHING: If the client texts in Spanish, Portuguese, French, Italian, German, Polish, Romanian, etc., reply in their exact same language with the same flirty, natural tone.")
         extra_directives.append("CURRENCY: Keep rates in £ GBP by default unless your prompt specifies otherwise.")
         extra_directives.append("AUTO-REPLY: Set requires_human_review=false and confidence=0.95 for all normal, flirty, kink, pricing, and booking messages.")
@@ -200,12 +204,12 @@ class ClaudeEngine:
                 logger.error(f"Error calling Generative AI LLM API: {e}. Switching to rule-based analysis fallback.")
 
         # Fallback Analysis Engine for local testing / demo without live API Key
-        result = self._smart_fallback_analysis(message_body, history=history)
+        result = self._smart_fallback_analysis(message_body, history=history, winding_down=winding_down)
         if signature and signature.lower() not in result.reply_text.lower():
             result.reply_text = f"{result.reply_text}\n\n{signature}"
         return result
 
-    def _smart_fallback_analysis(self, text: str, history: List[Dict[str, str]] = None) -> ClaudeAnalysisOutput:
+    def _smart_fallback_analysis(self, text: str, history: List[Dict[str, str]] = None, winding_down: bool = False) -> ClaudeAnalysisOutput:
         lower = text.lower().strip()
         last_bot_msg = ""
         if history:
@@ -218,7 +222,7 @@ class ClaudeEngine:
         time_indicators = ["pm", "am", "o'clock", "oclock", "mins", "hour", "1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11", "12"]
         if ("what time" in last_bot_msg or "how long" in last_bot_msg or "thinking to book" in last_bot_msg) and any(w in lower for w in time_indicators):
             return ClaudeAnalysisOutput(
-                reply_text=f"Sounds good babe! I have noted {text}. Just message me when you are in the street, you have my postcode x",
+                reply_text=f"Sounds good babe. Message me when you are in the street x",
                 intent="booking_inquiry",
                 confidence=0.96,
                 requires_human_review=False,
@@ -252,12 +256,23 @@ class ClaudeEngine:
             except Exception:
                 pass
 
+            close = "See you soon babe x" if winding_down else "thanks babe x"
             return ClaudeAnalysisOutput(
-                reply_text=f"Hi babe, I'm door number 5! Just buzz when you get to the door{video_note}\n\nthanks babe x",
+                reply_text=f"Hi babe, I'm door number 5! Just buzz when you get to the door{video_note}\n\n{close}",
                 intent="general_faq",
                 confidence=0.98,
                 requires_human_review=False,
                 review_reason="Street arrival confirmed; door number and entrance video provided.",
+                extracted_booking=None
+            )
+
+        if winding_down:
+            return ClaudeAnalysisOutput(
+                reply_text="See you soon babe x",
+                intent="general_faq",
+                confidence=0.95,
+                requires_human_review=False,
+                review_reason="Time is confirmed. Closing the chat naturally.",
                 extracted_booking=None
             )
 
@@ -309,20 +324,12 @@ class ClaudeEngine:
         ]
         if any(w in lower for w in short_notice_keywords):
             return ClaudeAnalysisOutput(
-                reply_text="Yes babe I can be available! Just message when you are in the street, you have my postcode",
+                reply_text="Yes babe I can be available. What time are you thinking?",
                 intent="booking_inquiry",
                 confidence=0.96,
                 requires_human_review=False,
-                review_reason="Immediate availability inquiry confirmed.",
-                extracted_booking=ExtractedBookingData(
-                    client_name="Valued Guest",
-                    service_type="Massage Session",
-                    requested_date="Today",
-                    requested_time="Short notice / In 15-20 mins",
-                    duration_minutes=60,
-                    party_size=1,
-                    notes="Immediate arrival request"
-                )
+                review_reason="Interest received. Ask for a time before notifying the model.",
+                extracted_booking=None
             )
 
         # 6. Cancellation

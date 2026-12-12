@@ -47,6 +47,7 @@
     "upcoming": "Upcoming",
     "minutes": "{count} min",
     "openChat": "Open chat",
+    "confirmTime": "Confirm time",
     "delete": "Delete",
     "deleteConfirm": "Delete this booking?",
     "deleteFailed": "Couldn't delete this booking.",
