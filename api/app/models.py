@@ -15,6 +15,7 @@ class Session(Base):
     created_at = Column(DateTime, default=datetime.datetime.utcnow)
     owner_client_id = Column(Integer, nullable=True, index=True)
     owner_line = Column(String(50), nullable=True)
+    safety_report = Column(Text, nullable=True)
 
     messages = relationship("Message", back_populates="session", cascade="all, delete-orphan")
     bookings = relationship("Booking", back_populates="session", cascade="all, delete-orphan")

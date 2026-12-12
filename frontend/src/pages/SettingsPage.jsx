@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { Sliders, Sparkles, Key, CheckCircle, AlertCircle, Save, MessageSquare, Tag, Smartphone } from 'lucide-react';
-import { getSettings, updateSettings, getReplyPatterns, createReplyPattern, deleteReplyPattern, getOnboardingStatus, getAllClients, updateClientStatus, updateClientPhone, updateClientPasscode, updateClientPlan, updateClientGirlLine, deleteClientProfile, getWeeklyCharge, updateWeeklyCharge, getTrialLink, rotateTrialLink, getAffiliates, createAffiliate, deleteAffiliate } from '../services/api';
+import { getSettings, updateSettings, getReplyPatterns, createReplyPattern, deleteReplyPattern, getOnboardingStatus, getAllClients, updateClientStatus, updateClientPhone, updateClientPasscode, updateClientPlan, updateClientGirlLine, deleteClientProfile, getWeeklyCharge, updateWeeklyCharge, getTrialLink, rotateTrialLink, getAffiliates, createAffiliate, deleteAffiliate, getVivastreetStatus, connectVivastreet } from '../services/api';
 
 import { useLanguage } from '../context/LanguageContext';
 import ReplyWizard from '../components/ReplyWizard';
@@ -63,6 +63,7 @@ export default function SettingsPage({ onOpenChats = () => {} }) {
   const [affiliates, setAffiliates] = useState([]);
   const [affiliateName, setAffiliateName] = useState('');
   const [copiedRef, setCopiedRef] = useState('');
+  const [viva, setViva] = useState({ connected: false, detail: 'Not signed in' });
 
   useEffect(() => {
     fetchSettings();
@@ -81,6 +82,24 @@ export default function SettingsPage({ onOpenChats = () => {} }) {
     if (!isMasterAdmin) return;
     getTrialLink().then((data) => setTrialUrl(data?.url || '')).catch(() => setTrialUrl(''));
     getAffiliates().then((rows) => setAffiliates(Array.isArray(rows) ? rows : [])).catch(() => setAffiliates([]));
+  }, [isMasterAdmin]);
+
+  useEffect(() => {
+    if (!isMasterAdmin) return undefined;
+    let stop = false;
+    const pull = () => {
+      getVivastreetStatus()
+        .then((data) => {
+          if (!stop) setViva({ connected: Boolean(data?.connected), detail: data?.detail || 'Not signed in' });
+        })
+        .catch(() => {});
+    };
+    pull();
+    const timer = setInterval(pull, 4000);
+    return () => {
+      stop = true;
+      clearInterval(timer);
+    };
   }, [isMasterAdmin]);
 
   const fetchClients = async () => {
@@ -344,6 +363,35 @@ export default function SettingsPage({ onOpenChats = () => {} }) {
       {/* 👑 MASTER ADMIN EXCLUSIVE CONTROLS */}
       {isMasterAdmin && (
         <div className="space-y-4">
+          <div className="rounded-2xl border border-[#49303d] bg-[#1c131c]/90 p-3.5 space-y-2">
+            <div className="flex items-center gap-2.5">
+              <img src="/client-verifications.png" alt="" className="h-14 w-auto" />
+              <h3 className="hc-serif font-semibold text-sm text-[#fff5f7]">Client Verifications</h3>
+            </div>
+            <p className="text-[11px] text-[#bfb0b9]">
+              Sign in once. After that, each new number is searched on My Ads and the report shows on the chat.
+            </p>
+            <div className="flex items-center justify-between gap-2">
+              <p className={`text-[11px] font-semibold ${viva.connected ? 'text-emerald-300' : 'text-[#f5a9bf]'}`}>
+                {viva.detail || 'Not signed in'}
+              </p>
+              <button
+                type="button"
+                onClick={async () => {
+                  try {
+                    const data = await connectVivastreet();
+                    setViva({ connected: Boolean(data?.connected), detail: data?.detail || 'Waiting for you to sign in' });
+                  } catch {
+                    setViva({ connected: false, detail: 'Could not open Vivastreet' });
+                  }
+                }}
+                className="hc-primary text-[11px] font-bold px-3 py-1.5 rounded-lg flex-shrink-0"
+              >
+                {viva.connected ? 'Signed in' : 'Sign in once'}
+              </button>
+            </div>
+          </div>
+
           {/* Master Admin Passcode Security Settings */}
           <div className="glass-card p-4 rounded-2xl border border-rose-800/60 bg-rose-950/20 space-y-3">
             <h3 className="font-bold text-sm text-rose-300 flex items-center gap-1.5">

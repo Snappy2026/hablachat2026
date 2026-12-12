@@ -77,6 +77,16 @@ export const rejectReview = async (reviewId) => {
   return response.data;
 };
 
+export const getVivastreetStatus = async () => {
+  const response = await api.get('/settings/vivastreet');
+  return response.data;
+};
+
+export const connectVivastreet = async () => {
+  const response = await api.post('/settings/vivastreet/connect');
+  return response.data;
+};
+
 export const getSessions = async (clientId = null) => {
   const response = await api.get('/sessions', {
     params: clientId ? { client_id: clientId } : {},

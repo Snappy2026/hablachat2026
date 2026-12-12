@@ -384,6 +384,10 @@ function SiteFooter({ copy, onGetStarted, onOpenAdmin }) {
           <div className="min-w-0 max-w-md">
             <BrandLogo className="h-14" />
             <p className="mt-1 text-sm text-[#b7a6af]">{copy.footerTag}</p>
+            <div className="mt-4 flex items-center gap-2.5">
+              <img src="/client-verifications.png" alt="" className="h-11 w-auto" />
+              <span className="text-sm text-[#f6f1f3]">Client Verifications</span>
+            </div>
             <a href={`mailto:${CONTACT_EMAIL}`} className="mt-3 block text-[11px] text-[#c4b3bc] hover:text-[#e7b4c6] sm:text-xs">
               {CONTACT_EMAIL}
             </a>
@@ -497,6 +501,10 @@ export default function LandingPage({ onGetStarted, onOpenAdmin = () => {} }) {
           >
             {c.cta} <span aria-hidden="true">→</span>
           </button>
+          <div className="mt-8 flex items-center justify-center gap-3 sm:justify-start" style={{ fontFamily: 'Inter, system-ui, sans-serif' }}>
+            <img src="/client-verifications.png" alt="" className="h-14 w-auto" />
+            <span className="text-sm font-medium text-[#f6f1f3]">Client Verifications</span>
+          </div>
         </div>
       </section>
 

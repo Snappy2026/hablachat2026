@@ -738,3 +738,27 @@ Return ONLY valid JSON with these keys (omit or null any field not mentioned):
     if len(nums) >= 2:
         extracted["rate_60"] = f"£{nums[1]}"
     return {"status": "ok", "extracted": extracted}
+
+
+@router.get("/vivastreet")
+def vivastreet_status(user: dict = Depends(require_auth)):
+    """Whether a Vivastreet login is saved for number checks."""
+    if user.get("role") != "master_admin":
+        raise HTTPException(status_code=403, detail="Master admin only")
+    from app.vivastreet_check import session_saved, status
+
+    data = status()
+    if session_saved() and data.get("detail") in ("Not signed in", "Signed in"):
+        data["connected"] = True
+        data["detail"] = "Signed in"
+    return data
+
+
+@router.post("/vivastreet/connect")
+def vivastreet_connect(user: dict = Depends(require_auth)):
+    """Open Vivastreet once so the saved login can check numbers on its own."""
+    if user.get("role") != "master_admin":
+        raise HTTPException(status_code=403, detail="Master admin only")
+    from app.vivastreet_check import start_connect
+
+    return start_connect()

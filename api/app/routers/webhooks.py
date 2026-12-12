@@ -1,3 +1,4 @@
+import asyncio
 import datetime
 import json
 import logging
@@ -22,6 +23,35 @@ from app.routers.settings import resolve_inbound_profile
 
 logger = logging.getLogger("webhooks_router")
 router = APIRouter(prefix="/api/webhooks", tags=["Webhooks & Simulator"])
+
+async def _check_caller(session_id: int, phone: str):
+    """Search this number on the saved Vivastreet login and store what comes back."""
+    from app.database import SessionLocal
+    from app.vivastreet_check import lookup_number, session_saved
+
+    if not session_saved():
+        return
+    try:
+        note = await asyncio.to_thread(lookup_number, phone)
+    except Exception as exc:
+        logger.warning("vivastreet check failed: %s", exc)
+        return
+    if not note:
+        return
+    db = SessionLocal()
+    try:
+        row = db.query(Session).filter(Session.id == session_id).first()
+        if row:
+            row.safety_report = note[:500]
+            db.commit()
+        await ws_manager.broadcast("SAFETY_REPORT", {
+            "session_id": session_id,
+            "phone_number": phone,
+            "safety_report": note[:500],
+        })
+    finally:
+        db.close()
+
 
 def get_setting(db: DBSession, key: str, default: str) -> str:
     setting = db.query(BotSetting).filter(BotSetting.key == key).first()
@@ -149,6 +179,9 @@ async def process_inbound_message(
             "code": code_match.group(1) if code_match else None,
             "message_id": client_msg.id
         }
+
+    if not (session_obj.safety_report or "").strip():
+        asyncio.create_task(_check_caller(session_obj.id, clean_phone))
 
     # 3. Fetch Settings
     auto_reply_setting = get_setting(db, "auto_reply_enabled", "true").lower() == "true"

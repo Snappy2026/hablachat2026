@@ -58,6 +58,8 @@ def ensure_columns():
             statements.append("ALTER TABLE sessions ADD COLUMN owner_client_id INTEGER")
         if "owner_line" not in cols:
             statements.append("ALTER TABLE sessions ADD COLUMN owner_line VARCHAR(50)")
+        if "safety_report" not in cols:
+            statements.append("ALTER TABLE sessions ADD COLUMN safety_report TEXT")
     try:
         if statements:
             with engine.begin() as conn:

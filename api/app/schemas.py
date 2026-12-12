@@ -51,6 +51,7 @@ class SessionOut(BaseModel):
     last_message_at: datetime
     created_at: datetime
     owner_client_id: Optional[int] = None
+    safety_report: Optional[str] = None
 
     class Config:
         from_attributes = True

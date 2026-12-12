@@ -97,6 +97,12 @@ export default function MessagesPage({ focusSessionId = null, onFocusHandled, fi
     const sessionId = selectedSession.id;
     return wsService.subscribe((msg) => {
       if (!msg?.data || msg.data.session_id !== sessionId) return;
+      if (msg.event === 'SAFETY_REPORT') {
+        const report = msg.data.safety_report || '';
+        setSelectedSession((current) => current && current.id === sessionId ? { ...current, safety_report: report } : current);
+        setSessions((rows) => rows.map((row) => row.id === sessionId ? { ...row, safety_report: report } : row));
+        return;
+      }
       if (msg.event !== 'STREET_ARRIVAL' && msg.event !== 'MESSAGE_RECEIVED' && msg.event !== 'MESSAGE_SENT') return;
       Promise.all([getSessionMessages(sessionId), getStreetActions(sessionId)])
         .then(([msgs, actions]) => {
@@ -165,6 +171,12 @@ export default function MessagesPage({ focusSessionId = null, onFocusHandled, fi
             <p className="text-[11px] text-[#bfb0b9] font-mono">
               {selectedSession.phone_number} • {selectedSession.channel.toUpperCase()}
             </p>
+            {selectedSession.safety_report && (
+              <p className={`flex items-center gap-1.5 text-[11px] font-semibold ${selectedSession.safety_report.startsWith('Report') ? 'text-rose-300' : 'text-emerald-300'}`}>
+                <img src="/client-verifications.png" alt="" className="h-4 w-auto" />
+                <span>Client Verifications · {selectedSession.safety_report}</span>
+              </p>
+            )}
           </div>
         </div>
 
@@ -300,6 +312,12 @@ export default function MessagesPage({ focusSessionId = null, onFocusHandled, fi
                 <div>
                   <h4 className="font-bold text-xs text-[#fff5f7]">{sess.client_name || 'Client'}</h4>
                   <p className="text-[11px] text-[#bfb0b9] font-mono">{sess.phone_number}</p>
+                  {sess.safety_report && (
+                    <p className={`flex items-center gap-1 text-[10px] font-semibold ${sess.safety_report.startsWith('Report') ? 'text-rose-300' : 'text-emerald-300'}`}>
+                      <img src="/client-verifications.png" alt="" className="h-3.5 w-auto" />
+                      <span>Client Verifications · {sess.safety_report}</span>
+                    </p>
+                  )}
                 </div>
               </div>
 
