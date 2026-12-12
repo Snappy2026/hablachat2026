@@ -2,8 +2,14 @@ import React from 'react';
 import { LogOut } from 'lucide-react';
 import { useLanguage } from '../context/LanguageContext';
 
+const HEADER_LANGUAGES = [
+  { code: 'en', label: '🇬🇧 EN' },
+  { code: 'es', label: '🇪🇸 ES' },
+  { code: 'pt', label: '🇧🇷 PT' },
+];
+
 export default function Navbar({ isConnected, onViewLanding, onOpenSimulator, onOpenInstallPrompt, onLogout }) {
-  const { language, setLanguage, t, supportedLanguages } = useLanguage();
+  const { language, setLanguage, t } = useLanguage();
 
   return (
     <header className="sticky top-0 z-40 glass-panel border-b border-[#49303d] px-4 py-3">
@@ -33,22 +39,23 @@ export default function Navbar({ isConnected, onViewLanding, onOpenSimulator, on
           </div>
         </button>
 
-        {/* Action Buttons & Language Selector */}
         <div className="flex items-center gap-2">
-          {/* Language Selector Dropdown with Flags */}
-          <div className="flex items-center bg-[#241722] border border-[#49303d] hover:border-[#ed87a5] rounded-full px-2.5 py-1.5 text-xs text-[#fff5f7] transition">
-            <select
-              value={language}
-              onChange={(e) => setLanguage(e.target.value)}
-              aria-label="Language"
-              className="bg-transparent text-xs font-medium text-[#fff5f7] focus:outline-none cursor-pointer max-w-[155px]"
-            >
-              {supportedLanguages.map((lang) => (
-                <option key={lang.code} value={lang.code} className="bg-[#1c131c] text-[#fff5f7]">
-                  {lang.flag} {lang.name}
-                </option>
-              ))}
-            </select>
+          <div className="flex items-center gap-1">
+            {HEADER_LANGUAGES.map((lang) => (
+              <button
+                key={lang.code}
+                type="button"
+                onClick={() => setLanguage(lang.code)}
+                aria-label={lang.label}
+                className={`px-2 py-1 rounded-full text-[11px] font-semibold border transition ${
+                  language === lang.code
+                    ? 'bg-[#351e2b] border-[#ed87a5] text-[#fff5f7]'
+                    : 'bg-[#241722] border-[#49303d] text-[#bfb0b9] hover:text-[#fff5f7]'
+                }`}
+              >
+                {lang.label}
+              </button>
+            ))}
           </div>
 
           {/* Log Out Button */}

@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useRef } from 'react';
 import {
-  Check, Sparkles, ChevronRight, ChevronLeft, Loader2, Camera, Video, X, Plus, Trash2
+  Check, Sparkles, ChevronRight, ChevronLeft, Loader2, Camera, Video, X, Plus, Trash2, Settings
 } from 'lucide-react';
 import { useLanguage } from '../context/LanguageContext';
 import {
@@ -9,8 +9,8 @@ import {
 
 const WIZARD_COPY = {
   en: {
-    title: 'Guided Reply Setup',
-    subtitle: 'Set your rates, arrival rules, vibe, entrance video, and optional photos/video in 6 quick steps.',
+    title: 'Bot Control & Setup',
+    subtitle: 'Manage your AI replies, rates, arrival details, and media',
     stepOf: 'Step',
     next: 'Next',
     back: 'Back',
@@ -76,8 +76,8 @@ const WIZARD_COPY = {
     ],
   },
   es: {
-    title: 'Configuración Guiada de Respuestas',
-    subtitle: 'Configura tus tarifas, llegada, estilo, video de entrada y fotos/video opcionales en 6 pasos rápidos.',
+    title: 'Control y configuración',
+    subtitle: 'Administra tus respuestas, tarifas, llegada y medios',
     stepOf: 'Paso',
     next: 'Siguiente',
     back: 'Atrás',
@@ -143,8 +143,8 @@ const WIZARD_COPY = {
     ],
   },
   pt: {
-    title: 'Configuração Guiada de Respostas',
-    subtitle: 'Defina seus valores, chegada, estilo, vídeo da entrada e fotos/vídeo opcionais em 6 passos rápidos.',
+    title: 'Controle e configuração',
+    subtitle: 'Gerencie suas respostas, valores, chegada e mídia',
     stepOf: 'Passo',
     next: 'Próximo',
     back: 'Voltar',
@@ -237,8 +237,8 @@ const EMPTY_FORM = {
   photo_urls: [],
 };
 
-export default function ReplyWizard({ modelName = '', onSaved = () => {}, compact = false, multiGirl = false }) {
-  const { language, setLanguage } = useLanguage();
+export default function ReplyWizard({ modelName = '', onSaved = () => {}, compact = false, multiGirl = false, headerExtra = null }) {
+  const { language } = useLanguage();
   const langKey = WIZARD_COPY[language] ? language : 'en';
   const c = WIZARD_COPY[langKey];
 
@@ -408,36 +408,15 @@ export default function ReplyWizard({ modelName = '', onSaved = () => {}, compac
 
   return (
     <div className={`rounded-3xl border border-[#49303d] bg-[#1c131c]/90 ${compact ? 'p-4' : 'p-5 sm:p-6'} space-y-4`}>
-      {/* Header + Language Selector */}
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <div>
+      <div className="flex items-start justify-between gap-3">
+        <div className="min-w-0">
           <h3 className="hc-serif font-semibold text-lg text-[#fff5f7] flex items-center gap-2">
-            <span className="text-[#ed87a5]">✦</span>
+            <Settings className="w-5 h-5 text-emerald-400 flex-shrink-0" />
             <span>{c.title}</span>
           </h3>
           <p className="text-xs text-[#bfb0b9] mt-0.5">{c.subtitle}</p>
         </div>
-
-        <div className="flex items-center gap-1.5">
-          {[
-            { code: 'en', label: '🇬🇧 EN' },
-            { code: 'es', label: '🇪🇸 ES' },
-            { code: 'pt', label: '🇧🇷 PT' },
-          ].map((l) => (
-            <button
-              key={l.code}
-              type="button"
-              onClick={() => setLanguage(l.code)}
-              className={`px-2.5 py-1 rounded-full text-[11px] font-semibold border transition ${
-                langKey === l.code
-                  ? 'bg-[#351e2b] border-[#ed87a5] text-[#fff5f7]'
-                  : 'bg-[#241722] border-[#49303d] text-[#bfb0b9] hover:text-[#fff5f7]'
-              }`}
-            >
-              {l.label}
-            </button>
-          ))}
-        </div>
+        {headerExtra}
       </div>
 
       {/* Agency plans can add up to 5 girls. One-girl plans stay a single setup. */}

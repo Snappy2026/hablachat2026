@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
-import { Settings, Sliders, Sparkles, Key, CheckCircle, AlertCircle, Save, MessageSquare, Tag, Smartphone } from 'lucide-react';
-import { getSettings, updateSettings, getReplyPatterns, createReplyPattern, deleteReplyPattern, getOnboardingStatus, getAllClients, updateClientStatus, updateClientPhone, updateClientPasscode, getWeeklyCharge, updateWeeklyCharge, uploadPhoto, uploadVideo, getAgencyProfiles, saveAgencyProfile } from '../services/api';
+import { Sliders, Sparkles, Key, CheckCircle, AlertCircle, Save, MessageSquare, Tag, Smartphone } from 'lucide-react';
+import { getSettings, updateSettings, getReplyPatterns, createReplyPattern, deleteReplyPattern, getOnboardingStatus, getAllClients, updateClientStatus, updateClientPhone, updateClientPasscode, getWeeklyCharge, updateWeeklyCharge } from '../services/api';
 
 import { useLanguage } from '../context/LanguageContext';
 import ReplyWizard from '../components/ReplyWizard';
@@ -9,9 +9,6 @@ export default function SettingsPage() {
   const { t } = useLanguage();
   const [settingsData, setSettingsData] = useState(null);
   const [assignedPhone, setAssignedPhone] = useState(localStorage.getItem('purchased_phone_number') || '+447562859247');
-  const [entranceVideo, setEntranceVideo] = useState('');
-  const [girlProfile, setGirlProfile] = useState(null);
-  const [profilePhotos, setProfilePhotos] = useState([]);
   const [autoReply, setAutoReply] = useState(true);
   const [threshold, setThreshold] = useState(0.85);
   const [systemPrompt, setSystemPrompt] = useState('');
@@ -39,43 +36,10 @@ export default function SettingsPage() {
   const [agencyMonthlyPrice, setAgencyMonthlyPrice] = useState('390.00');
   const [priceSavedMsg, setPriceSavedMsg] = useState(false);
 
-  const loadGirlProfile = async () => {
-    try {
-      const res = await getAgencyProfiles();
-      const prof = res?.profiles?.[0];
-      if (!prof) return;
-      setGirlProfile(prof);
-      setProfilePhotos(prof.wizard?.photo_urls || []);
-      if (prof.wizard?.entrance_video_url) setEntranceVideo(prof.wizard.entrance_video_url);
-    } catch (err) {
-      console.error('Error loading saved profile:', err);
-    }
-  };
-
-  const persistWizardPatch = async (partial) => {
-    if (!girlProfile) return null;
-    const wizard = {
-      ...(girlProfile.wizard || {}),
-      ...partial,
-      model_name: girlProfile.model_name || girlProfile.wizard?.model_name || '',
-    };
-    const res = await saveAgencyProfile({
-      id: girlProfile.id,
-      model_name: wizard.model_name,
-      line_number: girlProfile.line_number || '',
-      whatsapp_instance: girlProfile.whatsapp_instance || '',
-      wizard,
-    });
-    const next = (res?.profiles || []).find((p) => p.id === girlProfile.id) || res?.profile;
-    if (next) setGirlProfile(next);
-    return next;
-  };
-
   useEffect(() => {
     fetchSettings();
     fetchPatterns();
     fetchClients();
-    loadGirlProfile();
     getWeeklyCharge()
       .then((d) => {
         setIndWeeklyPrice(String(d.independent_weekly ?? d.weekly_charge ?? '45.00'));
@@ -229,190 +193,38 @@ export default function SettingsPage() {
 
   return (
     <div className="space-y-4 pb-20">
-      <div className="glass-panel p-4 rounded-2xl border border-slate-800 space-y-3">
-        <div className="flex items-center justify-between">
-          <div className="min-w-0 flex-1 pr-2">
-            <h2 className="font-bold text-base text-white flex items-center gap-2">
-              <Settings className="w-5 h-5 text-emerald-400 flex-shrink-0" />
-              <span className="truncate">{isMasterAdmin ? '👑 Master Agency Admin Portal' : 'Bot Control & Setup'}</span>
-            </h2>
-            <p className="text-xs text-slate-400 mt-0.5 break-words">
-              {isMasterAdmin ? 'Full control over client roster, pricing, and system prompts' : 'Manage your AI replies, rates, arrival details, and media'}
-            </p>
-          </div>
-          {canAccessMasterAdmin && (
-            <button
-              type="button"
-              onClick={() => setIsMasterAdmin(!isMasterAdmin)}
-              className={`px-3 py-1.5 rounded-xl text-xs font-extrabold border transition active:scale-95 flex items-center gap-1.5 flex-shrink-0 ${
-                isMasterAdmin 
-                  ? 'bg-amber-500/20 text-amber-300 border-amber-500/40 shadow-lg shadow-amber-950/40' 
-                  : 'bg-slate-800 text-slate-300 border-slate-700'
-              }`}
-            >
-              <span>{isMasterAdmin ? '👑 Master Admin Mode' : '📱 Member View'}</span>
-            </button>
-          )}
-        </div>
-
-        {/* Master Admin Info Banner */}
-        {isMasterAdmin && (
+      {isMasterAdmin && (
+        <div className="glass-panel p-4 rounded-2xl border border-slate-800 space-y-3">
+          <h2 className="font-bold text-base text-white">👑 Master Agency Admin Portal</h2>
+          <p className="text-xs text-slate-400">Full control over client roster, pricing, and system prompts</p>
           <div className="p-3 bg-amber-950/30 border border-amber-700/50 rounded-xl flex items-center justify-between text-xs text-amber-200">
             <span className="font-semibold">🔑 Master Passcode: <span className="font-mono text-white font-extrabold tracking-wider bg-amber-900/60 px-2 py-0.5 rounded">••••••••</span></span>
             <span className="text-[11px] text-amber-400 font-medium">Full Master Admin Privileges Granted</span>
           </div>
-        )}
-      </div>
+        </div>
+      )}
 
-      {/* Guided Reply Setup Wizard */}
       <ReplyWizard
         modelName={typeof window !== 'undefined' ? (localStorage.getItem('onboarding_model_name') || '') : ''}
         multiGirl={typeof window !== 'undefined' && localStorage.getItem('onboarding_plan') === 'agency_monthly'}
+        headerExtra={canAccessMasterAdmin ? (
+          <button
+            type="button"
+            onClick={() => setIsMasterAdmin(!isMasterAdmin)}
+            className={`px-3 py-1.5 rounded-xl text-xs font-extrabold border transition active:scale-95 flex items-center gap-1.5 flex-shrink-0 ${
+              isMasterAdmin
+                ? 'bg-amber-500/20 text-amber-300 border-amber-500/40 shadow-lg shadow-amber-950/40'
+                : 'bg-slate-800 text-slate-300 border-slate-700'
+            }`}
+          >
+            <span>{isMasterAdmin ? '👑 Master Admin Mode' : '📱 Member View'}</span>
+          </button>
+        ) : null}
         onSaved={(res) => {
           if (res?.system_prompt) setSystemPrompt(res.system_prompt);
           if (res?.wizard?.signoff) setSignature(res.wizard.signoff);
         }}
       />
-
-      {/* Entrance Video & Model Photo Gallery Management Card */}
-      <div className="glass-card p-4 rounded-2xl border border-slate-800 space-y-4 bg-slate-900/30">
-        <div className="flex items-center gap-2">
-          <Sparkles className="w-5 h-5 text-emerald-400" />
-          <div>
-            <h3 className="font-bold text-sm text-white">Media Gallery</h3>
-            <p className="text-[11px] text-slate-400">1 entrance video + 5 model photos · Auto-sent by AI</p>
-          </div>
-        </div>
-
-        {/* Building Entrance Video (1 slot) */}
-        <div className="space-y-2 border-t border-slate-800/80 pt-3">
-          <label className="text-xs font-bold text-slate-200 flex items-center gap-1.5">
-            🎥 Building Entrance Video
-            <span className="text-[10px] font-normal text-slate-500">(Auto-sent when customer arrives)</span>
-          </label>
-          {entranceVideo ? (
-            <div className="relative rounded-xl overflow-hidden border border-emerald-500/30 bg-slate-950">
-              <video
-                src={entranceVideo}
-                controls
-                className="w-full max-h-48 object-cover rounded-xl"
-              />
-              <div className="absolute top-2 right-2 flex gap-1.5">
-                <label className="bg-slate-900/90 hover:bg-slate-800 text-white text-[10px] font-bold px-2 py-1 rounded-lg cursor-pointer backdrop-blur-sm border border-slate-700">
-                  <input
-                    type="file"
-                    accept="video/mp4,video/quicktime,video/webm"
-                    className="hidden"
-                    onChange={async (e) => {
-                      const file = e.target.files?.[0];
-                      if (!file) return;
-                      const res = await uploadVideo(file);
-                      if (!res?.url) return;
-                      setEntranceVideo(res.url);
-                      await persistWizardPatch({ entrance_video_url: res.url });
-                    }}
-                  />
-                  Replace
-                </label>
-                <button
-                  type="button"
-                  onClick={async () => {
-                    setEntranceVideo('');
-                    await persistWizardPatch({ entrance_video_url: '' });
-                  }}
-                  className="bg-rose-900/90 hover:bg-rose-800 text-white text-[10px] font-bold px-2 py-1 rounded-lg backdrop-blur-sm border border-rose-700"
-                >
-                  Remove
-                </button>
-              </div>
-            </div>
-          ) : (
-            <label className="flex flex-col items-center justify-center h-28 border-2 border-dashed border-slate-700 hover:border-emerald-500/50 rounded-xl cursor-pointer transition-all bg-slate-950/50 hover:bg-emerald-950/20 group">
-              <input
-                type="file"
-                accept="video/mp4,video/quicktime,video/webm"
-                className="hidden"
-                onChange={async (e) => {
-                  const file = e.target.files?.[0];
-                  if (!file) return;
-                  const res = await uploadVideo(file);
-                  if (!res?.url) return;
-                  setEntranceVideo(res.url);
-                  await persistWizardPatch({ entrance_video_url: res.url });
-                }}
-              />
-              <span className="text-2xl mb-1 group-hover:scale-110 transition-transform">🎬</span>
-              <span className="text-[11px] text-slate-400 group-hover:text-emerald-400 font-medium transition-colors">Tap to upload entrance video</span>
-              <span className="text-[10px] text-slate-600">MP4, MOV, WebM · Max 50MB</span>
-            </label>
-          )}
-        </div>
-
-        {/* Model Photo Gallery (5 slots) */}
-        <div className="space-y-2 border-t border-slate-800/80 pt-3">
-          <label className="text-xs font-bold text-slate-200 flex items-center justify-between">
-            <span className="flex items-center gap-1.5">
-              📸 Model Photos
-              <span className="text-[10px] font-normal text-slate-500">(Auto-sent when customer asks for pics)</span>
-            </span>
-            <span className="text-[10px] font-mono text-slate-500">
-              {profilePhotos.length}/5
-            </span>
-          </label>
-          <div className="grid grid-cols-5 gap-2">
-            {[0, 1, 2, 3, 4].map((slotIndex) => {
-              const photo = profilePhotos[slotIndex] || null;
-
-              return (
-                <div key={slotIndex} className="aspect-[3/4] relative rounded-xl overflow-hidden">
-                  {photo ? (
-                    <>
-                      <img
-                        src={photo}
-                        alt={`Model photo ${slotIndex + 1}`}
-                        className="w-full h-full object-cover rounded-xl border border-emerald-500/30"
-                      />
-                      <button
-                        type="button"
-                        onClick={async () => {
-                          const urls = profilePhotos.filter((_, i) => i !== slotIndex);
-                          setProfilePhotos(urls);
-                          await persistWizardPatch({ photo_urls: urls });
-                        }}
-                        className="absolute top-1 right-1 bg-rose-600/90 hover:bg-rose-500 text-white w-5 h-5 rounded-full flex items-center justify-center text-[10px] font-bold backdrop-blur-sm shadow-md"
-                      >
-                        ✕
-                      </button>
-                      <div className="absolute bottom-0 left-0 right-0 bg-gradient-to-t from-black/70 to-transparent p-1">
-                        <span className="text-[9px] text-white font-bold">#{slotIndex + 1}</span>
-                      </div>
-                    </>
-                  ) : (
-                    <label className="flex flex-col items-center justify-center w-full h-full border-2 border-dashed border-slate-700 hover:border-emerald-500/40 rounded-xl cursor-pointer transition-all bg-slate-950/50 hover:bg-emerald-950/20 group">
-                      <input
-                        type="file"
-                        accept="image/*"
-                        className="hidden"
-                        onChange={async (e) => {
-                          const file = e.target.files?.[0];
-                          if (!file || profilePhotos.length >= 5) return;
-                          const res = await uploadPhoto(file);
-                          if (!res?.url) return;
-                          const urls = [...profilePhotos, res.url].slice(0, 5);
-                          setProfilePhotos(urls);
-                          await persistWizardPatch({ photo_urls: urls });
-                        }}
-                      />
-                      <span className="text-lg group-hover:scale-110 transition-transform">+</span>
-                      <span className="text-[9px] text-slate-500 group-hover:text-emerald-400 font-medium">{slotIndex + 1}</span>
-                    </label>
-                  )}
-                </div>
-              );
-            })}
-          </div>
-        </div>
-      </div>
 
       {/* 👑 MASTER ADMIN EXCLUSIVE CONTROLS */}
       {isMasterAdmin && (
