@@ -46,7 +46,6 @@ export default function OnboardingFlow({ onComplete, onBack }) {
 
   // Step 2 — Payment
   const [activating, setActivating] = useState(false);
-  const [activated, setActivated] = useState(false);
 
   useEffect(() => {
     getWeeklyCharge()
@@ -184,10 +183,7 @@ export default function OnboardingFlow({ onComplete, onBack }) {
   };
 
   const finishOnboarding = () => {
-    setActivated(true);
-    setTimeout(() => {
-      if (onComplete) onComplete();
-    }, 1200);
+    if (onComplete) onComplete();
   };
 
   return (
@@ -349,7 +345,7 @@ export default function OnboardingFlow({ onComplete, onBack }) {
         )}
 
         {/* STEP 2: Pay & Activate */}
-        {currentStep === 2 && !activated && (
+        {currentStep === 2 && (
           <div className="space-y-4">
             <div className="text-center mb-4">
               <h2 className="hc-serif text-2xl font-semibold text-[#fff5f7] mb-1">{onTrial ? '24-hour trial' : 'Activate Membership'}</h2>
@@ -407,7 +403,7 @@ export default function OnboardingFlow({ onComplete, onBack }) {
         )}
 
         {/* STEP 3: 6-Step Guided Reply Setup (Post-Payment) */}
-        {currentStep === 3 && !activated && (
+        {currentStep === 3 && (
           <div className="space-y-4">
             <div className="text-center mb-2">
               <h2 className="hc-serif text-2xl font-semibold text-[#fff5f7] mb-1">Personalize Your AI</h2>
@@ -432,17 +428,6 @@ export default function OnboardingFlow({ onComplete, onBack }) {
           </div>
         )}
 
-        {/* SUCCESS */}
-        {activated && (
-          <div className="flex flex-col items-center justify-center text-center py-16">
-            <div className="w-20 h-20 rounded-full bg-emerald-500/20 flex items-center justify-center mb-6">
-              <CheckCircle className="w-10 h-10 text-emerald-400" />
-            </div>
-            <h2 className="hc-serif text-2xl font-semibold text-[#fff5f7] mb-2">You&apos;re All Set!</h2>
-            <p className="text-sm text-[#bfb0b9] mb-2">Welcome aboard, {modelName || 'babe'}</p>
-            <p className="text-xs text-[#bfb0b9]/70">Opening your Manager Dashboard...</p>
-          </div>
-        )}
       </div>
     </div>
   );

@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useRef } from 'react';
 import {
-  Check, Sparkles, ChevronRight, ChevronLeft, Loader2, Camera, Video, X, Plus, Trash2, Settings
+  Check, CheckCircle, Sparkles, ChevronRight, ChevronLeft, Loader2, Camera, Video, X, Plus, Trash2, Settings
 } from 'lucide-react';
 import { useLanguage } from '../context/LanguageContext';
 import {
@@ -260,6 +260,8 @@ export default function ReplyWizard({ modelName = '', onSaved = () => {}, compac
 
   const [step, setStep] = useState(0);
   const [saving, setSaving] = useState(false);
+  const [showDone, setShowDone] = useState(false);
+  const [pendingSave, setPendingSave] = useState(null);
   const [uploadingPhoto, setUploadingPhoto] = useState(false);
   const [uploadingEntranceVideo, setUploadingEntranceVideo] = useState(false);
   const [uploadingEscortVideo, setUploadingEscortVideo] = useState(false);
@@ -425,7 +427,8 @@ export default function ReplyWizard({ modelName = '', onSaved = () => {}, compac
         : await saveAgencyProfile(payload);
       if (res?.profiles) setProfiles(res.profiles);
       setSavedMsg(true);
-      onSaved({ system_prompt: res?.profile?.system_prompt, wizard: form });
+      setPendingSave({ system_prompt: res?.profile?.system_prompt, wizard: form });
+      setShowDone(true);
       setTimeout(() => setSavedMsg(false), 4000);
     } catch (err) {
       console.error('Error saving reply wizard:', err);
@@ -1032,6 +1035,28 @@ export default function ReplyWizard({ modelName = '', onSaved = () => {}, compac
         <div className="text-xs font-semibold text-emerald-300 bg-emerald-950/50 border border-emerald-700/50 rounded-xl px-3 py-2 flex items-center gap-2">
           <Sparkles className="w-4 h-4 text-[#ed87a5]" />
           <span>{c.saved}</span>
+        </div>
+      )}
+
+      {showDone && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#100a0e]/80 p-4 backdrop-blur-sm">
+          <div className="w-full max-w-sm rounded-3xl border border-[#e7b4c6] bg-[#120d10] px-6 py-8 text-center shadow-[0_30px_80px_-24px_rgba(0,0,0,0.65)]">
+            <div className="mx-auto mb-5 flex h-16 w-16 items-center justify-center rounded-full bg-[#e7b4c6]/15">
+              <CheckCircle className="h-8 w-8 text-[#e7b4c6]" />
+            </div>
+            <h2 className="hc-serif text-2xl font-semibold text-[#f6f1f3]">Congratulations</h2>
+            <p className="mt-2 text-sm text-[#c4b3bc]">You are all set up.</p>
+            <button
+              type="button"
+              onClick={() => {
+                setShowDone(false);
+                if (pendingSave) onSaved(pendingSave);
+              }}
+              className="mt-6 w-full rounded-2xl bg-[#e7b4c6] px-4 py-3.5 text-sm font-semibold text-[#2a1520] transition hover:bg-[#f0c4d2]"
+            >
+              Continue
+            </button>
+          </div>
         </div>
       )}
     </div>
