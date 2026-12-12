@@ -10,8 +10,7 @@ import uuid, datetime, requests
 
 router = APIRouter(prefix="/api/payments", tags=["payments"])
 
-# Turn back on when this signup test is finished.
-PAYMENTS_ENABLED = False
+PAYMENTS_ENABLED = True
 
 def get_setting(db: Session, key: str, default: str) -> str:
     s = db.query(BotSetting).filter(BotSetting.key == key).first()
@@ -129,9 +128,19 @@ def verify_checkout_session(session_id: str, db: Session = Depends(get_db)):
         from sqlalchemy import func
         client = db.query(Client).filter(func.lower(Client.email) == cust_email.strip().lower()).first()
         if client:
+            from app.phones import TRIAL_LINE, normalize_phone
+            from app.routers.settings import sync_account_phone
             client.status = "active"
-            client.onboarded_at = datetime.datetime.utcnow()
-            db.commit()
+            client.paid_at = datetime.datetime.utcnow()
+            client.trial_ends_at = None
+            client.onboarded_at = client.onboarded_at or datetime.datetime.utcnow()
+            if normalize_phone(client.phone_number) == TRIAL_LINE:
+                old_line = client.phone_number
+                client.phone_number = None
+                db.commit()
+                sync_account_phone(db, client, "", old_line)
+            else:
+                db.commit()
     token = create_access_token(
         role="member",
         client_id=client.id if client else None,

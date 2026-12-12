@@ -1,5 +1,8 @@
 import datetime
+import hmac
 import logging
+import re
+import secrets
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.orm import Session as DBSession
 
@@ -8,8 +11,8 @@ from app.auth import (
     require_auth, require_master_admin
 )
 from app.database import get_db
-from app.models import Client, BotSetting
-from app.phones import assert_number_available
+from app.models import Affiliate, Client, BotSetting
+from app.phones import assert_number_available, assign_trial_line, is_open_trial, TRIAL_LINE
 from app.routers.settings import (
     delete_profile_for_client,
     owned_profiles,
@@ -27,10 +30,87 @@ from app.schemas import (
 logger = logging.getLogger("onboarding_router")
 router = APIRouter(prefix="/api/onboarding", tags=["Client Onboarding"])
 
+TRIAL_HOURS = 24
+TRIAL_SETTING = "trial_link_token"
+TRIAL_ORIGIN = "https://www.hablachat.app"
+
 
 def get_setting(db: DBSession, key: str, default: str) -> str:
     s = db.query(BotSetting).filter(BotSetting.key == key).first()
     return s.value if s else default
+
+
+def _tokens_match(left: str, right: str) -> bool:
+    if not left or not right or len(left) != len(right):
+        return False
+    return hmac.compare_digest(left, right)
+
+
+def _ensure_trial_token(db: DBSession, rotate: bool = False) -> str:
+    setting = db.query(BotSetting).filter(BotSetting.key == TRIAL_SETTING).first()
+    if rotate or setting is None or not (setting.value or "").strip():
+        token = secrets.token_urlsafe(18)
+        if setting is None:
+            db.add(BotSetting(key=TRIAL_SETTING, value=token))
+        else:
+            setting.value = token
+        db.commit()
+        return token
+    return setting.value
+
+
+def _trial_url(token: str) -> str:
+    return f"{TRIAL_ORIGIN}/?trial={token}"
+
+
+def _affiliate_code(db: DBSession, name: str) -> str:
+    base = re.sub(r"[^a-z0-9]+", "", (name or "").lower())[:20] or "ref"
+    code = base
+    n = 2
+    while db.query(Affiliate).filter(Affiliate.code == code).first():
+        code = f"{base}{n}"
+        n += 1
+    return code
+
+
+def _attach_affiliate(db: DBSession, client: Client, code: str):
+    """Keep the first referrer. Ignore codes that were not created in super admin."""
+    code = (code or "").strip().lower()
+    if not code or client is None or client.affiliate_code:
+        return
+    if not db.query(Affiliate).filter(Affiliate.code == code).first():
+        return
+    client.affiliate_code = code
+    db.commit()
+
+
+def _affiliate_summary(db: DBSession):
+    clients = db.query(Client).all()
+    rows = []
+    for aff in db.query(Affiliate).order_by(Affiliate.id.desc()).all():
+        referred = [c for c in clients if (c.affiliate_code or "") == aff.code]
+        rows.append({
+            "id": aff.id,
+            "name": aff.name,
+            "code": aff.code,
+            "url": f"{TRIAL_ORIGIN}/?ref={aff.code}",
+            "clicks": aff.clicks or 0,
+            "signups": len(referred),
+            "trials": sum(1 for c in referred if c.trial_ends_at and not c.paid_at),
+            "paid": sum(1 for c in referred if c.paid_at),
+            "people": [
+                {
+                    "name": c.model_name,
+                    "email": c.email,
+                    "plan": c.plan_type or "",
+                    "paid": bool(c.paid_at),
+                    "trial": bool(c.trial_ends_at and not c.paid_at),
+                    "status": c.status or "active",
+                }
+                for c in referred
+            ],
+        })
+    return rows
 
 
 def _store_plan(db: DBSession, plan_type: str, client: Client = None):
@@ -107,6 +187,134 @@ def update_weekly_charge(payload: dict, db: DBSession = Depends(get_db)):
     return {"status": "ok", **get_weekly_charge(db)}
 
 
+@router.get("/trial-link", dependencies=[Depends(require_master_admin)])
+def get_trial_link(db: DBSession = Depends(get_db)):
+    """Master Admin: the 24-hour link to give out. Every trial uses the house line."""
+    token = _ensure_trial_token(db)
+    return {"url": _trial_url(token), "hours": TRIAL_HOURS, "phone": "07562859247"}
+
+
+@router.post("/trial-link", dependencies=[Depends(require_master_admin)])
+def rotate_trial_link(db: DBSession = Depends(get_db)):
+    """Master Admin: replace the link so the previous one stops working."""
+    token = _ensure_trial_token(db, rotate=True)
+    return {"url": _trial_url(token), "hours": TRIAL_HOURS, "phone": "07562859247"}
+
+
+@router.get("/affiliates", dependencies=[Depends(require_master_admin)])
+def list_affiliates(db: DBSession = Depends(get_db)):
+    """Master Admin: referral links and who they brought in."""
+    return _affiliate_summary(db)
+
+
+@router.post("/affiliates", dependencies=[Depends(require_master_admin)])
+def create_affiliate(payload: dict, db: DBSession = Depends(get_db)):
+    """Master Admin: make a link for one referrer."""
+    name = (payload.get("name") or "").strip()
+    if not name:
+        raise HTTPException(status_code=400, detail="Enter the referrer's name.")
+    aff = Affiliate(name=name[:80], code=_affiliate_code(db, name), clicks=0)
+    db.add(aff)
+    db.commit()
+    return {"status": "ok", "affiliates": _affiliate_summary(db)}
+
+
+@router.delete("/affiliates/{affiliate_id}", dependencies=[Depends(require_master_admin)])
+def delete_affiliate(affiliate_id: int, db: DBSession = Depends(get_db)):
+    """Master Admin: remove a referral link. Signups already recorded stay on those accounts."""
+    aff = db.query(Affiliate).filter(Affiliate.id == affiliate_id).first()
+    if not aff:
+        raise HTTPException(status_code=404, detail="That referral link was not found.")
+    db.delete(aff)
+    db.commit()
+    return {"status": "ok", "affiliates": _affiliate_summary(db)}
+
+
+@router.post("/affiliate-click")
+def record_affiliate_click(payload: dict, db: DBSession = Depends(get_db)):
+    """Count one visit from a referral link. Unknown codes are ignored."""
+    code = (payload.get("code") or "").strip().lower()
+    aff = db.query(Affiliate).filter(Affiliate.code == code).first() if code else None
+    if not aff:
+        return {"recorded": False}
+    aff.clicks = (aff.clicks or 0) + 1
+    db.commit()
+    return {"recorded": True}
+
+
+@router.post("/claim-trial")
+def claim_trial(payload: dict, db: DBSession = Depends(get_db)):
+    """Open a 24-hour account from a trial link. Payment is not taken."""
+    token = (payload.get("token") or "").strip()
+    if not _tokens_match(token, get_setting(db, TRIAL_SETTING, "")):
+        raise HTTPException(status_code=403, detail="This trial link is not valid.")
+
+    model_name = (payload.get("model_name") or "").strip()
+    email = (payload.get("email") or "").strip()
+    passcode = (payload.get("passcode") or "").strip()
+    if not model_name or "@" not in email:
+        raise HTTPException(status_code=400, detail="Enter your name and email.")
+    if not passcode:
+        raise HTTPException(status_code=400, detail="Choose a password or PIN.")
+
+    from sqlalchemy import func
+    client = db.query(Client).filter(func.lower(Client.email) == email.lower()).first()
+    if client and client.paid_at:
+        access = create_access_token(role="member", client_id=client.id, email=client.email)
+        return {
+            "status": "ok",
+            "role": "member",
+            "client_id": client.id,
+            "model_name": client.model_name,
+            "email": client.email,
+            "access_token": access,
+            "already_paid": True,
+        }
+
+    ends = datetime.datetime.utcnow() + datetime.timedelta(hours=TRIAL_HOURS)
+    if client is None:
+        client = Client(
+            model_name=model_name,
+            email=email,
+            address="Configured in Setup",
+            postcode="UK",
+            password_hash=hash_password(passcode),
+            passcode="••••",
+            weekly_charge=float(get_setting(db, "weekly_charge", "45.00")),
+            status="active",
+            trial_ends_at=ends,
+        )
+        db.add(client)
+    else:
+        client.model_name = model_name
+        client.password_hash = hash_password(passcode)
+        client.passcode = "••••"
+        client.status = "active"
+        client.trial_ends_at = ends
+    db.commit()
+    db.refresh(client)
+    _store_plan(db, payload.get("plan_type") or "", client)
+    _attach_affiliate(db, client, payload.get("affiliate_code") or "")
+    assign_trial_line(db, client)
+    sync_account_phone(db, client, TRIAL_LINE, "")
+    access = create_access_token(
+        role="member",
+        client_id=client.id,
+        email=client.email,
+        ttl_seconds=TRIAL_HOURS * 3600,
+    )
+    return {
+        "status": "ok",
+        "role": "member",
+        "client_id": client.id,
+        "model_name": client.model_name,
+        "email": client.email,
+        "access_token": access,
+        "trial_ends_at": ends.isoformat() + "Z",
+        "phone_number": "07562859247",
+    }
+
+
 @router.post("/register", response_model=ClientOut)
 def register_business(payload: ClientRegister, db: DBSession = Depends(get_db)):
     """
@@ -126,6 +334,7 @@ def register_business(payload: ClientRegister, db: DBSession = Depends(get_db)):
         db.commit()
         db.refresh(existing)
         _store_plan(db, payload.plan_type, existing)
+        _attach_affiliate(db, existing, payload.affiliate_code)
         return existing
 
     weekly_charge = float(get_setting(db, "weekly_charge", "45.00"))
@@ -140,12 +349,13 @@ def register_business(payload: ClientRegister, db: DBSession = Depends(get_db)):
             password_hash=hash_password(raw_pass),
             passcode="••••",
             weekly_charge=weekly_charge,
-            status="active"
+            status="pending"
         )
         db.add(client)
         db.commit()
         db.refresh(client)
         _store_plan(db, payload.plan_type, client)
+        _attach_affiliate(db, client, payload.affiliate_code)
 
         logger.info(f"New client registered: {client.model_name} ({client.email})")
         return client
@@ -381,7 +591,16 @@ def login_account(payload: dict, db: DBSession = Depends(get_db)):
     if (client.status or "").lower() == "suspended":
         raise HTTPException(status_code=403, detail="Your account is suspended. Please contact support.")
 
-    token = create_access_token(role="member", client_id=client.id, email=client.email)
+    now = datetime.datetime.utcnow()
+    if not client.paid_at and client.trial_ends_at and client.trial_ends_at <= now:
+        raise HTTPException(status_code=402, detail="Your 24-hour trial has ended. Choose a plan to continue.")
+    if (client.status or "").lower() == "pending" and not is_open_trial(client, now):
+        raise HTTPException(status_code=402, detail="Finish payment to open your account.")
+
+    ttl = 60 * 60 * 24 * 30
+    if is_open_trial(client, now):
+        ttl = max(60, int((client.trial_ends_at - now).total_seconds()))
+    token = create_access_token(role="member", client_id=client.id, email=client.email, ttl_seconds=ttl)
     return {
         "status": "ok",
         "role": "member",

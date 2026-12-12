@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { Sliders, Sparkles, Key, CheckCircle, AlertCircle, Save, MessageSquare, Tag, Smartphone } from 'lucide-react';
-import { getSettings, updateSettings, getReplyPatterns, createReplyPattern, deleteReplyPattern, getOnboardingStatus, getAllClients, updateClientStatus, updateClientPhone, updateClientPasscode, updateClientPlan, updateClientGirlLine, deleteClientProfile, getWeeklyCharge, updateWeeklyCharge } from '../services/api';
+import { getSettings, updateSettings, getReplyPatterns, createReplyPattern, deleteReplyPattern, getOnboardingStatus, getAllClients, updateClientStatus, updateClientPhone, updateClientPasscode, updateClientPlan, updateClientGirlLine, deleteClientProfile, getWeeklyCharge, updateWeeklyCharge, getTrialLink, rotateTrialLink, getAffiliates, createAffiliate, deleteAffiliate } from '../services/api';
 
 import { useLanguage } from '../context/LanguageContext';
 import ReplyWizard from '../components/ReplyWizard';
@@ -58,6 +58,11 @@ export default function SettingsPage({ onOpenChats = () => {} }) {
   const [indMonthlyPrice, setIndMonthlyPrice] = useState('130.00');
   const [agencyMonthlyPrice, setAgencyMonthlyPrice] = useState('390.00');
   const [priceSavedMsg, setPriceSavedMsg] = useState(false);
+  const [trialUrl, setTrialUrl] = useState('');
+  const [trialCopied, setTrialCopied] = useState(false);
+  const [affiliates, setAffiliates] = useState([]);
+  const [affiliateName, setAffiliateName] = useState('');
+  const [copiedRef, setCopiedRef] = useState('');
 
   useEffect(() => {
     fetchSettings();
@@ -71,6 +76,12 @@ export default function SettingsPage({ onOpenChats = () => {} }) {
       })
       .catch(() => {});
   }, []);
+
+  useEffect(() => {
+    if (!isMasterAdmin) return;
+    getTrialLink().then((data) => setTrialUrl(data?.url || '')).catch(() => setTrialUrl(''));
+    getAffiliates().then((rows) => setAffiliates(Array.isArray(rows) ? rows : [])).catch(() => setAffiliates([]));
+  }, [isMasterAdmin]);
 
   const fetchClients = async () => {
     try {
@@ -477,6 +488,139 @@ export default function SettingsPage({ onOpenChats = () => {} }) {
                 ✅ Saved — Independent: £{indWeeklyPrice}/wk · £{indMonthlyPrice}/mo | Agency 2–5: £{agencyMonthlyPrice}/mo
               </p>
             )}
+          </div>
+
+          <div className="rounded-2xl border border-[#49303d] bg-[#1c131c]/90 p-3.5 space-y-2.5">
+            <h3 className="hc-serif font-semibold text-sm text-[#fff5f7]">24-hour trial link</h3>
+            <p className="text-[11px] text-[#bfb0b9]">Give this out for 24 hours on 07562859247. A new link turns the previous one off.</p>
+            <div className="flex gap-2">
+              <input
+                type="text"
+                readOnly
+                value={trialUrl}
+                className="min-w-0 flex-1 bg-[#100a0e] border border-[#49303d] rounded-lg px-2.5 py-1.5 text-[11px] text-[#fff5f7]"
+              />
+              <button
+                type="button"
+                onClick={async () => {
+                  if (!trialUrl) return;
+                  try {
+                    await navigator.clipboard.writeText(trialUrl);
+                    setTrialCopied(true);
+                    setTimeout(() => setTrialCopied(false), 2000);
+                  } catch {
+                    setTrialCopied(false);
+                  }
+                }}
+                className="hc-primary text-[11px] font-bold px-3 py-1.5 rounded-lg flex-shrink-0"
+              >
+                {trialCopied ? 'Copied' : 'Copy'}
+              </button>
+              <button
+                type="button"
+                onClick={async () => {
+                  try {
+                    const data = await rotateTrialLink();
+                    setTrialUrl(data?.url || '');
+                    setTrialCopied(false);
+                  } catch (err) {
+                    alert('Could not create a new trial link.');
+                  }
+                }}
+                className="text-[11px] font-bold px-3 py-1.5 rounded-lg border border-[#49303d] text-[#fff5f7] flex-shrink-0"
+              >
+                New link
+              </button>
+            </div>
+          </div>
+
+          <div className="rounded-2xl border border-[#49303d] bg-[#1c131c]/90 p-3.5 space-y-3">
+            <div>
+              <h3 className="hc-serif font-semibold text-sm text-[#fff5f7]">Affiliate links</h3>
+              <p className="mt-1 text-[11px] text-[#bfb0b9]">Each person gets their own link. You see visits, signups, trials, and payments.</p>
+            </div>
+            <div className="flex gap-2">
+              <input
+                type="text"
+                value={affiliateName}
+                onChange={(e) => setAffiliateName(e.target.value)}
+                placeholder="Referrer name"
+                className="min-w-0 flex-1 bg-[#100a0e] border border-[#49303d] rounded-lg px-2.5 py-1.5 text-xs text-[#fff5f7] focus:outline-none focus:border-[#ed87a5]"
+              />
+              <button
+                type="button"
+                onClick={async () => {
+                  const name = affiliateName.trim();
+                  if (!name) return;
+                  try {
+                    const data = await createAffiliate(name);
+                    setAffiliates(Array.isArray(data?.affiliates) ? data.affiliates : []);
+                    setAffiliateName('');
+                  } catch {
+                    alert('Could not create that affiliate link.');
+                  }
+                }}
+                className="hc-primary text-[11px] font-bold px-3 py-1.5 rounded-lg flex-shrink-0"
+              >
+                Create link
+              </button>
+            </div>
+            {affiliates.length === 0 && (
+              <p className="text-[11px] text-[#8f7d87]">No affiliate links yet.</p>
+            )}
+            {affiliates.map((aff) => (
+              <div key={aff.id} className="rounded-xl border border-[#49303d] bg-[#100a0e]/70 p-2.5 space-y-2">
+                <div className="flex items-start justify-between gap-2">
+                  <div className="min-w-0">
+                    <p className="text-xs font-semibold text-[#fff5f7]">{aff.name}</p>
+                    <p className="truncate text-[11px] text-[#c4b3bc]">{aff.url}</p>
+                  </div>
+                  <div className="flex flex-shrink-0 gap-1.5">
+                    <button
+                      type="button"
+                      onClick={async () => {
+                        try {
+                          await navigator.clipboard.writeText(aff.url);
+                          setCopiedRef(aff.code);
+                          setTimeout(() => setCopiedRef(''), 2000);
+                        } catch {
+                          setCopiedRef('');
+                        }
+                      }}
+                      className="text-[11px] font-bold px-2.5 py-1 rounded-lg border border-[#ed87a5] text-[#ed87a5]"
+                    >
+                      {copiedRef === aff.code ? 'Copied' : 'Copy'}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={async () => {
+                        try {
+                          const data = await deleteAffiliate(aff.id);
+                          setAffiliates(Array.isArray(data?.affiliates) ? data.affiliates : []);
+                        } catch {
+                          alert('Could not remove that link.');
+                        }
+                      }}
+                      className="text-[11px] font-bold px-2.5 py-1 rounded-lg border border-[#49303d] text-[#bfb0b9]"
+                    >
+                      Remove
+                    </button>
+                  </div>
+                </div>
+                <p className="text-[11px] text-[#bfb0b9]">
+                  {aff.clicks} visits · {aff.signups} signups · {aff.trials} trials · {aff.paid} paid
+                </p>
+                {(aff.people || []).length > 0 && (
+                  <ul className="space-y-1">
+                    {aff.people.map((person) => (
+                      <li key={person.email} className="text-[11px] text-[#c4b3bc]">
+                        {person.name} · {person.email} · {person.paid ? 'Paid' : person.trial ? 'Trial' : person.status || 'Signed up'}
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </div>
+            ))}
           </div>
 
           {/* Registered Agency Members Roster */}

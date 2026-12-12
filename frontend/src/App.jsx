@@ -4,7 +4,7 @@ import Navbar from './components/Navbar';
 import BrandLogo from './components/BrandLogo';
 import BottomNav from './components/BottomNav';
 import LandingPage from './pages/LandingPage';
-import { getPendingReviews, approveReview, rejectReview, getWeeklyCharge, loginAccount, verifyStripeSession } from './services/api';
+import { getPendingReviews, approveReview, rejectReview, getWeeklyCharge, loginAccount, verifyStripeSession, recordAffiliateClick } from './services/api';
 import { wsService } from './services/websocket';
 
 import { LanguageProvider } from './context/LanguageContext';
@@ -61,11 +61,28 @@ export default function App() {
 
       getWeeklyCharge().then(data => setWeeklyCharge(data.weekly_charge || 45.00)).catch(() => {});
 
+      const refParam = (urlParams.get('ref') || '').trim().toLowerCase();
+      if (refParam) {
+        localStorage.setItem('hablachat_ref', refParam);
+        if (localStorage.getItem('hablachat_ref_clicked') !== refParam) {
+          recordAffiliateClick(refParam)
+            .then(() => localStorage.setItem('hablachat_ref_clicked', refParam))
+            .catch(() => {});
+        }
+      }
+
       if (chatParam || window.location.pathname.startsWith('/chat/')) {
         const pathName = window.location.pathname.replace('/chat/', '');
         const targetName = chatParam || pathName || 'Anna';
         setChatModelName(targetName);
         setAppView('public_chat');
+        return;
+      }
+
+      const trialParam = urlParams.get('trial');
+      if (trialParam) {
+        sessionStorage.setItem('trial_token', trialParam);
+        setAppView('onboarding');
         return;
       }
 

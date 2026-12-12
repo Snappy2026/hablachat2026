@@ -108,8 +108,21 @@ class Client(Base):
     weekly_charge = Column(Float, default=0.50)
     status = Column(String(20), default="active")  # "pending", "active", "cancelled", "suspended"
     plan_type = Column(String(40), nullable=True)
+    trial_ends_at = Column(DateTime, nullable=True)
+    paid_at = Column(DateTime, nullable=True)
+    affiliate_code = Column(String(40), nullable=True, index=True)
     created_at = Column(DateTime, default=datetime.datetime.utcnow)
     onboarded_at = Column(DateTime, nullable=True)
+
+
+class Affiliate(Base):
+    __tablename__ = "affiliates"
+
+    id = Column(Integer, primary_key=True, index=True)
+    name = Column(String(80), nullable=False)
+    code = Column(String(40), unique=True, index=True, nullable=False)
+    clicks = Column(Integer, default=0)
+    created_at = Column(DateTime, default=datetime.datetime.utcnow)
 
 
 class MediaFile(Base):

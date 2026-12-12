@@ -127,6 +127,7 @@ class ClientRegister(BaseModel):
     postcode: str
     passcode: Optional[str] = None
     plan_type: Optional[str] = None
+    affiliate_code: Optional[str] = None
 
 class ClientOut(BaseModel):
     id: int

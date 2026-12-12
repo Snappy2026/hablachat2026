@@ -45,6 +45,13 @@ def ensure_columns():
         cols = {c["name"] for c in insp.get_columns("clients")}
         if "plan_type" not in cols:
             statements.append("ALTER TABLE clients ADD COLUMN plan_type VARCHAR(40)")
+        time_type = "TIMESTAMP" if engine.dialect.name.startswith("postgres") else "DATETIME"
+        if "trial_ends_at" not in cols:
+            statements.append(f"ALTER TABLE clients ADD COLUMN trial_ends_at {time_type}")
+        if "paid_at" not in cols:
+            statements.append(f"ALTER TABLE clients ADD COLUMN paid_at {time_type}")
+        if "affiliate_code" not in cols:
+            statements.append("ALTER TABLE clients ADD COLUMN affiliate_code VARCHAR(40)")
     if "sessions" in names:
         cols = {c["name"] for c in insp.get_columns("sessions")}
         if "owner_client_id" not in cols:

@@ -15,6 +15,7 @@ from app.services.claude_engine import claude_engine
 from app.services.httpsms_service import dispatch_sms
 from app.services.whatsapp_service import whatsapp_service
 from app.services.websocket_mgr import ws_manager
+from app.phones import is_open_trial
 from app.street import is_street_arrival
 from app.work_hours import apply_hours
 from app.routers.settings import resolve_inbound_profile
@@ -315,6 +316,22 @@ async def process_inbound_message(
             "proposed_reply": "",
             "intent": "unmatched_profile",
         }
+
+    if owner_client_id:
+        billing = db.query(Client).filter(Client.id == owner_client_id).first()
+        trial_over = bool(
+            billing
+            and not billing.paid_at
+            and (
+                (billing.trial_ends_at and not is_open_trial(billing))
+                or (billing.status or "").lower() == "pending"
+            )
+        )
+        if trial_over:
+            client_msg.intent = "trial_ended"
+            client_msg.status = "received"
+            db.commit()
+            return {"status": "trial_ended", "message_id": client_msg.id}
 
     # 4. Venice AI Analysis
     analysis = claude_engine.analyze_message(

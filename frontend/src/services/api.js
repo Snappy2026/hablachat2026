@@ -223,6 +223,41 @@ export const createStripeCheckoutSession = async (paymentData) => {
   return response.data;
 };
 
+export const getTrialLink = async () => {
+  const response = await api.get('/onboarding/trial-link');
+  return response.data;
+};
+
+export const rotateTrialLink = async () => {
+  const response = await api.post('/onboarding/trial-link');
+  return response.data;
+};
+
+export const claimTrial = async (data) => {
+  const response = await api.post('/onboarding/claim-trial', data);
+  return response.data;
+};
+
+export const getAffiliates = async () => {
+  const response = await api.get('/onboarding/affiliates');
+  return response.data;
+};
+
+export const createAffiliate = async (name) => {
+  const response = await api.post('/onboarding/affiliates', { name });
+  return response.data;
+};
+
+export const deleteAffiliate = async (affiliateId) => {
+  const response = await api.delete(`/onboarding/affiliates/${affiliateId}`);
+  return response.data;
+};
+
+export const recordAffiliateClick = async (code) => {
+  const response = await api.post('/onboarding/affiliate-click', { code });
+  return response.data;
+};
+
 export const searchPhoneNumbers = async (country = 'GB', areaCode = null, contains = null) => {
   const params = new URLSearchParams({ country });
   if (areaCode) params.append('area_code', areaCode);

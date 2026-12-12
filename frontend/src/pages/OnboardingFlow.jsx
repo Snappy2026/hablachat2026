@@ -4,11 +4,10 @@ import {
   Sparkles, CheckCircle, AlertCircle, Smartphone, CreditCard, ShieldCheck
 } from 'lucide-react';
 import {
-  registerBusiness, getWeeklyCharge, createStripeCheckoutSession, processCheckout, loginAccount
+  registerBusiness, getWeeklyCharge, createStripeCheckoutSession, claimTrial
 } from '../services/api';
 
-// Turn back on when this signup test is finished.
-const PAYMENTS_ENABLED = false;
+const PAYMENTS_ENABLED = true;
 import ReplyWizard from '../components/ReplyWizard';
 import BrandLogo from '../components/BrandLogo';
 
@@ -31,6 +30,12 @@ export default function OnboardingFlow({ onComplete, onBack }) {
   const [passcode, setPasscode] = useState(() => localStorage.getItem('user_custom_pin') || '1234');
   const [selectedPlan, setSelectedPlan] = useState(() => localStorage.getItem('onboarding_plan') || 'independent_weekly');
   const [clientId, setClientId] = useState(null);
+  const [trialToken] = useState(() => {
+    const fromUrl = new URLSearchParams(window.location.search).get('trial');
+    if (fromUrl) sessionStorage.setItem('trial_token', fromUrl);
+    return sessionStorage.getItem('trial_token') || '';
+  });
+  const onTrial = Boolean(trialToken);
 
   // Pricing loaded from backend
   const [pricing, setPricing] = useState({
@@ -106,6 +111,7 @@ export default function OnboardingFlow({ onComplete, onBack }) {
       postcode: 'UK',
       passcode: passcode || '1234',
       plan_type: selectedPlan,
+      affiliate_code: localStorage.getItem('hablachat_ref') || '',
     })
       .then((client) => {
         if (client?.id) setClientId(client.id);
@@ -122,17 +128,15 @@ export default function OnboardingFlow({ onComplete, onBack }) {
     const emailToUse = email.trim() || localStorage.getItem('onboarding_email') || 'client@hablachat.app';
 
     try {
-      if (!PAYMENTS_ENABLED) {
-        const client = await registerBusiness({
-          model_name: (modelName || localStorage.getItem('onboarding_model_name') || 'Anna').trim(),
+      if (onTrial) {
+        const res = await claimTrial({
+          token: trialToken,
+          model_name: (modelName || localStorage.getItem('onboarding_model_name') || '').trim(),
           email: emailToUse,
-          address: 'Configured in Setup',
-          postcode: 'UK',
           passcode: passcode || localStorage.getItem('user_custom_pin') || '1234',
           plan_type: selectedPlan,
+          affiliate_code: localStorage.getItem('hablachat_ref') || '',
         });
-        if (client?.id) setClientId(client.id);
-        const res = await loginAccount(emailToUse, passcode || localStorage.getItem('user_custom_pin') || '1234');
         if (res?.access_token) {
           localStorage.setItem('auth_token', res.access_token);
           localStorage.setItem('admin_authenticated', 'true');
@@ -140,6 +144,7 @@ export default function OnboardingFlow({ onComplete, onBack }) {
           if (res.email) localStorage.setItem('onboarding_email', res.email);
           if (res.model_name) localStorage.setItem('onboarding_model_name', res.model_name);
         }
+        sessionStorage.removeItem('trial_token');
         if (onComplete) onComplete('settings');
         else setCurrentStep(3);
         return;
@@ -160,19 +165,12 @@ export default function OnboardingFlow({ onComplete, onBack }) {
         return;
       }
 
-      // Fallback if Stripe is in test/offline mode
-      await processCheckout({
-        client_id: clientId || 1,
-        email: emailToUse,
-        plan_type: activePlan.id,
-        amount: activePlan.price,
-        currency: 'GBP',
-      });
-      if (onComplete) {
-        onComplete('settings');
-      } else {
-        setCurrentStep(3);
-      }
+      const stripeError = stripeRes?.error;
+      const message = typeof stripeError === 'string'
+        ? stripeError
+        : stripeError?.message || 'Payment could not be started. Please try again.';
+      setError(message);
+      return;
     } catch (err) {
       const detail =
         err.response?.data?.detail ||
@@ -201,7 +199,10 @@ export default function OnboardingFlow({ onComplete, onBack }) {
             {onBack && (
               <button
                 type="button"
-                onClick={onBack}
+                onClick={() => {
+                  sessionStorage.removeItem('trial_token');
+                  if (onBack) onBack();
+                }}
                 className="w-8 h-8 rounded-xl bg-[#1c131c] border border-[#49303d] hover:border-[#ed87a5] flex items-center justify-center text-[#bfb0b9] hover:text-[#fff5f7] transition"
                 aria-label="Back"
               >
@@ -341,7 +342,7 @@ export default function OnboardingFlow({ onComplete, onBack }) {
               type="submit"
               className="hc-primary w-full font-bold text-sm py-3.5 rounded-xl shadow-lg transition-all active:scale-95 flex items-center justify-center gap-1.5 mt-4"
             >
-              <span>{PAYMENTS_ENABLED ? 'Continue to Payment' : 'Continue to Setup'}</span>
+              <span>{onTrial ? 'Continue' : 'Continue to Payment'}</span>
               <ArrowRight className="w-4 h-4" />
             </button>
           </form>
@@ -351,8 +352,8 @@ export default function OnboardingFlow({ onComplete, onBack }) {
         {currentStep === 2 && !activated && (
           <div className="space-y-4">
             <div className="text-center mb-4">
-              <h2 className="hc-serif text-2xl font-semibold text-[#fff5f7] mb-1">{PAYMENTS_ENABLED ? 'Activate Membership' : 'Continue Setup'}</h2>
-              <p className="text-xs text-[#bfb0b9]">{PAYMENTS_ENABLED ? 'Complete payment to unlock your 6-step AI setup' : 'Payment is turned off for this test. Continue into setup.'}</p>
+              <h2 className="hc-serif text-2xl font-semibold text-[#fff5f7] mb-1">{onTrial ? '24-hour trial' : 'Activate Membership'}</h2>
+              <p className="text-xs text-[#bfb0b9]">{onTrial ? 'This link includes 24 hours on 07562859247. No payment is taken.' : 'Complete payment to unlock your 6-step AI setup'}</p>
             </div>
 
             <div className="bg-[#1c131c]/90 border border-[#49303d] rounded-2xl p-5 space-y-4">
@@ -384,12 +385,12 @@ export default function OnboardingFlow({ onComplete, onBack }) {
                 {activating ? (
                   <>
                     <Loader2 className="w-5 h-5 animate-spin" />
-                    <span>{PAYMENTS_ENABLED ? 'Processing Payment...' : 'Opening setup...'}</span>
+                    <span>{onTrial ? 'Opening your trial...' : 'Processing Payment...'}</span>
                   </>
                 ) : (
                   <>
                     <CreditCard className="w-5 h-5" />
-                    <span>{PAYMENTS_ENABLED ? `Pay £${activePlan.price.toFixed(2)} & Continue to Setup` : 'Continue to Setup'}</span>
+                    <span>{onTrial ? 'Start 24-hour trial' : `Pay £${activePlan.price.toFixed(2)} & Continue to Setup`}</span>
                   </>
                 )}
               </button>

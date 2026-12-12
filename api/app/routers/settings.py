@@ -11,7 +11,7 @@ from sqlalchemy.orm import Session as DBSession
 from app.auth import require_auth
 from app.database import get_db
 from app.models import BotSetting, Client
-from app.phones import assert_account_lines, assert_number_available, normalize_phone
+from app.phones import assert_account_lines, assert_number_available, is_open_trial, normalize_phone, TRIAL_LINE
 from app.schemas import SettingsOut, SettingsUpdate
 from app.config import settings as env_settings
 from app.services.claude_engine import DEFAULT_SYSTEM_PROMPT
@@ -371,6 +371,20 @@ def match_profile(db: DBSession, from_sim: str, wa_instance: str):
 
 def resolve_inbound_profile(db: DBSession, from_sim: str, wa_instance: str):
     """Return the matching profile and the account that should see the chat."""
+    sim_key = normalize_phone(from_sim)
+    if sim_key == TRIAL_LINE:
+        now = datetime.datetime.utcnow()
+        trials = [
+            client for client in db.query(Client).all()
+            if normalize_phone(client.phone_number) == TRIAL_LINE and is_open_trial(client, now)
+        ]
+        if trials:
+            trial = max(trials, key=lambda client: client.trial_ends_at)
+            owned = owned_profiles(db, trial)
+            profile = owned[0] if owned else None
+            if profile is not None and not profile.get("owner_client_id"):
+                profile["owner_client_id"] = trial.id
+            return profile, trial.id
     profile = match_profile(db, from_sim, wa_instance)
     owner_id = profile.get("owner_client_id") if profile else None
     if profile and not owner_id:
