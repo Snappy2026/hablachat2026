@@ -69,8 +69,8 @@ export default function LandingPage({ onGetStarted, weeklyCharge, onOpenAdmin = 
       {/* Top Navigation */}
       <nav className="w-[min(1180px,92%)] mx-auto flex items-center justify-between py-6 gap-3">
         <div
-          className="text-[26px] sm:text-[30px] font-semibold leading-none tracking-tight"
-          style={{ fontFamily: '"Cormorant Garamond", serif' }}
+          className="text-[24px] sm:text-[28px] font-bold leading-none tracking-tight"
+          style={{ fontFamily: '"Syne", sans-serif' }}
         >
           <span className="text-[#e88baa]">✦</span> HablaChat
         </div>
@@ -112,10 +112,10 @@ export default function LandingPage({ onGetStarted, weeklyCharge, onOpenAdmin = 
           </div>
 
           <h1
-            className="font-semibold my-6 leading-[0.98]"
+            className="font-bold my-6 leading-[1.02] tracking-tight"
             style={{
-              fontFamily: '"Cormorant Garamond", serif',
-              fontSize: 'clamp(54px, 7vw, 96px)',
+              fontFamily: '"Syne", sans-serif',
+              fontSize: 'clamp(44px, 6.2vw, 84px)',
             }}
           >
             <span>{c.line1}</span>
