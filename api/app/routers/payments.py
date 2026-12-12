@@ -104,7 +104,7 @@ def process_checkout(payload: CheckoutRequest, db: Session = Depends(get_db)):
     )
 
 @router.get("/verify-session")
-def verify_checkout_session(session_id: str, db: DBSession = Depends(get_db)):
+def verify_checkout_session(session_id: str, db: Session = Depends(get_db)):
     """Verify Stripe Checkout Session server-side before issuing an authenticated member token."""
     if not session_id or not session_id.startswith("cs_"):
         raise HTTPException(status_code=400, detail="Invalid Stripe session ID.")
