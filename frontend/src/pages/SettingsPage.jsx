@@ -73,7 +73,7 @@ export default function SettingsPage() {
   };
 
   const handleReassignPhone = async (clientId, currentPhone) => {
-    const newPhone = prompt('Enter new assigned Telnyx Mobile Line for this model:', currentPhone || '+44 7791 126970');
+    const newPhone = prompt('Enter new assigned mobile line for this model:', currentPhone || '+447562859247');
     if (!newPhone) return;
     try {
       await updateClientPhone(clientId, newPhone.trim());

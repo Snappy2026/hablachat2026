@@ -32,3 +32,16 @@ def update_booking_status(
     booking.status = status
     db.commit()
     return {"status": "success", "booking_id": booking.id, "new_status": booking.status}
+
+@router.delete("/{booking_id}")
+def delete_booking(booking_id: int, db: DBSession = Depends(get_db)):
+    """
+    Remove a booking. The linked chat session is left intact.
+    """
+    booking = db.query(Booking).filter(Booking.id == booking_id).first()
+    if not booking:
+        raise HTTPException(status_code=404, detail="Booking not found")
+
+    db.delete(booking)
+    db.commit()
+    return {"status": "success", "booking_id": booking_id}

@@ -168,7 +168,7 @@ def get_all_clients(db: DBSession = Depends(get_db)):
             "id": c.id,
             "model_name": c.model_name,
             "email": c.email,
-            "phone_number": c.phone_number or "+1 (260) 366-0928",
+            "phone_number": c.phone_number or "+447562859247",
             "status": c.status,
             "onboarded_at": c.onboarded_at.isoformat() if c.onboarded_at else "Pending Payment",
             "created_at": c.created_at.isoformat() if c.created_at else None,

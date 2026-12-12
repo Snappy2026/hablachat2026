@@ -24,6 +24,7 @@ export default function App() {
   const [weeklyCharge, setWeeklyCharge] = useState(0.30);
 
   const [activeTab, setActiveTab] = useState('messages');
+  const [chatSessionId, setChatSessionId] = useState(null);
   const [reviews, setReviews] = useState([]);
   const [isConnected, setIsConnected] = useState(false);
   const [isSimulatorOpen, setIsSimulatorOpen] = useState(false);
@@ -423,8 +424,20 @@ export default function App() {
               onOpenSimulator={() => setIsSimulatorOpen(true)}
             />
           )}
-          {activeTab === 'messages' && <MessagesPage />}
-          {activeTab === 'bookings' && <BookingsPage />}
+          {activeTab === 'messages' && (
+            <MessagesPage
+              focusSessionId={chatSessionId}
+              onFocusHandled={() => setChatSessionId(null)}
+            />
+          )}
+          {activeTab === 'bookings' && (
+            <BookingsPage
+              onOpenChat={(sessionId) => {
+                setChatSessionId(sessionId);
+                setActiveTab('messages');
+              }}
+            />
+          )}
           {activeTab === 'settings' && <SettingsPage />}
         </Suspense>
       </main>

@@ -3,7 +3,7 @@ import { MessageCircle, Send, User, Sparkles, UserCheck, ArrowLeft } from 'lucid
 import { getSessions, getSessionMessages, sendManualReply } from '../services/api';
 import { useLanguage } from '../context/LanguageContext';
 
-export default function MessagesPage() {
+export default function MessagesPage({ focusSessionId = null, onFocusHandled }) {
   const { t } = useLanguage();
   const [sessions, setSessions] = useState([]);
   const [selectedSession, setSelectedSession] = useState(null);
@@ -14,6 +14,46 @@ export default function MessagesPage() {
   useEffect(() => {
     fetchSessions();
   }, []);
+
+  useEffect(() => {
+    if (!focusSessionId) return undefined;
+    let cancelled = false;
+
+    (async () => {
+      setLoading(true);
+      try {
+        const [sessionResult, messageResult] = await Promise.allSettled([
+          getSessions(),
+          getSessionMessages(focusSessionId),
+        ]);
+        if (cancelled) return;
+
+        const data = sessionResult.status === 'fulfilled' && Array.isArray(sessionResult.value)
+          ? sessionResult.value
+          : [];
+        setSessions(data);
+
+        const sess = data.find((item) => item.id === focusSessionId);
+        if (!sess) return;
+
+        setSelectedSession(sess);
+        setMessages(messageResult.status === 'fulfilled' && Array.isArray(messageResult.value)
+          ? messageResult.value
+          : []);
+      } catch (err) {
+        console.error('Error opening booking chat:', err);
+      } finally {
+        if (!cancelled) {
+          setLoading(false);
+          onFocusHandled?.();
+        }
+      }
+    })();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [focusSessionId]);
 
   const fetchSessions = async () => {
     try {

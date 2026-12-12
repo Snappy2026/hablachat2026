@@ -83,6 +83,11 @@ export const updateBookingStatus = async (bookingId, status) => {
   return response.data;
 };
 
+export const deleteBooking = async (bookingId) => {
+  const response = await api.delete(`/bookings/${bookingId}`);
+  return response.data;
+};
+
 export const getSettings = async () => {
   const response = await api.get('/settings');
   return response.data;
