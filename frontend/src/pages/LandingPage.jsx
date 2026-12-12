@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Bell, Blocks, Hand, Moon, Phone, ShieldCheck, Sparkles, Image } from 'lucide-react';
 import { useLanguage } from '../context/LanguageContext';
+import BrandLogo from '../components/BrandLogo';
 
 const COPY = {
   en: {
@@ -311,7 +312,7 @@ function SubscriptionCard({ copy, language, onGetStarted }) {
           </div>
         </div>
 
-        <h2 className="text-center text-[28px] font-bold tracking-tight text-[#f6f1f3]">HablaChat</h2>
+        <BrandLogo className="mx-auto h-16" />
 
         <ul className="mt-6 space-y-3.5">
           {copy.features.map(([feature, means], index) => {
@@ -381,9 +382,7 @@ function SiteFooter({ copy, onGetStarted, onOpenAdmin }) {
       <div className="mx-auto flex max-w-5xl flex-col gap-6" style={{ fontFamily: 'Inter, system-ui, sans-serif' }}>
         <div className="flex items-start justify-between gap-6">
           <div className="min-w-0 max-w-md">
-            <p className="text-lg text-[#f6f1f3]">
-              <span className="text-[#e7a8bc]">✦</span> HablaChat
-            </p>
+            <BrandLogo className="h-14" />
             <p className="mt-1 text-sm text-[#b7a6af]">{copy.footerTag}</p>
             <a href={`mailto:${CONTACT_EMAIL}`} className="mt-3 block text-[11px] text-[#c4b3bc] hover:text-[#e7b4c6] sm:text-xs">
               {CONTACT_EMAIL}
@@ -429,9 +428,7 @@ export default function LandingPage({ onGetStarted, onOpenAdmin = () => {} }) {
   return (
     <div className="bg-[#0c090c] text-[#f7f2f4]" style={{ fontFamily: '"KalenorOX", "Iowan Old Style", "Palatino Linotype", serif' }}>
       <nav className="fixed top-0 inset-x-0 z-40 flex items-center justify-between gap-2 bg-gradient-to-b from-[#0c090c] via-[#0c090c]/80 to-transparent px-4 py-4 sm:px-10">
-        <div className="shrink-0 text-[18px] font-medium leading-none tracking-tight sm:text-[22px]">
-          <span className="text-[#e7a8bc]">✦</span> HablaChat
-        </div>
+        <BrandLogo className="h-9 shrink-0 sm:h-12" />
         <div className="flex min-w-0 items-center gap-2">
           <select
             value={language}

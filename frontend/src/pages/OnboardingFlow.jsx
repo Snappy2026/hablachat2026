@@ -10,6 +10,7 @@ import {
 // Turn back on when this signup test is finished.
 const PAYMENTS_ENABLED = false;
 import ReplyWizard from '../components/ReplyWizard';
+import BrandLogo from '../components/BrandLogo';
 
 const STEPS = [
   { id: 1, label: 'Account & Plan' },
@@ -207,10 +208,7 @@ export default function OnboardingFlow({ onComplete, onBack }) {
                 <ArrowLeft className="w-4 h-4" />
               </button>
             )}
-            <div className="w-9 h-9 rounded-xl bg-[#351e2b] border border-[#a75b75]/60 flex items-center justify-center text-[#ed87a5] text-lg">
-              ✦
-            </div>
-            <span className="hc-serif font-semibold text-base text-[#fff5f7]">HablaChat Setup</span>
+            <BrandLogo className="h-11" />
           </div>
           <span className="text-xs text-[#bfb0b9] font-medium">Step {currentStep} of 3</span>
         </div>

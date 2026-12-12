@@ -1,6 +1,7 @@
 import React, { useState, useEffect, Suspense, lazy } from 'react';
 import { Eye, EyeOff } from 'lucide-react';
 import Navbar from './components/Navbar';
+import BrandLogo from './components/BrandLogo';
 import BottomNav from './components/BottomNav';
 import LandingPage from './pages/LandingPage';
 import { getPendingReviews, approveReview, rejectReview, getWeeklyCharge, loginAccount, verifyStripeSession } from './services/api';
@@ -253,9 +254,7 @@ export default function App() {
     return (
       <div className="min-h-screen bg-[#100a0e] flex items-center justify-center">
         <div className="text-center">
-          <div className="w-12 h-12 rounded-2xl hc-primary flex items-center justify-center shadow-lg mx-auto mb-4 animate-pulse text-xl">
-            ✦
-          </div>
+          <BrandLogo className="mx-auto mb-4 h-14" />
           <p className="text-[#bfb0b9] text-xs">Loading...</p>
         </div>
       </div>
@@ -276,9 +275,7 @@ export default function App() {
         {isPinModalOpen && (
           <div className="fixed inset-0 z-50 bg-[#100a0e]/85 backdrop-blur-md flex items-center justify-center p-4">
             <div className="glass-card w-full max-w-sm p-6 rounded-3xl border border-[#49303d] text-center animate-fade-in-up shadow-2xl">
-              <div className="w-12 h-12 rounded-2xl bg-[#351e2b] border border-[#a75b75]/60 flex items-center justify-center mx-auto mb-3 text-[#ed87a5] text-xl">
-                ✦
-              </div>
+              <BrandLogo className="mx-auto mb-3 h-14" />
               <h3 className="hc-serif font-semibold text-lg text-[#fff5f7] mb-1">Sign In to HablaChat</h3>
               <p className="text-xs text-[#bfb0b9] mb-4">Enter your registered email &amp; password/PIN</p>
 

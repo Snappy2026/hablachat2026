@@ -1,6 +1,7 @@
 import React from 'react';
 import { LogOut } from 'lucide-react';
 import { useLanguage } from '../context/LanguageContext';
+import BrandLogo from './BrandLogo';
 
 const HEADER_LANGUAGES = [
   { code: 'en', label: '🇬🇧 EN' },
@@ -17,26 +18,14 @@ export default function Navbar({ isConnected, onViewLanding, onOpenSimulator, on
         {/* Brand Logo & Name */}
         <button
           onClick={onViewLanding}
-          className="flex items-center gap-2.5 text-left group"
+          className="flex items-center gap-2 text-left"
           title="HablaChat"
         >
-          <div className="w-9 h-9 rounded-xl bg-[#351e2b] border border-[#a75b75]/60 flex items-center justify-center shadow-lg text-[#ed87a5] text-lg group-hover:border-[#ed87a5] transition">
-            ✦
-          </div>
-          <div>
-            <div className="flex items-center gap-2">
-              <h1 className="hc-serif font-semibold text-base text-[#fff5f7] tracking-tight leading-none">
-                HablaChat
-              </h1>
-              <span
-                className={`w-2 h-2 rounded-full ${isConnected ? 'bg-emerald-400' : 'bg-[#ed87a5]'}`}
-                title={isConnected ? 'Live' : 'Connecting'}
-              />
-            </div>
-            <p className="text-[11px] text-[#bfb0b9] font-medium leading-tight mt-0.5">
-              {t('nav.subtitle')}
-            </p>
-          </div>
+          <BrandLogo className="h-11" />
+          <span
+            className={`h-2 w-2 shrink-0 rounded-full ${isConnected ? 'bg-emerald-400' : 'bg-[#ed87a5]'}`}
+            title={isConnected ? 'Live' : 'Connecting'}
+          />
         </button>
 
         <div className="flex items-center gap-2">
