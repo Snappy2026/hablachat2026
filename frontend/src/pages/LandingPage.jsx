@@ -17,8 +17,8 @@ const COPY = {
     detail1: 'Manage your multilingual inbox without constantly translating messages.',
     feature2: 'Your personality',
     detail2: "Personalise your assistant's tone and communication preferences.",
-    feature3: 'Always in control',
-    detail3: 'Set your boundaries and review or take over conversations.',
+    valueLine: 'Replies to your messages, speaks to your clients, can send them photos & book them in.',
+    valueTag: 'Save money and work smart.',
   },
   es: {
     eyebrow: 'TU ASISTENTE PERSONAL DE IA',
@@ -35,8 +35,8 @@ const COPY = {
     detail1: 'Gestiona tus mensajes sin traducir constantemente.',
     feature2: 'Tu personalidad',
     detail2: 'Personaliza el tono y el estilo de comunicación.',
-    feature3: 'Siempre en control',
-    detail3: 'Define tus límites y toma el control de tus conversaciones.',
+    valueLine: 'Responde tus mensajes, habla con tus clientes, puede enviarles fotos y agendarlos.',
+    valueTag: 'Ahorra dinero y trabaja inteligente.',
   },
   pt: {
     eyebrow: 'SUA ASSISTENTE PESSOAL DE IA',
@@ -53,8 +53,8 @@ const COPY = {
     detail1: 'Gerencie suas mensagens sem precisar traduzir o tempo todo.',
     feature2: 'Sua personalidade',
     detail2: 'Personalize o tom e o estilo de comunicação.',
-    feature3: 'Sempre no controle',
-    detail3: 'Defina seus limites e assuma suas conversas quando quiser.',
+    valueLine: 'Responde suas mensagens, fala com seus clientes, pode enviar fotos e agendá-los.',
+    valueTag: 'Economize dinheiro e trabalhe de forma inteligente.',
   },
 };
 
@@ -149,31 +149,19 @@ export default function LandingPage({ onGetStarted, weeklyCharge, onOpenAdmin = 
         </div>
       </section>
 
-      {/* 3 Feature Cards */}
-      <section className="w-[min(1180px,92%)] mx-auto grid grid-cols-1 md:grid-cols-3 gap-4 py-10">
-        <article
-          className="p-7 rounded-[20px] border border-white/10"
+      {/* Value Statement */}
+      <section className="w-[min(1180px,92%)] mx-auto py-10">
+        <div
+          className="p-7 sm:p-10 rounded-[20px] border border-white/10 text-center"
           style={{ background: 'linear-gradient(145deg, #29121f, #170e17)' }}
         >
-          <h3 className="text-[#e88baa] font-semibold text-base mb-2">{c.feature1}</h3>
-          <p className="text-[#c9b0bd] text-sm leading-[1.7]">{c.detail1}</p>
-        </article>
-
-        <article
-          className="p-7 rounded-[20px] border border-white/10"
-          style={{ background: 'linear-gradient(145deg, #29121f, #170e17)' }}
-        >
-          <h3 className="text-[#e88baa] font-semibold text-base mb-2">{c.feature2}</h3>
-          <p className="text-[#c9b0bd] text-sm leading-[1.7]">{c.detail2}</p>
-        </article>
-
-        <article
-          className="p-7 rounded-[20px] border border-white/10"
-          style={{ background: 'linear-gradient(145deg, #29121f, #170e17)' }}
-        >
-          <h3 className="text-[#e88baa] font-semibold text-base mb-2">{c.feature3}</h3>
-          <p className="text-[#c9b0bd] text-sm leading-[1.7]">{c.detail3}</p>
-        </article>
+          <p className="text-[#fff5f8] text-lg sm:text-2xl font-medium leading-[1.5] max-w-3xl mx-auto">
+            {c.valueLine}
+          </p>
+          <p className="text-[#e88baa] text-base sm:text-xl font-medium mt-3">
+            {c.valueTag}
+          </p>
+        </div>
       </section>
 
       {/* Footer */}
