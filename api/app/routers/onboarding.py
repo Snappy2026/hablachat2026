@@ -246,3 +246,37 @@ def update_client_passcode(client_id: int, payload: dict, db: DBSession = Depend
     client.passcode = new_passcode
     db.commit()
     return {"status": "ok", "client_id": client_id, "new_passcode": new_passcode}
+
+
+@router.post("/login")
+def login_account(payload: dict, db: DBSession = Depends(get_db)):
+    """Authenticate either Master Admin (by master passcode) or a Member (by email + PIN/password)."""
+    import os
+    email = (payload.get("email") or "").strip().lower()
+    passcode = (payload.get("passcode") or "").strip()
+
+    if not passcode:
+        raise HTTPException(status_code=400, detail="Please enter your password or PIN.")
+
+    master_pass = get_setting(db, "master_admin_passcode", os.getenv("MASTER_ADMIN_PASSCODE", "197666666"))
+    if passcode == master_pass and not email:
+        return {"status": "ok", "role": "master_admin", "model_name": "Master Admin"}
+
+    if not email:
+        raise HTTPException(status_code=400, detail="Please enter your registered email address.")
+
+    from sqlalchemy import func
+    client = db.query(Client).filter(func.lower(Client.email) == email).first()
+    if not client or (client.passcode or "") != passcode:
+        raise HTTPException(status_code=401, detail="Incorrect email or password/PIN.")
+
+    if (client.status or "").lower() == "suspended":
+        raise HTTPException(status_code=403, detail="Your account is suspended. Please contact support.")
+
+    return {
+        "status": "ok",
+        "role": "member",
+        "client_id": client.id,
+        "model_name": client.model_name,
+        "email": client.email,
+    }

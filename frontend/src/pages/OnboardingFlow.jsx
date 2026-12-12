@@ -265,18 +265,19 @@ export default function OnboardingFlow({ onComplete, onBack }) {
 
               <div>
                 <label className="text-[11px] font-medium text-[#bfb0b9] mb-1 flex items-center gap-1.5">
-                  <Smartphone className="w-3.5 h-3.5 text-[#ed87a5]" /> 4-Digit Security PIN *
+                  <Smartphone className="w-3.5 h-3.5 text-[#ed87a5]" /> Create Password or 4-Digit PIN *
                 </label>
                 <input
                   type="password"
-                  maxLength={4}
+                  minLength={4}
+                  maxLength={32}
                   value={passcode}
                   onChange={(e) => setPasscode(e.target.value)}
-                  placeholder="1234"
+                  placeholder="Min 4 characters or PIN"
                   required
-                  className="w-full bg-[#100a0e]/70 border border-[#49303d] rounded-xl px-3.5 py-2.5 text-xs text-[#fff5f7] font-mono font-bold tracking-widest focus:outline-none focus:border-[#ed87a5]"
+                  className="w-full bg-[#100a0e]/70 border border-[#49303d] rounded-xl px-3.5 py-2.5 text-xs text-[#fff5f7] font-semibold focus:outline-none focus:border-[#ed87a5]"
                 />
-                <p className="text-[10px] text-[#bfb0b9]/70 mt-1">Used with your email to sign in anytime.</p>
+                <p className="text-[10px] text-[#bfb0b9]/70 mt-1">Used with your email to sign in on any device.</p>
               </div>
             </div>
 

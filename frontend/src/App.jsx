@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { Eye, EyeOff } from 'lucide-react';
 import Navbar from './components/Navbar';
 import BottomNav from './components/BottomNav';
 import SimulatorModal from './components/SimulatorModal';
@@ -10,7 +11,7 @@ import SettingsPage from './pages/SettingsPage';
 import LandingPage from './pages/LandingPage';
 import OnboardingFlow from './pages/OnboardingFlow';
 import PublicChatPage from './pages/PublicChatPage';
-import { getPendingReviews, approveReview, rejectReview, getOnboardingStatus, getWeeklyCharge } from './services/api';
+import { getPendingReviews, approveReview, rejectReview, getOnboardingStatus, getWeeklyCharge, loginAccount } from './services/api';
 import { wsService } from './services/websocket';
 
 import { LanguageProvider } from './context/LanguageContext';
@@ -28,10 +29,14 @@ export default function App() {
   const [isInstallOpen, setIsInstallOpen] = useState(false);
   const [toastMessage, setToastMessage] = useState(null);
 
-  // Admin PIN Auth state
+  // Admin / Member Login Modal state
   const [isPinModalOpen, setIsPinModalOpen] = useState(false);
+  const [emailInput, setEmailInput] = useState(() => localStorage.getItem('onboarding_email') || '');
   const [pinInput, setPinInput] = useState('');
-  const [pinError, setPinError] = useState(false);
+  const [showPin, setShowPin] = useState(false);
+  const [pinError, setPinError] = useState('');
+  const [loginLoading, setLoginLoading] = useState(false);
+  const [showForgotHelp, setShowForgotHelp] = useState(false);
   const [pendingView, setPendingView] = useState(null);
 
   // Check onboarding status in background on mount
@@ -159,35 +164,60 @@ export default function App() {
     }
   };
 
-  const handlePinSubmit = (e) => {
+  const handlePinSubmit = async (e) => {
     e.preventDefault();
-    const savedMasterPasscode = localStorage.getItem('master_admin_passcode') || '197666666';
-    if (pinInput === savedMasterPasscode) {
+    if (!pinInput.trim()) {
+      setPinError('Please enter your password or PIN.');
+      return;
+    }
+    setLoginLoading(true);
+    setPinError('');
+    try {
+      const res = await loginAccount(emailInput.trim(), pinInput.trim());
       localStorage.setItem('admin_authenticated', 'true');
-      localStorage.setItem('is_master_admin', 'true');
+      localStorage.setItem('is_master_admin', res.role === 'master_admin' ? 'true' : 'false');
+      if (res.email) localStorage.setItem('onboarding_email', res.email);
+      if (res.model_name) localStorage.setItem('onboarding_model_name', res.model_name);
       localStorage.setItem('app_view', 'dashboard');
       setIsPinModalOpen(false);
       setPinInput('');
-      setPinError(false);
+      setPinError('');
       const targetView = pendingView || 'dashboard';
       setAppView(targetView);
       if (targetView === 'dashboard') {
         initDashboard();
       }
-    } else {
-      setPinError(true);
-      setPinInput('');
+    } catch (err) {
+      // Fallback check for locally customized Master Passcode if offline
+      const savedMasterPasscode = localStorage.getItem('master_admin_passcode');
+      if (!emailInput.trim() && savedMasterPasscode && pinInput.trim() === savedMasterPasscode) {
+        localStorage.setItem('admin_authenticated', 'true');
+        localStorage.setItem('is_master_admin', 'true');
+        localStorage.setItem('app_view', 'dashboard');
+        setIsPinModalOpen(false);
+        setPinInput('');
+        setPinError('');
+        setAppView('dashboard');
+        initDashboard();
+      } else {
+        const msg = err.response?.data?.detail || 'Incorrect email or password/PIN.';
+        setPinError(msg);
+      }
+    } finally {
+      setLoginLoading(false);
     }
   };
 
   const handleLogout = () => {
-    localStorage.clear();
+    localStorage.removeItem('admin_authenticated');
+    localStorage.removeItem('is_master_admin');
+    localStorage.removeItem('app_view');
     sessionStorage.clear();
     setPinInput('');
-    setPinError(false);
+    setPinError('');
     setIsPinModalOpen(false);
     setAppView('landing');
-    setToastMessage('🔒 Logged out cleanly. All session keys purged.');
+    setToastMessage('🔒 Logged out cleanly.');
   };
 
   const handleOnboardingComplete = (targetTab = 'settings') => {
@@ -221,32 +251,75 @@ export default function App() {
           weeklyCharge={weeklyCharge}
         />
 
-        {/* PIN Security Modal */}
+        {/* Member & Manager Login Modal */}
         {isPinModalOpen && (
           <div className="fixed inset-0 z-50 bg-[#100a0e]/85 backdrop-blur-md flex items-center justify-center p-4">
-            <div className="glass-card w-full max-w-xs p-6 rounded-3xl border border-[#49303d] text-center animate-fade-in-up shadow-2xl">
+            <div className="glass-card w-full max-w-sm p-6 rounded-3xl border border-[#49303d] text-center animate-fade-in-up shadow-2xl">
               <div className="w-12 h-12 rounded-2xl bg-[#351e2b] border border-[#a75b75]/60 flex items-center justify-center mx-auto mb-3 text-[#ed87a5] text-xl">
                 ✦
               </div>
-              <h3 className="hc-serif font-semibold text-lg text-[#fff5f7] mb-1">Manager Passcode</h3>
-              <p className="text-xs text-[#bfb0b9] mb-4">Enter passcode to access HablaChat Backoffice</p>
+              <h3 className="hc-serif font-semibold text-lg text-[#fff5f7] mb-1">Sign In to HablaChat</h3>
+              <p className="text-xs text-[#bfb0b9] mb-4">Enter your registered email &amp; password/PIN</p>
 
-              <form onSubmit={handlePinSubmit} className="space-y-3">
-                <input
-                  type="password"
-                  maxLength={20}
-                  value={pinInput}
-                  onChange={(e) => {
-                    setPinInput(e.target.value);
-                    setPinError(false);
-                  }}
-                  placeholder="Enter passcode"
-                  className="w-full text-center text-xl font-bold tracking-widest bg-[#100a0e] border border-[#49303d] rounded-xl py-3 text-[#fff5f7] focus:outline-none focus:border-[#ed87a5]"
-                  autoFocus
-                />
+              <form onSubmit={handlePinSubmit} className="space-y-3 text-left">
+                <div>
+                  <label className="block text-[11px] text-[#bfb0b9] mb-1">Email</label>
+                  <input
+                    type="email"
+                    value={emailInput}
+                    onChange={(e) => {
+                      setEmailInput(e.target.value);
+                      setPinError('');
+                    }}
+                    placeholder="anna@example.com (blank for Master Admin)"
+                    className="w-full text-xs bg-[#100a0e] border border-[#49303d] rounded-xl px-3.5 py-2.5 text-[#fff5f7] placeholder:text-[#bfb0b9]/40 focus:outline-none focus:border-[#ed87a5]"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-[11px] text-[#bfb0b9] mb-1">Password or PIN</label>
+                  <div className="relative">
+                    <input
+                      type={showPin ? 'text' : 'password'}
+                      maxLength={32}
+                      value={pinInput}
+                      onChange={(e) => {
+                        setPinInput(e.target.value);
+                        setPinError('');
+                      }}
+                      placeholder="Enter password or PIN"
+                      className="w-full text-sm font-semibold bg-[#100a0e] border border-[#49303d] rounded-xl pl-3.5 pr-10 py-2.5 text-[#fff5f7] focus:outline-none focus:border-[#ed87a5]"
+                      autoFocus
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setShowPin((v) => !v)}
+                      className="absolute right-3 top-2.5 text-[#bfb0b9] hover:text-[#fff5f7]"
+                      aria-label={showPin ? 'Hide password' : 'Show password'}
+                    >
+                      {showPin ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                    </button>
+                  </div>
+                </div>
 
                 {pinError && (
-                  <p className="text-[#ed87a5] text-xs font-semibold">Incorrect passcode. Please try again.</p>
+                  <p className="text-[#ed87a5] text-xs font-semibold text-center">{pinError}</p>
+                )}
+
+                <div className="text-right">
+                  <button
+                    type="button"
+                    onClick={() => setShowForgotHelp((v) => !v)}
+                    className="text-[11px] text-[#f5a9bf] hover:underline"
+                  >
+                    Forgot password / PIN?
+                  </button>
+                </div>
+
+                {showForgotHelp && (
+                  <p className="text-[11px] text-[#bfb0b9] bg-[#1c131c] border border-[#49303d] rounded-xl p-2.5">
+                    Message your Agency Manager or HablaChat Support with your registered email to reset your password/PIN.
+                  </p>
                 )}
 
                 <div className="flex gap-2 pt-1">
@@ -259,9 +332,10 @@ export default function App() {
                   </button>
                   <button
                     type="submit"
-                    className="flex-1 hc-primary text-xs py-3 rounded-xl shadow-lg transition"
+                    disabled={loginLoading}
+                    className="flex-1 hc-primary text-xs py-3 rounded-xl shadow-lg transition disabled:opacity-60"
                   >
-                    Unlock
+                    {loginLoading ? 'Signing in...' : 'Sign In'}
                   </button>
                 </div>
               </form>

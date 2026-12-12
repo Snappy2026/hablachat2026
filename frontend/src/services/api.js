@@ -156,6 +156,11 @@ export const getWeeklyCharge = async () => {
   return response.data;
 };
 
+export const loginAccount = async (email, passcode) => {
+  const response = await api.post('/onboarding/login', { email, passcode });
+  return response.data;
+};
+
 export const completeOnboarding = async (data) => {
   const response = await api.post('/onboarding/complete', data);
   return response.data;
