@@ -65,12 +65,15 @@ export default function LandingPage({ onGetStarted, weeklyCharge, onOpenAdmin = 
   const displayPrice = weeklyCharge ? Number(weeklyCharge).toFixed(0) : '45';
 
   return (
-    <div className="min-h-screen bg-[#10090e] text-[#fff5f8] font-sans flex flex-col">
+    <div
+      className="min-h-screen bg-[#10090e] text-[#fff5f8] flex flex-col"
+      style={{ fontFamily: '"KalenorOX", "Inter", sans-serif' }}
+    >
       {/* Top Navigation */}
       <nav className="w-[min(1180px,92%)] mx-auto flex items-center justify-between py-6 gap-3">
         <div
-          className="text-[24px] sm:text-[28px] font-bold leading-none tracking-tight"
-          style={{ fontFamily: '"Syne", sans-serif' }}
+          className="text-[24px] sm:text-[28px] font-medium leading-none tracking-tight"
+          style={{ fontFamily: '"KalenorOX", sans-serif' }}
         >
           <span className="text-[#e88baa]">✦</span> HablaChat
         </div>
@@ -112,9 +115,9 @@ export default function LandingPage({ onGetStarted, weeklyCharge, onOpenAdmin = 
           </div>
 
           <h1
-            className="font-bold my-6 leading-[1.02] tracking-tight"
+            className="font-medium my-6 leading-[1.02] tracking-tight"
             style={{
-              fontFamily: '"Syne", sans-serif',
+              fontFamily: '"KalenorOX", sans-serif',
               fontSize: 'clamp(44px, 6.2vw, 84px)',
             }}
           >

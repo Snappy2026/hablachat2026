@@ -2,6 +2,30 @@
 @tailwind components;
 @tailwind utilities;
 
+@font-face {
+  font-family: 'KalenorOX';
+  src: url('/fonts/KalenorOX-Light.otf') format('opentype');
+  font-weight: 300;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: 'KalenorOX';
+  src: url('/fonts/KalenorOX-Regular.otf') format('opentype');
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: 'KalenorOX';
+  src: url('/fonts/KalenorOX-Medium.otf') format('opentype');
+  font-weight: 500;
+  font-style: normal;
+  font-display: swap;
+}
+
 @layer base {
   body {
     -webkit-tap-highlight-color: transparent;
@@ -36,7 +60,7 @@
 
 /* ─── HablaChat Landing Theme ─── */
 .hc-serif {
-  font-family: Georgia, 'Times New Roman', serif;
+  font-family: 'KalenorOX', 'Inter', sans-serif;
 }
 
 .hc-hero {
