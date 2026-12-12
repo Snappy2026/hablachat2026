@@ -104,6 +104,7 @@ export default function OnboardingFlow({ onComplete, onBack }) {
       address: 'Configured in Setup',
       postcode: 'UK',
       passcode: passcode || '1234',
+      plan_type: selectedPlan,
     })
       .then((client) => {
         if (client?.id) setClientId(client.id);
@@ -127,6 +128,7 @@ export default function OnboardingFlow({ onComplete, onBack }) {
           address: 'Configured in Setup',
           postcode: 'UK',
           passcode: passcode || localStorage.getItem('user_custom_pin') || '1234',
+          plan_type: selectedPlan,
         });
         if (client?.id) setClientId(client.id);
         const res = await loginAccount(emailToUse, passcode || localStorage.getItem('user_custom_pin') || '1234');
@@ -418,6 +420,7 @@ export default function OnboardingFlow({ onComplete, onBack }) {
             <ReplyWizard
               compact
               modelName={modelName}
+              multiGirl={selectedPlan === 'agency_monthly'}
               onSaved={() => finishOnboarding()}
             />
 

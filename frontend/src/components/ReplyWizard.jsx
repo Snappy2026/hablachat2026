@@ -213,22 +213,22 @@ const WIZARD_COPY = {
 
 const SERVICE_OPTIONS = ['Incall', 'Outcall', 'GFE', 'OWO', 'Couples', 'Massage', 'Overnight', 'Dinner Date'];
 
-const DEFAULT_FORM = {
-  model_name: 'Anna',
+const EMPTY_FORM = {
+  model_name: '',
   nationality: '',
   general_details: '',
   rate_15: '',
-  rate_30: '£80',
-  rate_60: '£130',
+  rate_30: '',
+  rate_60: '',
   rate_overnight: '',
-  discounts: 'No discounts',
+  discounts: '',
   road_postcode: '',
-  door_number: 'Door 5',
-  arrival_note: 'Message when in the street and buzz when at the door.',
-  services: ['Incall', 'GFE', 'Massage'],
-  boundaries: 'Protected only, respectful clients only.',
-  style: 'flirty',
-  signoff: 'thanks babe x',
+  door_number: '',
+  arrival_note: '',
+  services: [],
+  boundaries: '',
+  style: '',
+  signoff: '',
   about_me: '',
   alert_phone: '',
   extra_notes: '',
@@ -237,7 +237,7 @@ const DEFAULT_FORM = {
   photo_urls: [],
 };
 
-export default function ReplyWizard({ modelName = '', onSaved = () => {}, compact = false }) {
+export default function ReplyWizard({ modelName = '', onSaved = () => {}, compact = false, multiGirl = false }) {
   const { language, setLanguage } = useLanguage();
   const langKey = WIZARD_COPY[language] ? language : 'en';
   const c = WIZARD_COPY[langKey];
@@ -257,23 +257,48 @@ export default function ReplyWizard({ modelName = '', onSaved = () => {}, compac
   const [activeProfileId, setActiveProfileId] = useState('girl-1');
   const [lineNumber, setLineNumber] = useState('');
   const [whatsappInstance, setWhatsappInstance] = useState('');
-  const [form, setForm] = useState({ ...DEFAULT_FORM, model_name: modelName || 'Anna' });
+  const [showGirls, setShowGirls] = useState(multiGirl);
+  const [form, setForm] = useState({ ...EMPTY_FORM, model_name: modelName || '' });
 
   const loadProfileIntoForm = (prof) => {
     if (!prof) return;
+    const savedName = (prof.model_name || prof.wizard?.model_name || '').trim();
+    const wizard = { ...(prof.wizard || {}) };
+    if (!savedName || savedName === 'Anna') {
+      const template = {
+        rate_30: '£80',
+        rate_60: '£130',
+        discounts: 'No discounts (only in person for 1h+)',
+        door_number: 'Door 5',
+        arrival_note: 'Message me when you are in the street and buzz when you get to the door.',
+        boundaries: 'Protected only, respectful clients only.',
+        style: 'flirty',
+        signoff: 'thanks babe x',
+      };
+      Object.entries(template).forEach(([key, value]) => {
+        if (wizard[key] === value) wizard[key] = '';
+      });
+      if (JSON.stringify(wizard.services || []) === JSON.stringify(['Incall', 'GFE', 'Massage'])) {
+        wizard.services = [];
+      }
+    }
+    const name = savedName && savedName !== 'Anna' ? savedName : (modelName || '');
     setActiveProfileId(prof.id);
     setLineNumber(prof.line_number || '');
     setWhatsappInstance(prof.whatsapp_instance || '');
     setForm({
-      ...DEFAULT_FORM,
-      ...(prof.wizard || {}),
-      model_name: prof.model_name || prof.wizard?.model_name || 'Anna',
+      ...EMPTY_FORM,
+      ...wizard,
+      services: wizard.services || [],
+      photo_urls: wizard.photo_urls || [],
+      model_name: name,
     });
   };
 
   useEffect(() => {
     getAgencyProfiles()
       .then((res) => {
+        setShowGirls(Boolean(res?.multi_girl) || multiGirl);
         const list = res?.profiles || [];
         if (list.length > 0) {
           setProfiles(list);
@@ -292,7 +317,7 @@ export default function ReplyWizard({ modelName = '', onSaved = () => {}, compac
       model_name: `Girl ${nextNum}`,
       line_number: '',
       whatsapp_instance: '',
-      wizard: { ...DEFAULT_FORM, model_name: `Girl ${nextNum}` },
+      wizard: { ...EMPTY_FORM, model_name: `Girl ${nextNum}` },
     };
     setProfiles((prev) => [...prev, newProf]);
     loadProfileIntoForm(newProf);
@@ -377,7 +402,7 @@ export default function ReplyWizard({ modelName = '', onSaved = () => {}, compac
     try {
       const payload = {
         id: activeProfileId,
-        model_name: form.model_name || 'Anna',
+        model_name: form.model_name || modelName || '',
         line_number: lineNumber,
         whatsapp_instance: whatsappInstance,
         wizard: form,
@@ -430,7 +455,8 @@ export default function ReplyWizard({ modelName = '', onSaved = () => {}, compac
         </div>
       </div>
 
-      {/* Agency 2-5 Girls Switcher */}
+      {/* Agency plans can add up to 5 girls. One-girl plans stay a single setup. */}
+      {showGirls && (
       <div className="bg-[#100a0e]/60 border border-[#49303d] rounded-2xl p-3 space-y-2.5">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex flex-wrap items-center gap-1.5">
@@ -511,6 +537,7 @@ export default function ReplyWizard({ modelName = '', onSaved = () => {}, compac
           </div>
         )}
       </div>
+      )}
 
       {/* Step Progress Pills */}
       <div className="flex items-center gap-1.5">
@@ -554,6 +581,7 @@ export default function ReplyWizard({ modelName = '', onSaved = () => {}, compac
                 <input
                   value={form.rate_30}
                   onChange={(e) => setForm({ ...form, rate_30: e.target.value })}
+                  placeholder="£80"
                   className={inputClass}
                 />
               </div>
@@ -562,6 +590,7 @@ export default function ReplyWizard({ modelName = '', onSaved = () => {}, compac
                 <input
                   value={form.rate_60}
                   onChange={(e) => setForm({ ...form, rate_60: e.target.value })}
+                  placeholder="£130"
                   className={inputClass}
                 />
               </div>

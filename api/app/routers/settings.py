@@ -38,7 +38,7 @@ def get_settings(db: DBSession = Depends(get_db)):
     prompt = get_db_setting(db, "system_prompt", DEFAULT_SYSTEM_PROMPT)
     lang = get_db_setting(db, "language", "Auto-detect (Match Client)")
     tone_val = get_db_setting(db, "tone", "Warm & Luxurious Spa")
-    sig = get_db_setting(db, "custom_signature", "thanks babe x")
+    sig = get_db_setting(db, "custom_signature", "")
 
     anthropic_ok = bool(env_settings.ANTHROPIC_API_KEY and not env_settings.ANTHROPIC_API_KEY.startswith("your_"))
     venice_ok = bool(env_settings.VENICE_API_KEY and not env_settings.VENICE_API_KEY.startswith("your_"))
@@ -106,17 +106,26 @@ DEFAULT_WIZARD_DATA = {
 }
 
 
+def blank_wizard(model_name: str = "") -> dict:
+    """Empty setup. Sample rates, Anna, and Door 5 are not filled in for the model."""
+    blank = {}
+    for key, value in DEFAULT_WIZARD_DATA.items():
+        blank[key] = [] if isinstance(value, list) else ""
+    blank["model_name"] = (model_name or "").strip()
+    return blank
+
+
 def build_prompt_from_wizard(data: dict) -> str:
-    name = data.get("model_name") or "Anna"
+    name = (data.get("model_name") or "").strip() or "me"
     nationality = (data.get("nationality") or "").strip()
     general_details = (data.get("general_details") or "").strip()
     rate_15 = (data.get("rate_15") or "").strip()
-    rate_30 = data.get("rate_30") or "£80"
-    rate_60 = data.get("rate_60") or "£130"
+    rate_30 = (data.get("rate_30") or "").strip() or "Not set"
+    rate_60 = (data.get("rate_60") or "").strip() or "Not set"
     rate_overnight = data.get("rate_overnight") or ""
-    discounts = data.get("discounts") or "No discounts"
+    discounts = (data.get("discounts") or "").strip() or "No discounts"
     road_postcode = (data.get("road_postcode") or "").strip()
-    door = data.get("door_number") or "Door 5"
+    door = (data.get("door_number") or "").strip() or "Not saved. Never invent a door number."
     arrival = data.get("arrival_note") or "Just buzz when you get to the door."
     services = ", ".join(data.get("services") or []) or "Standard companionship & massage"
     boundaries = data.get("boundaries") or "Respectful clients only."
@@ -194,15 +203,15 @@ def get_reply_wizard(db: DBSession = Depends(get_db)):
     if raw:
         try:
             saved = json.loads(raw)
-            return {**DEFAULT_WIZARD_DATA, **saved}
+            return {**blank_wizard(), **saved}
         except Exception:
             pass
-    return DEFAULT_WIZARD_DATA
+    return blank_wizard()
 
 
 @router.post("/reply-wizard")
 def save_reply_wizard(payload: dict, db: DBSession = Depends(get_db)):
-    merged = {**DEFAULT_WIZARD_DATA, **payload}
+    merged = {**blank_wizard(), **payload}
     set_db_setting(db, "reply_wizard_json", json.dumps(merged))
     compiled_prompt = build_prompt_from_wizard(merged)
     set_db_setting(db, "system_prompt", compiled_prompt)
@@ -241,22 +250,19 @@ def get_agency_profiles(db: DBSession = Depends(get_db)):
         except Exception:
             profiles = []
     if not profiles:
-        wiz_raw = get_db_setting(db, "reply_wizard_json", "")
-        wiz = DEFAULT_WIZARD_DATA.copy()
-        if wiz_raw:
-            try:
-                wiz = {**DEFAULT_WIZARD_DATA, **json.loads(wiz_raw)}
-            except Exception:
-                pass
+        client = db.query(Client).filter(Client.status == "active").order_by(Client.id.desc()).first()
+        name = (client.model_name or "").strip() if client else ""
+        wiz = blank_wizard(name)
         profiles = [{
             "id": "girl-1",
-            "model_name": wiz.get("model_name") or "Anna",
+            "model_name": name,
             "line_number": "",
             "whatsapp_instance": "",
             "wizard": wiz,
-            "system_prompt": build_prompt_from_wizard(wiz),
+            "system_prompt": "",
         }]
-    return {"profiles": profiles[:5]}
+    plan = get_db_setting(db, "account_plan", "independent_weekly")
+    return {"profiles": profiles[:5], "multi_girl": plan == "agency_monthly"}
 
 
 @router.post("/agency-profiles")
@@ -272,8 +278,8 @@ def save_agency_profile(payload: dict, db: DBSession = Depends(get_db)):
 
     profile_id = (payload.get("id") or "").strip() or f"girl-{uuid.uuid4().hex[:6]}"
     wizard_in = payload.get("wizard") or {}
-    merged_wiz = {**DEFAULT_WIZARD_DATA, **wizard_in}
-    model_name = (payload.get("model_name") or merged_wiz.get("model_name") or "Anna").strip()
+    merged_wiz = {**blank_wizard(), **wizard_in}
+    model_name = (payload.get("model_name") or merged_wiz.get("model_name") or "").strip()
     merged_wiz["model_name"] = model_name
     compiled_prompt = build_prompt_from_wizard(merged_wiz)
 
@@ -287,7 +293,10 @@ def save_agency_profile(payload: dict, db: DBSession = Depends(get_db)):
     }
 
     idx = next((i for i, p in enumerate(profiles) if p.get("id") == profile_id), None)
-    if idx is not None:
+    plan = get_db_setting(db, "account_plan", "independent_weekly")
+    if plan != "agency_monthly":
+        profiles = [new_profile]
+    elif idx is not None:
         profiles[idx] = new_profile
     else:
         if len(profiles) >= 5:

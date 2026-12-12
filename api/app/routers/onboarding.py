@@ -23,6 +23,18 @@ def get_setting(db: DBSession, key: str, default: str) -> str:
     return s.value if s else default
 
 
+def _store_plan(db: DBSession, plan_type: str):
+    plan = (plan_type or "").strip()
+    if plan not in {"independent_weekly", "independent_monthly", "agency_monthly"}:
+        return
+    row = db.query(BotSetting).filter(BotSetting.key == "account_plan").first()
+    if row:
+        row.value = plan
+    else:
+        db.add(BotSetting(key="account_plan", value=plan))
+    db.commit()
+
+
 @router.get("/status", response_model=OnboardingStatusOut)
 def get_onboarding_status(db: DBSession = Depends(get_db)):
     """Check if any client has completed onboarding."""
@@ -106,6 +118,7 @@ def register_business(payload: ClientRegister, db: DBSession = Depends(get_db)):
             existing.passcode = "••••"
         db.commit()
         db.refresh(existing)
+        _store_plan(db, payload.plan_type)
         return existing
 
     weekly_charge = float(get_setting(db, "weekly_charge", "45.00"))
@@ -125,6 +138,7 @@ def register_business(payload: ClientRegister, db: DBSession = Depends(get_db)):
         db.add(client)
         db.commit()
         db.refresh(client)
+        _store_plan(db, payload.plan_type)
 
         logger.info(f"New client registered: {client.model_name} ({client.email})")
         return client

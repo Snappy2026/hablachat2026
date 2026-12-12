@@ -15,7 +15,7 @@ export default function SettingsPage() {
   const [systemPrompt, setSystemPrompt] = useState('');
   const [language, setLanguage] = useState('Auto-detect (Match Client)');
   const [tone, setTone] = useState('Warm & Luxurious Spa');
-  const [signature, setSignature] = useState('thanks babe x');
+  const [signature, setSignature] = useState('');
   const [replyPatterns, setReplyPatterns] = useState([]);
   const [newCategory, setNewCategory] = useState('arrival');
   const [newKeywords, setNewKeywords] = useState('');
@@ -232,6 +232,8 @@ export default function SettingsPage() {
 
       {/* Guided Reply Setup Wizard */}
       <ReplyWizard
+        modelName={typeof window !== 'undefined' ? (localStorage.getItem('onboarding_model_name') || '') : ''}
+        multiGirl={typeof window !== 'undefined' && localStorage.getItem('onboarding_plan') === 'agency_monthly'}
         onSaved={(res) => {
           if (res?.system_prompt) setSystemPrompt(res.system_prompt);
           if (res?.wizard?.signoff) setSignature(res.wizard.signoff);
