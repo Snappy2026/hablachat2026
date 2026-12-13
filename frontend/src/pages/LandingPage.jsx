@@ -4,7 +4,6 @@ import { useLanguage } from '../context/LanguageContext';
 import { getWeeklyCharge } from '../services/api';
 
 const CONTACT_EMAIL = 'support@hablachat.app';
-const CONTACT_PHONE = '07532606026';
 
 const CHATS = [
   {
@@ -201,7 +200,6 @@ const COPY = {
     ],
     backTop: 'Back to top ↑',
     clientChecks: 'Client Verifications',
-    legalLine: 'This platform is a booking system only and conforms to the relevant laws.',
     close: 'Close',
   },
   es: {
@@ -343,7 +341,6 @@ const COPY = {
     ],
     backTop: 'Volver arriba ↑',
     clientChecks: 'Client Verifications',
-    legalLine: 'Esta plataforma es solo un sistema de reservas y cumple las leyes aplicables.',
     close: 'Cerrar',
   },
   pt: {
@@ -485,7 +482,6 @@ const COPY = {
     ],
     backTop: 'Voltar ao topo ↑',
     clientChecks: 'Client Verifications',
-    legalLine: 'Esta plataforma é apenas um sistema de reservas e está em conformidade com as leis aplicáveis.',
     close: 'Fechar',
   },
 };
@@ -957,8 +953,6 @@ export default function LandingPage({ onGetStarted, onOpenAdmin = () => {} }) {
           </div>
           <div className="footer-contact">
             <a href={`mailto:${CONTACT_EMAIL}`}>{CONTACT_EMAIL}</a>
-            <a href={`tel:+44${CONTACT_PHONE.slice(1)}`}>Tel. {CONTACT_PHONE}</a>
-            <span>{c.legalLine}</span>
           </div>
         </div>
       </footer>

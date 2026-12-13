@@ -302,7 +302,8 @@
 .hc-site .footer-extra{display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap;padding:4px 0 16px}
 .hc-site .verify-lockup{display:flex;align-items:center;gap:8px;color:#f6f1f3}
 .hc-site .verify-lockup img{height:36px;width:auto}
-.hc-site .footer-contact{display:flex;flex-direction:column;gap:2px;text-align:left}
+.hc-site .footer-contact{display:flex;align-items:center;text-align:left}
+.hc-site .footer-contact a{font-size:11px;color:#dbbfce;padding:3px 0}
 .hc-site .footer-contact a:hover{color:var(--pink)}
 @media(max-width:650px){
  .hc-site .footer-extra{justify-content:center}
