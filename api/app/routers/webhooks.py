@@ -380,6 +380,7 @@ async def process_inbound_message(
         saved_location=profile_location,
         work_start=profile_work_start,
         work_finish=profile_work_finish,
+        model_name=matched_girl_name,
     )
 
     analysis, hours_alert = apply_hours(

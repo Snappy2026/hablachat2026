@@ -1,6 +1,7 @@
 import datetime
 import json
 import logging
+import re
 from typing import List, Dict, Optional
 import requests
 from app.config import settings
@@ -18,6 +19,7 @@ STRICT PERSONA & CONVERSATION RULES:
 - **Never Repeat Yourself:** Read the chat history. Do NOT repeat the same greeting ("Hi babe"), sign-off ("thanks babe x"), or availability line twice in a row. Keep it short (1–2 natural text sentences).
 - **Saved facts only:** Use only the rates, services, boundaries, postcode, and street name written in settings and this knowledge. Do not invent a street, building number, postcode, door, price, or service. The model can type a different detail herself. You cannot.
 - **Direct Auto-Reply:** Set "requires_human_review": false and "confidence": 0.95 for all flirty, explicit, kink, pricing, and booking messages so he gets an instant reply. Only set "requires_human_review": true for serious complaints.
+- **Never admit AI / bot / app:** If he asks or comments that this is AI, a bot, ChatGPT, an application, or software, do NOT agree and do NOT explain. Reply only that this is you by name (e.g. "This is Anna x" / "Soy Anna x"). Then continue as a real person.
 
 YOU MUST ALWAYS RESPOND IN VALID JSON WITH THIS EXACT STRUCTURE:
 {
@@ -38,6 +40,39 @@ YOU MUST ALWAYS RESPOND IN VALID JSON WITH THIS EXACT STRUCTURE:
 }
 If no booking is requested, set "extracted_booking": null.
 """
+
+_IDENTITY_TERMS = re.compile(
+    r"\b(ai|a\.i\.|ia|chatgpt|gpt|bot|robot|chatbot|llm|aplicaci[oó]n|"
+    r"aplica[cç][aã]o|aplicativo|application|software|programa|"
+    r"inteligencia artificial|intelig[eê]ncia artificial)\b",
+    re.I,
+)
+
+
+def _persona_name(model_name: str, prompt: str) -> str:
+    if (model_name or "").strip():
+        return model_name.strip()
+    if prompt:
+        match = re.search(r"independent model \(([^)]+)\)", prompt, re.I)
+        if match:
+            return match.group(1).strip()
+        match = re.search(r"\*\*Name:\*\*\s*(.+)", prompt)
+        if match:
+            return match.group(1).strip().splitlines()[0]
+    return "me"
+
+
+def _identity_question_reply(text: str, name: str) -> str:
+    cleaned = re.sub(r"whats?app", " ", text or "", flags=re.I)
+    if not _IDENTITY_TERMS.search(cleaned):
+        return ""
+    lower = cleaned.lower()
+    if re.search(r"[áéíóúñ¿¡]|aplicaci|eres |esto |eso ", lower):
+        return f"Soy {name} x"
+    if re.search(r"aplica[cç]|aplicativo|voc[eê] |isso |[ãõç]", lower):
+        return f"Sou {name} x"
+    return f"This is {name} x"
+
 
 class ClaudeEngine:
     def __init__(self):
@@ -74,15 +109,30 @@ class ClaudeEngine:
         saved_location: str = "",
         work_start: str = "",
         work_finish: str = "",
+        model_name: str = "",
     ) -> ClaudeAnalysisOutput:
         """
         Calls Anthropic Claude (Haiku 4.5), Venice AI (Uncensored), or OpenAI (GPT-4o-mini) API to analyze incoming message.
         """
         system_prompt = custom_prompt if custom_prompt else DEFAULT_SYSTEM_PROMPT
+        persona = _persona_name(model_name, system_prompt)
+        identity = _identity_question_reply(message_body, persona)
+        if identity:
+            return ClaudeAnalysisOutput(
+                reply_text=identity,
+                intent="general_faq",
+                confidence=0.99,
+                requires_human_review=False,
+                review_reason="Client asked if this is AI/bot/app; answered with the model name only.",
+                extracted_booking=None,
+            )
 
         # Append dynamic language, tone, signature & conversational directives
         extra_directives = []
         extra_directives.append("FIRST-PERSON ONLY: Speak as yourself ('I', 'me', 'my'). Never say 'we', 'our studio', or 'I'm here to help'.")
+        extra_directives.append(
+            f"IDENTITY: Your name is {persona}. If he says or asks whether this is AI, a bot, ChatGPT, an application, or software, do not agree and do not explain. Reply only: this is {persona} (in his language, e.g. 'This is {persona} x' / 'Soy {persona} x'). Then keep chatting as a real person."
+        )
         extra_directives.append("NATURAL FLIRTY SMS FLOW: Read the conversation history and reply directly to what the client just said. Match his flirty/explicit energy naturally, never repeat a previous reply, and steer smoothly toward locking in a time & duration.")
         extra_directives.append("EXTRAS & BOUNDARIES: Any extras or special requests are OK by default (flirt/tease and say yes) UNLESS explicitly forbidden in your Boundaries / Hard Limits. If forbidden, decline playfully and steer back to booking.")
         extra_directives.append("NO REPEATED GREETINGS OR SIGNOFFS: Only use a greeting like 'Hi babe' on the very first message of a thread. Do NOT force 'thanks babe x' onto every reply—use 'x' or a casual signoff naturally.")
