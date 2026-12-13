@@ -24,6 +24,34 @@ _STREET_PHRASES = (
     "ive arrived",
     "round the corner",
     "down the road",
+    "going up",
+    "i'm going up",
+    "im going up",
+    "coming up",
+    "on the stairs",
+    "up the stairs",
+    "in the building",
+    "in the block",
+    "inside now",
+    "open for me",
+    "open the door",
+    "let me in",
+    "buzz me",
+    "buzz you",
+    "ábreme",
+    "abreme",
+    "abre la puerta",
+    "abre para",
+    "abre pra",
+    "voy subiendo",
+    "estoy subiendo",
+    "subiendo",
+    "en el edificio",
+    "en la puerta",
+    "na porta",
+    "no predio",
+    "no prédio",
+    "subindo",
 )
 _NOT_THERE = ("not outside", "not here", "not in the street", "not arrived", "not on the street")
 _MINUTES_RE = re.compile(r"\b(\d{1,3})\s*(?:min|mins|minutes|minute)\b", re.I)
@@ -37,6 +65,22 @@ def is_street_arrival(text: str) -> bool:
     if any(phrase in lower for phrase in _NOT_THERE):
         return False
     return any(phrase in lower for phrase in _STREET_PHRASES)
+
+
+def arrival_client_reply(text: str) -> str:
+    """Short on-site reply. Never send postcode, street, time, or door."""
+    lower = (text or "").lower()
+    if any(phrase in lower for phrase in (
+        "open for me", "open the door", "let me in", "buzz",
+        "ábreme", "abreme", "abre la", "abre para", "abre pra",
+    )):
+        return "One moment babe x"
+    if any(phrase in lower for phrase in (
+        "going up", "coming up", "stairs", "subiendo", "subindo",
+        "in the building", "en el edificio", "no predio", "no prédio",
+    )):
+        return "Ok babe coming x"
+    return "One moment babe x"
 
 
 def minutes_until(text: str) -> Optional[int]:

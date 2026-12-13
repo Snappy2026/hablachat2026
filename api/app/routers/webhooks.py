@@ -270,6 +270,7 @@ async def process_inbound_message(
     # He is outside. Text her real number, then wait for her to send wait-5 or the door from the chat.
     if is_street_arrival(message_body):
         from app.street import (
+            arrival_client_reply,
             door_label_from_settings,
             minutes_until,
             remember_street_door,
@@ -281,8 +282,29 @@ async def process_inbound_message(
         door = door_label_from_settings(db, profile_door)
         remember_street_door(db, session_obj.id, door)
         client_msg.intent = "street_arrival"
-        client_msg.status = "received"
+        client_msg.status = "processed"
+        on_site_reply = arrival_client_reply(message_body)
+        bot_msg = Message(
+            session_id=session_obj.id,
+            sender="bot",
+            content=on_site_reply,
+            intent="street_arrival",
+            confidence=0.99,
+            status="sent",
+        )
+        db.add(bot_msg)
         db.commit()
+        db.refresh(bot_msg)
+        try:
+            sid = dispatch_sms(
+                to_number=session_obj.phone_number,
+                body=on_site_reply,
+                from_number=from_sim_number,
+            )
+            bot_msg.twilio_sid = sid
+            db.commit()
+        except Exception as send_err:
+            logger.warning("Street arrival reply failed: %s", send_err)
 
         alert_phone = (profile_alert_phone or "").strip()
         if not profile_unmatched:
@@ -305,6 +327,11 @@ async def process_inbound_message(
             "session_id": session_obj.id,
             "client_message": message_body,
             "minutes": minutes,
+        })
+        await ws_manager.broadcast("MESSAGE_SENT", {
+            "session_id": session_obj.id,
+            "content": on_site_reply,
+            "sender": "bot",
         })
         return {"status": "street_arrival", "message_id": client_msg.id}
 

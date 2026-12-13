@@ -126,6 +126,16 @@ class ClaudeEngine:
                 review_reason="Client asked if this is AI/bot/app; answered with the model name only.",
                 extracted_booking=None,
             )
+        from app.street import arrival_client_reply, is_street_arrival
+        if is_street_arrival(message_body):
+            return ClaudeAnalysisOutput(
+                reply_text=arrival_client_reply(message_body),
+                intent="street_arrival",
+                confidence=0.99,
+                requires_human_review=False,
+                review_reason="Client is at the building or door; short on-site reply only.",
+                extracted_booking=None,
+            )
 
         # Append dynamic language, tone, signature & conversational directives
         extra_directives = []
@@ -149,7 +159,8 @@ class ClaudeEngine:
                 "LOCATION RULE: No postcode or street is saved. Do not send any address, street, postcode, building number, or door."
             )
         extra_directives.append("FACTS: Rates, services, boundaries, and place details come only from settings and the knowledge in this prompt. Do not make up a price, service, street, or number. The model can override those details by typing the message herself. You cannot.")
-        extra_directives.append("MEETING ORDER: On first interest, give only the saved postcode and street name. Then agree a time. Once he names a time, tell him to message when he is in the street. Keep replying after that. Texting her phone does not end the chat.")
+        extra_directives.append("MEETING ORDER: On first interest, give only the saved postcode and street name. Then agree a time. Once he names a time, tell him to message when he is in the street. After he has the place or says see you, NEVER send the postcode or street again.")
+        extra_directives.append("ON SITE: If he says he is going up, on the stairs, in the building, at the door, or 'open for me', he is already there. Do not restart the booking. Do not send the postcode, street, time, or door. Reply only a short 'coming' / 'one moment' line.")
         from app.work_hours import hours_directive
         hours_rule = hours_directive(work_start, work_finish)
         if hours_rule:
@@ -158,7 +169,7 @@ class ClaudeEngine:
         extra_directives.append(f"TODAY'S DATE: {datetime.date.today().isoformat()}. NEVER use past years like 2021 or 2023 in extracted_booking.requested_date.")
         extra_directives.append("BOOKING EXTRACTION: When he names a time or a duration, fill extracted_booking. That does not end the chat. Keep answering his next messages.")
         if winding_down:
-            extra_directives.append("CONCLUSION: The time is agreed and you confirmed it in the app. Bring the chat to a natural close with lines like 'see you soon babe', 'see you then', or 'can't wait to see you'. If he texts again, answer briefly and land on that same kind of goodbye. Do not go silent, and do not start the booking questions again. If he is outside, do not send the door number. Set requires_human_review=false and confidence=0.95.")
+            extra_directives.append("CONCLUSION: The time is agreed. Do not ask what time works and do not send the postcode again. If he is travelling, going up, or at the door, answer as if he is already there (coming / one moment). Do not send the door number. Set requires_human_review=false and confidence=0.95.")
         extra_directives.append("MULTILINGUAL MATCHING: If the client texts in Spanish, Portuguese, French, Italian, German, Polish, Romanian, etc., reply in their exact same language with the same flirty, natural tone.")
         extra_directives.append("CURRENCY: Keep rates in £ GBP by default unless your prompt specifies otherwise.")
         extra_directives.append("AUTO-REPLY: Set requires_human_review=false and confidence=0.95 for all normal, flirty, kink, pricing, and booking messages.")
