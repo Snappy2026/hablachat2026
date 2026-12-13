@@ -5,7 +5,7 @@ import threading
 from pathlib import Path
 
 STATE_PATH = Path(__file__).resolve().parents[1] / "data" / "vivastreet_state.json"
-LOGIN_URL = "https://www.vivastreet.co.uk/login"
+LOGIN_URL = "https://www.vivastreet.co.uk/user/login"
 
 _lock = threading.Lock()
 _status = {"connected": False, "detail": "Not signed in"}

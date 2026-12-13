@@ -359,6 +359,12 @@ export default function SettingsPage({ onOpenChats = () => {} }) {
               <button
                 type="button"
                 onClick={async () => {
+                  const onThisMac = ['localhost', '127.0.0.1'].includes(window.location.hostname);
+                  if (!onThisMac) {
+                    window.open('https://www.vivastreet.co.uk/user/login', '_blank', 'noopener,noreferrer');
+                    setViva({ connected: false, detail: 'Vivastreet login opened' });
+                    return;
+                  }
                   try {
                     const data = await connectVivastreet();
                     setViva({ connected: Boolean(data?.connected), detail: data?.detail || 'Waiting for you to sign in' });
