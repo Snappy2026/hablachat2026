@@ -1,516 +1,881 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Bell, Blocks, Hand, Moon, Phone, ShieldCheck, Sparkles, Image } from 'lucide-react';
+import './landing.css';
 import { useLanguage } from '../context/LanguageContext';
-import BrandLogo from '../components/BrandLogo';
-
-const COPY = {
-  en: {
-    signIn: 'Sign in',
-    eyebrow: 'Your personal AI assistant',
-    line1: 'Your AI never sleeps.',
-    line2: 'But you can.',
-    lead: 'Less stress. More freedom. More time for you.',
-    body: 'Stop spending hours answering and translating messages. HablaChat helps manage your WhatsApp and SMS conversations around the clock, communicates in your style and respects your boundaries.',
-    closer: 'Less time on your phone. More time for yourself.',
-    cta: 'Get Started Today',
-    footerTag: 'Bespoke AI conversation & Booking system.',
-    legalLine: 'This platform is a booking system only and conforms to the relevant laws.',
-    privacy: 'Privacy',
-    terms: 'Terms',
-    privacyBody: 'HablaChat keeps your account, your line, and the messages it handles so the assistant can reply for you.',
-    termsBody: 'You stay in control of your replies, your number, and your bookings.',
-    phoneEyebrow: 'Today',
-    phoneTitle: 'Inbox',
-    clientMsg: 'Are you free tonight?',
-    replyMsg: 'Yes babe, what time works?',
-    chips: ['Sends photos', 'Confirms the time', 'Replies in seconds', 'Your bookings'],
-    featureHead: 'Feature',
-    meansHead: 'What it means for you',
-    features: [
-      ['24/7 AI replies', 'Enjoy uninterrupted sleep'],
-      ['Bespoke Industry Software', 'Shaped around the way you work'],
-      ['Personalised AI', 'Messages reflect your communication style'],
-      ['Approved media sharing', 'Less repetitive work'],
-      ['Private notifications', 'No need to constantly check your phone'],
-      ['Manual Override', 'You remain in control'],
-      ['Dedicated UK number', 'Protect your personal number'],
-    ],
-  },
-  es: {
-    signIn: 'Entrar',
-    eyebrow: 'Tu asistente de IA personal',
-    line1: 'Tu IA nunca duerme.',
-    line2: 'Tú sí puedes.',
-    lead: 'Menos estrés. Más libertad. Más tiempo para ti.',
-    body: 'Deja de pasar horas respondiendo y traduciendo mensajes. HablaChat ayuda a gestionar tus conversaciones de WhatsApp y SMS a todas horas, habla con tu estilo y respeta tus límites.',
-    closer: 'Menos tiempo en el teléfono. Más tiempo para ti.',
-    cta: 'Empieza hoy',
-    footerTag: 'Sistema de conversación con IA y reservas a medida.',
-    legalLine: 'Esta plataforma es solo un sistema de reservas y cumple las leyes aplicables.',
-    privacy: 'Privacidad',
-    terms: 'Términos',
-    privacyBody: 'HablaChat guarda tu cuenta, tu línea y los mensajes que gestiona para que el asistente responda por ti.',
-    termsBody: 'Tú sigues al mando de tus respuestas, tu número y tus reservas.',
-    phoneEyebrow: 'Hoy',
-    phoneTitle: 'Mensajes',
-    clientMsg: '¿Estás libre esta noche?',
-    replyMsg: 'Sí babe, ¿a qué hora?',
-    chips: ['Envía fotos', 'Confirma la hora', 'Responde al momento', 'Tus reservas'],
-    featureHead: 'Función',
-    meansHead: 'Qué significa para ti',
-    features: [
-      ['Respuestas de IA 24/7', 'Duerme sin interrupciones'],
-      ['Software a medida del sector', 'Hecho alrededor de tu forma de trabajar'],
-      ['IA personalizada', 'Los mensajes reflejan tu forma de comunicarte'],
-      ['Medios aprobados', 'Menos trabajo repetitivo'],
-      ['Avisos privados', 'No tienes que mirar tu teléfono todo el tiempo'],
-      ['Control manual', 'Tú sigues al mando'],
-      ['Número UK dedicado', 'Protege tu número personal'],
-    ],
-  },
-  pt: {
-    signIn: 'Entrar',
-    eyebrow: 'Sua assistente de IA pessoal',
-    line1: 'Sua IA nunca dorme.',
-    line2: 'Você pode.',
-    lead: 'Menos estresse. Mais liberdade. Mais tempo para você.',
-    body: 'Pare de passar horas respondendo e traduzindo mensagens. O HablaChat ajuda a gerenciar suas conversas de WhatsApp e SMS o tempo todo, fala no seu estilo e respeita seus limites.',
-    closer: 'Menos tempo no celular. Mais tempo para você.',
-    cta: 'Comece hoje',
-    footerTag: 'Sistema de conversa com IA e reservas sob medida.',
-    legalLine: 'Esta plataforma é apenas um sistema de reservas e está em conformidade com as leis aplicáveis.',
-    privacy: 'Privacidade',
-    terms: 'Termos',
-    privacyBody: 'O HablaChat guarda sua conta, sua linha e as mensagens que gerencia para a assistente responder por você.',
-    termsBody: 'Você continua no comando das suas respostas, do seu número e das suas reservas.',
-    phoneEyebrow: 'Hoje',
-    phoneTitle: 'Mensagens',
-    clientMsg: 'Você está livre hoje?',
-    replyMsg: 'Sim, que horas fica bom?',
-    chips: ['Envia fotos', 'Confirma o horário', 'Responde na hora', 'Suas reservas'],
-    featureHead: 'Recurso',
-    meansHead: 'O que significa para você',
-    features: [
-      ['Respostas de IA 24/7', 'Durma sem interrupções'],
-      ['Software sob medida do setor', 'Feito em torno do seu jeito de trabalhar'],
-      ['IA personalizada', 'As mensagens refletem o seu jeito de falar'],
-      ['Mídia aprovada', 'Menos trabalho repetitivo'],
-      ['Avisos privados', 'Sem precisar olhar o seu celular o tempo todo'],
-      ['Controle manual', 'Você continua no comando'],
-      ['Número UK exclusivo', 'Protege o seu número pessoal'],
-    ],
-  },
-  de: {
-    signIn: 'Anmelden',
-    eyebrow: 'Deine persönliche KI-Assistentin',
-    line1: 'Deine KI schläft nie.',
-    line2: 'Du schon.',
-    lead: 'Weniger Stress. Mehr Freiheit. Mehr Zeit für dich.',
-    body: 'Hör auf, Stunden mit Antworten und Übersetzen zu verbringen. HablaChat führt deine WhatsApp- und SMS-Gespräche rund um die Uhr, schreibt in deinem Stil und respektiert deine Grenzen.',
-    closer: 'Weniger Zeit am Handy. Mehr Zeit für dich.',
-    cta: 'Heute starten',
-    footerTag: 'Maßgeschneidertes KI-Gesprächs- und Buchungssystem.',
-    legalLine: 'Diese Plattform ist nur ein Buchungssystem und entspricht den geltenden Gesetzen.',
-    privacy: 'Datenschutz',
-    terms: 'AGB',
-    privacyBody: 'HablaChat speichert dein Konto, deine Leitung und die Nachrichten, die es führt, damit die Assistentin für dich antwortet.',
-    termsBody: 'Du behältst die Kontrolle über deine Antworten, deine Nummer und deine Buchungen.',
-    phoneEyebrow: 'Heute',
-    phoneTitle: 'Posteingang',
-    clientMsg: 'Hast du heute Zeit?',
-    replyMsg: 'Ja, welche Uhrzeit passt?',
-    chips: ['Schickt Fotos', 'Bestätigt die Zeit', 'Antwortet sofort', 'Deine Buchungen'],
-    featureHead: 'Funktion',
-    meansHead: 'Was es für dich bedeutet',
-    features: [
-      ['KI-Antworten rund um die Uhr', 'Ungestört schlafen'],
-      ['Branchensoftware nach Maß', 'Gebaut um deine Art zu arbeiten'],
-      ['Personalisierte KI', 'Nachrichten in deinem Stil'],
-      ['Freigegebene Medien', 'Weniger Wiederholung'],
-      ['Private Benachrichtigungen', 'Nicht ständig auf dein Handy schauen'],
-      ['Manueller Eingriff', 'Du behältst die Kontrolle'],
-      ['Eigene britische Nummer', 'Schützt deine private Nummer'],
-    ],
-  },
-  fr: {
-    signIn: 'Connexion',
-    eyebrow: 'Ton assistante IA personnelle',
-    line1: 'Ton IA ne dort jamais.',
-    line2: 'Toi, tu peux.',
-    lead: 'Moins de stress. Plus de liberté. Plus de temps pour toi.',
-    body: 'Arrête de passer des heures à répondre et à traduire. HablaChat gère tes conversations WhatsApp et SMS à toute heure, écrit dans ton style et respecte tes limites.',
-    closer: 'Moins de temps sur ton téléphone. Plus de temps pour toi.',
-    cta: "Commence aujourd'hui",
-    footerTag: 'Système de conversation IA et de réservation sur mesure.',
-    legalLine: 'Cette plateforme est uniquement un système de réservation et respecte les lois applicables.',
-    privacy: 'Confidentialité',
-    terms: 'Conditions',
-    privacyBody: 'HablaChat conserve ton compte, ta ligne et les messages qu’il gère pour que l’assistante réponde à ta place.',
-    termsBody: 'Tu gardes le contrôle de tes réponses, de ton numéro et de tes réservations.',
-    phoneEyebrow: "Aujourd'hui",
-    phoneTitle: 'Messages',
-    clientMsg: 'Tu es libre ce soir ?',
-    replyMsg: 'Oui, quelle heure te va ?',
-    chips: ['Envoie des photos', "Confirme l'heure", 'Répond tout de suite', 'Tes réservations'],
-    featureHead: 'Fonction',
-    meansHead: 'Ce que ça change pour toi',
-    features: [
-      ['Réponses IA 24h/24', 'Dormir sans interruption'],
-      ['Logiciel métier sur mesure', 'Conçu autour de ta façon de travailler'],
-      ['IA personnalisée', "Les messages reflètent ta façon d'écrire"],
-      ['Médias approuvés', 'Moins de travail répétitif'],
-      ['Notifications privées', 'Plus besoin de surveiller ton téléphone'],
-      ['Contrôle manuel', 'Tu gardes le contrôle'],
-      ['Numéro britannique dédié', 'Protège ton numéro personnel'],
-    ],
-  },
-  it: {
-    signIn: 'Accedi',
-    eyebrow: 'La tua assistente IA personale',
-    line1: 'La tua IA non dorme mai.',
-    line2: 'Tu puoi.',
-    lead: 'Meno stress. Più libertà. Più tempo per te.',
-    body: 'Smetti di passare ore a rispondere e a tradurre. HablaChat gestisce le tue conversazioni WhatsApp e SMS a tutte le ore, scrive nel tuo stile e rispetta i tuoi limiti.',
-    closer: 'Meno tempo al telefono. Più tempo per te.',
-    cta: 'Inizia oggi',
-    footerTag: 'Sistema di conversazione IA e prenotazione su misura.',
-    legalLine: 'Questa piattaforma è solo un sistema di prenotazione ed è conforme alle leggi applicabili.',
-    privacy: 'Privacy',
-    terms: 'Termini',
-    privacyBody: 'HablaChat conserva il tuo account, la tua linea e i messaggi che gestisce così l’assistente risponde per te.',
-    termsBody: 'Resti tu a decidere sulle risposte, sul numero e sulle prenotazioni.',
-    phoneEyebrow: 'Oggi',
-    phoneTitle: 'Messaggi',
-    clientMsg: 'Sei libera stasera?',
-    replyMsg: 'Sì, a che ora ti va?',
-    chips: ['Invia foto', "Conferma l'orario", 'Risponde subito', 'Le tue prenotazioni'],
-    featureHead: 'Funzione',
-    meansHead: 'Cosa significa per te',
-    features: [
-      ['Risposte IA 24 ore su 24', 'Dormire senza interruzioni'],
-      ['Software su misura per il settore', 'Fatto intorno al tuo modo di lavorare'],
-      ['IA personalizzata', 'I messaggi riflettono il tuo modo di scrivere'],
-      ['Media approvati', 'Meno lavoro ripetitivo'],
-      ['Notifiche private', 'Non devi controllare il telefono di continuo'],
-      ['Controllo manuale', 'Resti tu a decidere'],
-      ['Numero UK dedicato', 'Protegge il tuo numero personale'],
-    ],
-  },
-};
-
-const CHIP_SPOTS = [
-  'left-2 top-[8%] sm:left-[10%]',
-  'right-2 top-[22%] sm:right-[10%]',
-  'left-2 top-[48%] sm:left-[6%]',
-  'right-2 bottom-[12%] sm:right-[8%]',
-];
-
-function PhoneStage({ copy }) {
-  const stageRef = useRef(null);
-
-  useEffect(() => {
-    const node = stageRef.current;
-    if (!node) return undefined;
-    const observer = new IntersectionObserver(
-      ([entry]) => {
-        if (entry.isIntersecting) node.classList.add('is-in');
-      },
-      { threshold: 0.35 },
-    );
-    observer.observe(node);
-    return () => observer.disconnect();
-  }, []);
-
-  return (
-    <section className="relative overflow-hidden px-3 pb-24 pt-4 sm:px-8">
-      <div ref={stageRef} className="hc-phone-stage relative mx-auto h-[560px] w-full max-w-3xl sm:h-[620px]">
-        {copy.chips.map((label, index) => (
-          <div
-            key={label}
-            className={`hc-chip absolute z-20 flex items-center gap-2 rounded-2xl border border-white/10 bg-[#1a1218]/80 px-2.5 py-2 shadow-lg backdrop-blur-md ${CHIP_SPOTS[index]}`}
-            style={{ animationDelay: `${0.35 + index * 0.45}s` }}
-          >
-            <span className="flex h-7 w-7 items-center justify-center rounded-lg border border-[#e88baa]/30 bg-[#e88baa]/15 text-[13px] text-[#f3b4c8]">✦</span>
-            <span className="whitespace-nowrap text-[13px] font-semibold text-white">{label}</span>
-          </div>
-        ))}
-
-        <div className="absolute left-1/2 top-6 -translate-x-1/2">
-          <div className="hc-phone-rise">
-          <div className="hc-phone-float relative h-[500px] w-[244px] sm:h-[540px] sm:w-[264px]">
-            <div className="absolute inset-0 rounded-[2.6rem] bg-[#111] shadow-[inset_0_0_0_2px_#52525b,inset_0_0_0_7px_#000,0_40px_80px_-20px_rgba(0,0,0,0.85)]" />
-            <div className="absolute inset-[7px] overflow-hidden rounded-[2.2rem] bg-[#140c12] text-white">
-              <div className="pointer-events-none absolute inset-0 bg-[linear-gradient(110deg,rgba(255,255,255,0.08)_0%,transparent_45%)]" />
-              <div className="absolute left-1/2 top-[6px] z-10 flex h-7 w-24 -translate-x-1/2 items-center justify-end rounded-full bg-black px-3">
-                <span className="h-1.5 w-1.5 rounded-full bg-[#e88baa] shadow-[0_0_8px_rgba(232,139,170,0.9)]" />
-              </div>
-              <div className="flex h-full flex-col px-4 pb-6 pt-12">
-                <div className="mb-4 flex items-center justify-between">
-                  <div>
-                    <span className="mb-0.5 block text-[9px] font-bold uppercase tracking-[0.18em] text-[#f3b4c8]">{copy.phoneEyebrow}</span>
-                    <span className="text-base font-semibold tracking-tight">{copy.phoneTitle}</span>
-                  </div>
-                </div>
-                <div className="mt-auto space-y-2.5 pb-3">
-                  <div className="hc-bubble max-w-[85%] rounded-2xl rounded-bl-md bg-white/10 px-3 py-2 text-[12px] leading-snug" style={{ animationDelay: '0.4s' }}>
-                    {copy.clientMsg}
-                  </div>
-                  <div className="hc-bubble ml-auto max-w-[85%] rounded-2xl rounded-br-md bg-[#e88baa]/25 px-3 py-2 text-[12px] leading-snug" style={{ animationDelay: '1.1s' }}>
-                    {copy.replyMsg}
-                  </div>
-                  <div className="hc-bubble max-w-[70%] rounded-2xl rounded-bl-md bg-white/10 px-3 py-2 text-[12px] leading-snug" style={{ animationDelay: '1.8s' }}>
-                    9pm
-                  </div>
-                </div>
-                <div className="absolute bottom-2 left-1/2 h-1 w-24 -translate-x-1/2 rounded-full bg-white/20" />
-              </div>
-            </div>
-          </div>
-          </div>
-        </div>
-      </div>
-    </section>
-  );
-}
-
-const FEATURE_ICONS = [Moon, Blocks, Sparkles, Image, Bell, Hand, Phone];
-
-const PLAN_LABELS = {
-  en: { weekly: 'Weekly', monthly: 'Monthly', badge: 'Best value' },
-  es: { weekly: 'Semanal', monthly: 'Mensual', badge: 'Mejor precio' },
-  pt: { weekly: 'Semanal', monthly: 'Mensal', badge: 'Melhor valor' },
-  de: { weekly: 'Wöchentlich', monthly: 'Monatlich', badge: 'Bester Preis' },
-  fr: { weekly: 'Par semaine', monthly: 'Par mois', badge: 'Meilleur prix' },
-  it: { weekly: 'Settimanale', monthly: 'Mensile', badge: 'Miglior prezzo' },
-};
-
-const PLANS = [
-  { id: 'independent_weekly', price: '£45', periodKey: 'weekly' },
-  { id: 'independent_monthly', price: '£130', periodKey: 'monthly', badge: true },
-];
-
-function SubscriptionCard({ copy, language, onGetStarted }) {
-  const labels = PLAN_LABELS[language] || PLAN_LABELS.en;
-  const [planId, setPlanId] = useState('independent_monthly');
-
-  const start = () => {
-    localStorage.setItem('onboarding_plan', planId);
-    onGetStarted();
-  };
-
-  return (
-    <section className="px-5 pb-24 pt-4">
-      <div
-        className="relative mx-auto max-w-[380px] rounded-[28px] border border-[#e7b4c6] bg-[#120d10] px-6 pb-6 pt-16 text-[#f6f1f3] shadow-[0_30px_80px_-24px_rgba(0,0,0,0.65)]"
-        style={{ fontFamily: 'Inter, system-ui, sans-serif' }}
-      >
-        <div className="absolute left-1/2 top-0 -translate-x-1/2 -translate-y-1/2">
-          <div className="flex h-[74px] w-[68px] items-center justify-center bg-[#e7b4c6] [clip-path:polygon(50%_0,100%_16%,100%_52%,50%_100%,0_52%,0_16%)]">
-            <div className="flex h-[66px] w-[60px] items-center justify-center bg-[#120d10] [clip-path:polygon(50%_0,100%_16%,100%_52%,50%_100%,0_52%,0_16%)]">
-              <ShieldCheck className="mb-1 h-7 w-7 text-[#e7b4c6]" strokeWidth={1.75} />
-            </div>
-          </div>
-        </div>
-
-        <BrandLogo className="mx-auto h-16" />
-
-        <ul className="mt-6 space-y-3.5">
-          {copy.features.map(([feature, means], index) => {
-            const Icon = FEATURE_ICONS[index] || Sparkles;
-            return (
-              <li key={feature} className="flex items-start gap-3">
-                <Icon className="mt-0.5 h-5 w-5 shrink-0 text-[#e7b4c6]" strokeWidth={1.75} />
-                <span>
-                  <span className="block text-[15px] font-medium leading-snug text-[#f6f1f3]">{feature}</span>
-                  <span className="block text-[13px] leading-snug text-[#c4b3bc]">{means}</span>
-                </span>
-              </li>
-            );
-          })}
-        </ul>
-
-        <div className="mt-6 space-y-2.5" role="radiogroup" aria-label={copy.featureHead}>
-          {PLANS.map((plan) => {
-            const selected = plan.id === planId;
-            return (
-              <button
-                key={plan.id}
-                type="button"
-                role="radio"
-                aria-checked={selected}
-                onClick={() => setPlanId(plan.id)}
-                className={`flex w-full items-center gap-3 rounded-2xl px-4 py-3.5 text-left transition ${
-                  selected ? 'border border-[#e7b4c6] bg-white/[0.04]' : 'border border-[#e7b4c6]/35 bg-transparent'
-                }`}
-              >
-                <span className={`flex h-5 w-5 items-center justify-center rounded-full border ${selected ? 'border-[#e7b4c6]' : 'border-[#e7b4c6]/50'}`}>
-                  {selected && <span className="h-2.5 w-2.5 rounded-full bg-[#e7b4c6]" />}
-                </span>
-                <span className="text-[16px] font-semibold text-[#f6f1f3]">{plan.price}</span>
-                <span className="text-[15px] text-[#c4b3bc]">{labels[plan.periodKey]}</span>
-                {plan.badge && (
-                  <span className="ml-auto rounded-full border border-[#e7b4c6] px-2.5 py-1 text-[10px] font-bold uppercase tracking-wide text-[#e7b4c6]">
-                    {labels.badge}
-                  </span>
-                )}
-              </button>
-            );
-          })}
-        </div>
-
-        <button
-          type="button"
-          onClick={start}
-          className="mt-4 w-full rounded-2xl bg-[#e7b4c6] px-4 py-3.5 text-[16px] font-semibold text-[#2a1520] transition hover:bg-[#f0c4d2]"
-        >
-          {copy.cta}
-        </button>
-      </div>
-    </section>
-  );
-}
 
 const CONTACT_EMAIL = 'hello@hablachat.app';
 const CONTACT_PHONE = '07532606026';
 
-function SiteFooter({ copy, onGetStarted, onOpenAdmin }) {
-  const [notice, setNotice] = useState(null);
-  const openNotice = (key) => setNotice((current) => (current === key ? null : key));
+const PRICES = {
+  independent: { weekly: 45, monthly: 130 },
+  agency: { weekly: 35, monthly: 100 },
+};
 
+const CHATS = [
+  {
+    name: 'Jamie S.',
+    initials: 'JS',
+    avatar: 'avatar1',
+    original: 'en',
+    time: '09:41',
+    badge: '1',
+    incoming: {
+      en: 'Hello, can you share more information?',
+      es: 'Hola, ¿puedes compartir más información?',
+      pt: 'Olá, pode enviar mais informações?',
+    },
+    outgoing: {
+      en: "Hi! I'm the messaging assistant. Happy to help.",
+      es: '¡Hola! Soy el asistente de mensajes. Con gusto te ayudo.',
+      pt: 'Olá! Sou a assistente de mensagens. Vou ajudar com prazer.',
+    },
+  },
+  {
+    name: 'María R.',
+    initials: 'MR',
+    avatar: 'avatar2',
+    original: 'es',
+    time: '09:38',
+    incoming: {
+      en: 'Hello, do you have more details?',
+      es: 'Hola, ¿tienes más detalles?',
+      pt: 'Olá, você tem mais detalhes?',
+    },
+    outgoing: {
+      en: "Hello! I'm the messaging assistant. What would you like to know?",
+      es: '¡Hola! Soy el asistente de mensajes. ¿Qué te gustaría saber?',
+      pt: 'Olá! Sou a assistente de mensagens. O que você gostaria de saber?',
+    },
+  },
+  {
+    name: 'Ana L.',
+    initials: 'AL',
+    avatar: 'avatar3',
+    original: 'pt',
+    time: '09:22',
+    incoming: {
+      en: 'Hi, how are you?',
+      es: 'Hola, ¿todo bien?',
+      pt: 'Oi, tudo bem?',
+    },
+    outgoing: {
+      en: "Hi! I'm the messaging assistant. How can I help?",
+      es: '¡Hola! Soy el asistente de mensajes. ¿Cómo puedo ayudarte?',
+      pt: 'Olá! Sou a assistente de mensagens. Como posso ajudar?',
+    },
+  },
+];
+
+const COPY = {
+  en: {
+    skip: 'Skip to content',
+    navHow: 'How it works',
+    navFeatures: 'Features',
+    navPrice: 'Pricing',
+    login: 'Log in',
+    heroEyebrow: 'Your personal AI assistant',
+    heroTitle: 'Your AI never sleeps.',
+    heroAccent: 'But you can.',
+    heroLead: 'Less stress. More freedom. More time for you.',
+    heroCopy: 'Stop spending hours answering and translating messages. HablaChat helps handle WhatsApp and SMS conversations around the clock, with natural English replies in your own style and within your boundaries.',
+    heroPromise: 'We set everything up for you. You simply log in.',
+    heroCTA: 'Get your AI assistant',
+    seeDemo: 'See how it works',
+    heroTag: 'Available around the clock. Always under your control.',
+    photoHero: 'Woman relaxing on a burgundy sofa while reading her phone',
+    painEyebrow: 'Sound familiar?',
+    painTitle: 'Does your phone',
+    painAccent: 'control your life?',
+    pains: ['Endless messages', 'Constant translating', 'Interrupted sleep', 'No time for yourself', 'Repetitive enquiries'],
+    painIcons: ['i-chat', 'i-globe', 'i-moon', 'i-clock', 'i-filter'],
+    lifeTag: 'Make time for you',
+    lifeTitle: 'You live. AI replies.',
+    photoLife: 'Woman enjoying a peaceful moment with coffee',
+    solutionEyebrow: 'The simple solution',
+    solutionTitle: 'We set everything up for you.',
+    solutionAccent: 'You simply log in.',
+    solutionCopy: 'No technical knowledge. No complicated software. Our team personalises your assistant around your language, communication style and privacy preferences.',
+    steps: [
+      ['1. Sign up', 'Choose your plan and language.', 'i-user'],
+      ['2. We set it up', 'Our team configures your personalised assistant.', 'i-spark'],
+      ['3. Log in and go', 'Monitor conversations and take control whenever you need.', 'i-phone'],
+    ],
+    solutionCTA: 'Make it yours',
+    aiActive: 'AI active',
+    paused: 'AI paused',
+    inbox: 'Inbox',
+    conversation: 'Conversation',
+    phoneTip: 'Read messages in your preferred language.',
+    aiReply: 'AI assistant',
+    translate: 'View translation',
+    hideTranslation: 'Hide translation',
+    pause: 'Pause AI',
+    resume: 'Resume AI',
+    demoBadge: 'You stay in control',
+    demoLabel: 'Interactive preview · sample conversations',
+    languages: { en: 'English', es: 'Spanish', pt: 'Portuguese' },
+    features: [
+      ['24/7 AI assistance', 'Stay connected without being glued to your phone.', 'i-zap'],
+      ['Multilingual', 'English, Español and Português.', 'i-globe'],
+      ['Your boundaries', 'Define your tone, preferences and limits.', 'i-filter'],
+      ['Approved media', 'Share photos and videos you choose.', 'i-image'],
+      ['Private alerts', 'Get notified when your attention is needed.', 'i-bell'],
+      ['Manual takeover', 'Pause your assistant whenever you want.', 'i-shield'],
+    ],
+    priceEyebrow: 'Simple, transparent pricing',
+    priceTitle: 'Invest in',
+    priceAccent: 'your time.',
+    priceLead: 'We set everything up for you. You simply log in.',
+    weekly: 'Weekly',
+    monthly: 'Monthly',
+    saveBadge: 'SAVE {n}%+',
+    perWeek: '/ week',
+    perMonth: '/ month',
+    saveYear: 'Save £780 per year*',
+    flexible: 'Flexible weekly billing',
+    indTag: 'Personal',
+    indName: 'Independent',
+    indDesc: 'Your own personal AI assistant. More time, less stress.',
+    indFeatures: [
+      'One personalised AI assistant',
+      'Your own messaging inbox',
+      'Personal privacy controls',
+      'Private mobile notifications',
+      'Personalised onboarding',
+      'All core features included',
+    ],
+    indCta: 'Get Started',
+    agTag: 'Proposed rate',
+    agName: 'Agency',
+    agDesc: 'For teams managing multiple communication accounts.',
+    agRate: 'Per account · Volume pricing',
+    agFeatures: [
+      'Everything in Independent',
+      'Multiple account management',
+      'Individual AI profiles',
+      'Centralised dashboard',
+      'Dedicated onboarding support',
+      'All core features included',
+    ],
+    agCta: 'Contact Sales',
+    sharedTitle: 'Everything you need. Included.',
+    sharedLead: 'All the core benefits, on both plans.',
+    benefits: [
+      ['24/7 AI messaging assistance', 'hc-zap'],
+      ['English, Spanish & Portuguese', 'hc-globe'],
+      ['WhatsApp & SMS inbox', 'hc-chat'],
+      ['Approved photo & video sharing', 'hc-image'],
+      ['Personalised AI communication', 'hc-settings'],
+      ['Private mobile notifications', 'hc-bell'],
+      ['Privacy and personal boundaries', 'hc-shield'],
+      ['Manual takeover at any time', 'hc-hand'],
+      ['Done-for-you setup', 'hc-spark'],
+      ['Personal onboarding support', 'hc-headset'],
+    ],
+    setupStrong: 'No complicated setup. No technical knowledge.',
+    setupRest: 'We do the hard work. You simply log in.',
+    priceNote: '*Annual savings compared with 52 weekly payments. Agency rates are a proposed per-account price; checkout uses the agency plan saved in the app.',
+    faqEyebrow: 'Everything you need to know',
+    faqTitle: 'Frequently asked questions',
+    faqCopy: 'Get to know your assistant before you sign up.',
+    faqs: [
+      ['Do I need any technical knowledge?', 'No. Our team takes care of personalising your assistant, then you log in to the app.'],
+      ['Can I take over from my AI at any time?', "You're in control: you can pause the assistant and respond yourself."],
+      ['Will my personal phone number remain private?', 'Your personal number is intended for private notifications, separate from your messaging inbox.'],
+      ['Can I choose how my AI communicates?', 'Yes. Tell us your preferred language, tone and boundaries so your assistant can communicate in a way that reflects your preferences. AI replies should be clearly identified.'],
+      ['Which languages are supported?', 'HablaChat is designed for English, Latin American Spanish and Brazilian Portuguese.'],
+    ],
+    endEyebrow: 'Your time. Your rules.',
+    endTitle: 'Less typing. Less translating.',
+    endAccent: 'More living.',
+    endCTA: 'Get your time back',
+    privacy: 'Privacy',
+    terms: 'Terms',
+    privacyBody: 'HablaChat keeps your account, your line, and the messages it handles so the assistant can reply for you.',
+    termsBody: 'You stay in control of your replies, your number, and your bookings.',
+    backTop: 'Back to top ↑',
+    clientChecks: 'Client Verifications',
+    legalLine: 'This platform is a booking system only and conforms to the relevant laws.',
+    close: 'Close',
+  },
+  es: {
+    skip: 'Saltar al contenido',
+    navHow: 'Cómo funciona',
+    navFeatures: 'Funciones',
+    navPrice: 'Precios',
+    login: 'Iniciar sesión',
+    heroEyebrow: 'Tu asistente personal de IA',
+    heroTitle: 'Tu IA nunca duerme.',
+    heroAccent: 'Pero tú sí.',
+    heroLead: 'Menos estrés. Más libertad. Más tiempo para ti.',
+    heroCopy: 'Deja de pasar horas respondiendo y traduciendo mensajes. HablaChat te ayuda a gestionar WhatsApp y SMS las 24 horas, con respuestas en inglés natural, a tu estilo y respetando tus límites.',
+    heroPromise: 'Configuramos todo por ti. Tú solo inicias sesión.',
+    heroCTA: 'Quiero mi asistente de IA',
+    seeDemo: 'Mira cómo funciona',
+    heroTag: 'Disponible las 24 horas. Siempre bajo tu control.',
+    photoHero: 'Mujer relajada en un sofá burdeos mirando su teléfono',
+    painEyebrow: '¿Te suena familiar?',
+    painTitle: '¿Tu teléfono',
+    painAccent: 'controla tu vida?',
+    pains: ['Mensajes sin fin', 'Traducciones constantes', 'Sueño interrumpido', 'Sin tiempo para ti', 'Consultas repetitivas'],
+    painIcons: ['i-chat', 'i-globe', 'i-moon', 'i-clock', 'i-filter'],
+    lifeTag: 'Haz tiempo para ti',
+    lifeTitle: 'Tú vives. Tu IA responde.',
+    photoLife: 'Mujer disfrutando un momento tranquilo con café',
+    solutionEyebrow: 'La solución más sencilla',
+    solutionTitle: 'Configuramos todo por ti.',
+    solutionAccent: 'Tú solo inicias sesión.',
+    solutionCopy: 'Sin conocimientos técnicos ni configuraciones complicadas. Nuestro equipo personaliza tu asistente según tu idioma, estilo de comunicación y preferencias de privacidad.',
+    steps: [
+      ['1. Regístrate', 'Elige tu plan e idioma.', 'i-user'],
+      ['2. Lo configuramos', 'Nuestro equipo prepara tu asistente personalizado.', 'i-spark'],
+      ['3. Inicia sesión y listo', 'Supervisa tus conversaciones y toma el control cuando lo necesites.', 'i-phone'],
+    ],
+    solutionCTA: 'Hazlo tuyo',
+    aiActive: 'IA activa',
+    paused: 'IA pausada',
+    inbox: 'Bandeja',
+    conversation: 'Conversación',
+    phoneTip: 'Lee mensajes en tu idioma preferido.',
+    aiReply: 'Asistente de IA',
+    translate: 'Ver traducción',
+    hideTranslation: 'Ocultar traducción',
+    pause: 'Pausar IA',
+    resume: 'Reactivar IA',
+    demoBadge: 'Tú mantienes el control',
+    demoLabel: 'Demostración interactiva · conversaciones de ejemplo',
+    languages: { en: 'Inglés', es: 'Español', pt: 'Portugués' },
+    features: [
+      ['Asistencia de IA 24/7', 'Mantente en contacto sin estar pegada al teléfono.', 'i-zap'],
+      ['Multilingüe', 'Inglés, español y portugués.', 'i-globe'],
+      ['Tus límites', 'Define tu tono, preferencias y límites.', 'i-filter'],
+      ['Contenido autorizado', 'Comparte las fotos y videos que tú elijas.', 'i-image'],
+      ['Alertas privados', 'Recibe notificaciones cuando se necesite tu atención.', 'i-bell'],
+      ['Control manual', 'Pausa tu asistente cuando quieras.', 'i-shield'],
+    ],
+    priceEyebrow: 'Precios sencillos y transparentes',
+    priceTitle: 'Invierte en',
+    priceAccent: 'tu tiempo.',
+    priceLead: 'Configuramos todo por ti. Tú solo inicias sesión.',
+    weekly: 'Semanal',
+    monthly: 'Mensual',
+    saveBadge: 'AHORRA {n}%+',
+    perWeek: '/ semana',
+    perMonth: '/ mes',
+    saveYear: 'Ahorra £780 al año*',
+    flexible: 'Facturación semanal flexible',
+    indTag: 'Personal',
+    indName: 'Independiente',
+    indDesc: 'Tu propia asistente de IA. Más tiempo, menos estrés.',
+    indFeatures: [
+      'Una asistente de IA personalizada',
+      'Tu propia bandeja de mensajes',
+      'Controles de privacidad personales',
+      'Notificaciones privadas al móvil',
+      'Configuración personalizada',
+      'Todas las funciones principales',
+    ],
+    indCta: 'Empieza',
+    agTag: 'Tarifa propuesta',
+    agName: 'Agencia',
+    agDesc: 'Para equipos que gestionan varias cuentas.',
+    agRate: 'Por cuenta · Precio por volumen',
+    agFeatures: [
+      'Todo lo de Independiente',
+      'Gestión de varias cuentas',
+      'Perfiles de IA individuales',
+      'Panel centralizado',
+      'Acompañamiento dedicado',
+      'Todas las funciones principales',
+    ],
+    agCta: 'Contactar ventas',
+    sharedTitle: 'Todo lo que necesitas. Incluido.',
+    sharedLead: 'Las ventajas principales, en ambos planes.',
+    benefits: [
+      ['Asistencia de mensajería con IA 24/7', 'hc-zap'],
+      ['Inglés, español y portugués', 'hc-globe'],
+      ['Bandeja de WhatsApp y SMS', 'hc-chat'],
+      ['Fotos y videos que tú apruebas', 'hc-image'],
+      ['Comunicación de IA personalizada', 'hc-settings'],
+      ['Notificaciones privadas al móvil', 'hc-bell'],
+      ['Privacidad y límites personales', 'hc-shield'],
+      ['Control manual en cualquier momento', 'hc-hand'],
+      ['Configuración hecha por nosotros', 'hc-spark'],
+      ['Acompañamiento personal', 'hc-headset'],
+    ],
+    setupStrong: 'Sin configuraciones complicadas. Sin conocimientos técnicos.',
+    setupRest: 'Nosotros hacemos el trabajo. Tú solo inicias sesión.',
+    priceNote: '*Ahorro anual frente a 52 pagos semanales. Las tarifas de agencia son una propuesta por cuenta; el pago usa el plan de agencia guardado en la app.',
+    faqEyebrow: 'Todo lo que necesitas saber',
+    faqTitle: 'Preguntas frecuentes',
+    faqCopy: 'Conoce tu asistente antes de registrarte.',
+    faqs: [
+      ['¿Necesito conocimientos técnicos?', 'No. Nuestro equipo personaliza tu asistente; después solo tienes que iniciar sesión en la aplicación.'],
+      ['¿Puedo tomar el control en cualquier momento?', 'Tú tienes el control: puedes pausar el asistente y responder directamente.'],
+      ['¿Mi número personal seguirá siendo privado?', 'Tu número personal está destinado a notificaciones privadas, separado de tu bandeja de mensajes.'],
+      ['¿Puedo elegir cómo se comunica mi IA?', 'Sí. Indícanos tu idioma, tono y límites preferidos. Las respuestas de IA deben estar claramente identificadas.'],
+      ['¿Qué idiomas admite?', 'HablaChat está diseñado para inglés, español latinoamericano y portugués brasileño.'],
+    ],
+    endEyebrow: 'Tu tiempo. Tus reglas.',
+    endTitle: 'Menos mensajes. Menos traducciones.',
+    endAccent: 'Más tiempo para vivir.',
+    endCTA: 'Recupera tu tiempo',
+    privacy: 'Privacidad',
+    terms: 'Términos',
+    privacyBody: 'HablaChat guarda tu cuenta, tu línea y los mensajes que gestiona para que el asistente responda por ti.',
+    termsBody: 'Tú sigues al mando de tus respuestas, tu número y tus reservas.',
+    backTop: 'Volver arriba ↑',
+    clientChecks: 'Client Verifications',
+    legalLine: 'Esta plataforma es solo un sistema de reservas y cumple las leyes aplicables.',
+    close: 'Cerrar',
+  },
+  pt: {
+    skip: 'Pular para o conteúdo',
+    navHow: 'Como funciona',
+    navFeatures: 'Recursos',
+    navPrice: 'Preços',
+    login: 'Entrar',
+    heroEyebrow: 'Sua assistente pessoal de IA',
+    heroTitle: 'Sua IA nunca dorme.',
+    heroAccent: 'Mas você pode.',
+    heroLead: 'Menos estresse. Mais liberdade. Mais tempo para você.',
+    heroCopy: 'Pare de passar horas respondendo e traduzindo mensagens. HablaChat ajuda a gerenciar WhatsApp e SMS 24 horas por dia, com respostas em inglês natural, do seu jeito e respeitando seus limites.',
+    heroPromise: 'Configuramos tudo para você. É só entrar no aplicativo.',
+    heroCTA: 'Quero minha assistente de IA',
+    seeDemo: 'Veja como funciona',
+    heroTag: 'Disponível 24 horas. Sempre sob seu controle.',
+    photoHero: 'Mulher relaxando em um sofá bordô enquanto olha o celular',
+    painEyebrow: 'Parece familiar?',
+    painTitle: 'Seu celular',
+    painAccent: 'controla sua vida?',
+    pains: ['Mensagens sem fim', 'Traduções constantes', 'Sono interrompido', 'Sem tempo para você', 'Perguntas repetitivas'],
+    painIcons: ['i-chat', 'i-globe', 'i-moon', 'i-clock', 'i-filter'],
+    lifeTag: 'Reserve tempo para você',
+    lifeTitle: 'Você vive. Sua IA responde.',
+    photoLife: 'Mulher aproveitando um momento tranquilo com café',
+    solutionEyebrow: 'A solução mais simples',
+    solutionTitle: 'Configuramos tudo para você.',
+    solutionAccent: 'É só entrar no aplicativo.',
+    solutionCopy: 'Sem conhecimento técnico nem configurações complicadas. Nossa equipe personaliza sua assistente de acordo com seu idioma, estilo de comunicação e preferências de privacidade.',
+    steps: [
+      ['1. Cadastre-se', 'Escolha seu plano e idioma.', 'i-user'],
+      ['2. Nós configuramos', 'Nossa equipe prepara sua assistente personalizada.', 'i-spark'],
+      ['3. Entre e pronto', 'Acompanhe suas conversas e assuma o controle quando precisar.', 'i-phone'],
+    ],
+    solutionCTA: 'Personalize a sua',
+    aiActive: 'IA ativa',
+    paused: 'IA pausada',
+    inbox: 'Mensagens',
+    conversation: 'Conversa',
+    phoneTip: 'Leia mensagens no seu idioma preferido.',
+    aiReply: 'Assistente de IA',
+    translate: 'Ver tradução',
+    hideTranslation: 'Ocultar tradução',
+    pause: 'Pausar IA',
+    resume: 'Reativar IA',
+    demoBadge: 'Você mantém o controle',
+    demoLabel: 'Demonstração interativa · conversas de exemplo',
+    languages: { en: 'Inglês', es: 'Espanhol', pt: 'Português' },
+    features: [
+      ['Assistência de IA 24/7', 'Mantenha-se conectada sem ficar presa ao celular.', 'i-zap'],
+      ['Multilíngue', 'Inglês, espanhol e português.', 'i-globe'],
+      ['Seus limites', 'Defina seu tom, preferências e limites.', 'i-filter'],
+      ['Mídia aprovada', 'Compartilhe as fotos e os vídeos que você escolher.', 'i-image'],
+      ['Alertas privados', 'Receba notificações quando sua atenção for necessária.', 'i-bell'],
+      ['Controle manual', 'Pause sua assistente quando quiser.', 'i-shield'],
+    ],
+    priceEyebrow: 'Preços simples e transparentes',
+    priceTitle: 'Invista no',
+    priceAccent: 'seu tempo.',
+    priceLead: 'Configuramos tudo para você. É só entrar no aplicativo.',
+    weekly: 'Semanal',
+    monthly: 'Mensal',
+    saveBadge: 'ECONOMIZE {n}%+',
+    perWeek: '/ semana',
+    perMonth: '/ mês',
+    saveYear: 'Economize £780 por ano*',
+    flexible: 'Cobrança semanal flexível',
+    indTag: 'Pessoal',
+    indName: 'Independente',
+    indDesc: 'Sua própria assistente de IA. Mais tempo, menos estresse.',
+    indFeatures: [
+      'Uma assistente de IA personalizada',
+      'Sua própria caixa de mensagens',
+      'Controles de privacidade pessoais',
+      'Notificações privadas no celular',
+      'Configuração personalizada',
+      'Todos os recursos principais',
+    ],
+    indCta: 'Começar',
+    agTag: 'Tarifa proposta',
+    agName: 'Agência',
+    agDesc: 'Para equipes que gerenciam várias contas.',
+    agRate: 'Por conta · Preço por volume',
+    agFeatures: [
+      'Tudo do plano Independente',
+      'Gestão de várias contas',
+      'Perfis de IA individuais',
+      'Painel centralizado',
+      'Acompanhamento dedicado',
+      'Todos os recursos principais',
+    ],
+    agCta: 'Falar com vendas',
+    sharedTitle: 'Tudo o que você precisa. Incluído.',
+    sharedLead: 'Os benefícios principais, nos dois planos.',
+    benefits: [
+      ['Assistência de mensagens com IA 24/7', 'hc-zap'],
+      ['Inglês, espanhol e português', 'hc-globe'],
+      ['Caixa de WhatsApp e SMS', 'hc-chat'],
+      ['Fotos e vídeos que você aprova', 'hc-image'],
+      ['Comunicação de IA personalizada', 'hc-settings'],
+      ['Notificações privadas no celular', 'hc-bell'],
+      ['Privacidade e limites pessoais', 'hc-shield'],
+      ['Controle manual a qualquer momento', 'hc-hand'],
+      ['Configuração feita por nós', 'hc-spark'],
+      ['Acompanhamento pessoal', 'hc-headset'],
+    ],
+    setupStrong: 'Sem configuração complicada. Sem conhecimento técnico.',
+    setupRest: 'Nós fazemos o trabalho. É só entrar no aplicativo.',
+    priceNote: '*Economia anual em relação a 52 pagamentos semanais. As tarifas de agência são uma proposta por conta; o pagamento usa o plano de agência salvo no app.',
+    faqEyebrow: 'Tudo o que você precisa saber',
+    faqTitle: 'Perguntas frequentes',
+    faqCopy: 'Conheça sua assistente antes de se cadastrar.',
+    faqs: [
+      ['Preciso de conhecimento técnico?', 'Não. Nossa equipe personaliza sua assistente; depois é só entrar no aplicativo.'],
+      ['Posso assumir o controle a qualquer momento?', 'Você está no controle: pode pausar a assistente e responder diretamente.'],
+      ['Meu número pessoal continuará privado?', 'Seu número pessoal é destinado a notificações privadas, separado da sua caixa de mensagens.'],
+      ['Posso escolher como minha IA se comunica?', 'Sim. Informe seu idioma, tom e limites preferidos. As respostas da IA devem ser claramente identificadas.'],
+      ['Quais idiomas são compatíveis?', 'HablaChat foi projetado para inglês, espanhol latino-americano e português brasileiro.'],
+    ],
+    endEyebrow: 'Seu tempo. Suas regras.',
+    endTitle: 'Menos mensagens. Menos traduções.',
+    endAccent: 'Mais tempo para viver.',
+    endCTA: 'Recupere seu tempo',
+    privacy: 'Privacidade',
+    terms: 'Termos',
+    privacyBody: 'O HablaChat guarda sua conta, sua linha e as mensagens que gerencia para a assistente responder por você.',
+    termsBody: 'Você continua no controle das suas respostas, do seu número e das suas reservas.',
+    backTop: 'Voltar ao topo ↑',
+    clientChecks: 'Client Verifications',
+    legalLine: 'Esta plataforma é apenas um sistema de reservas e está em conformidade com as leis aplicáveis.',
+    close: 'Fechar',
+  },
+};
+
+function Ico({ name }) {
   return (
-    <footer className="border-t border-white/10 px-5 py-12 sm:px-12">
-      <div className="mx-auto flex max-w-5xl flex-col gap-6" style={{ fontFamily: 'Inter, system-ui, sans-serif' }}>
-        <div className="flex items-start justify-between gap-6">
-          <div className="min-w-0 max-w-md">
-            <BrandLogo className="h-14" />
-            <p className="mt-1 text-sm text-[#b7a6af]">{copy.footerTag}</p>
-            <div className="mt-4 flex items-center gap-2.5">
-              <img src="/client-verifications.png" alt="" className="h-11 w-auto" />
-              <span className="text-sm text-[#f6f1f3]">Client Verifications</span>
-            </div>
-            <a href={`mailto:${CONTACT_EMAIL}`} className="mt-3 block text-[11px] text-[#c4b3bc] hover:text-[#e7b4c6] sm:text-xs">
-              {CONTACT_EMAIL}
-            </a>
-            <a href={`tel:+44${CONTACT_PHONE.slice(1)}`} className="mt-1 block text-[11px] text-[#c4b3bc] hover:text-[#e7b4c6] sm:text-xs">
-              Tel. {CONTACT_PHONE}
-            </a>
-          </div>
-          <div className="flex shrink-0 flex-col items-end gap-1.5 text-[11px] sm:text-xs">
-            <button type="button" onClick={onOpenAdmin} className="text-[#c4b3bc] hover:text-[#e7b4c6]">
-              {copy.signIn}
-            </button>
-            <button type="button" onClick={onGetStarted} className="text-[#c4b3bc] hover:text-[#e7b4c6]">
-              {copy.cta}
-            </button>
-            <button type="button" onClick={() => openNotice('privacy')} className="text-[#c4b3bc] hover:text-[#e7b4c6]" aria-expanded={notice === 'privacy'}>
-              {copy.privacy}
-            </button>
-            <button type="button" onClick={() => openNotice('terms')} className="text-[#c4b3bc] hover:text-[#e7b4c6]" aria-expanded={notice === 'terms'}>
-              {copy.terms}
-            </button>
-          </div>
-        </div>
-        {notice && (
-          <div className="mt-6 max-w-xl rounded-2xl border border-white/10 bg-white/[0.03] px-4 py-3 text-sm leading-relaxed text-[#c4b3bc]">
-            <p className="mb-1 font-semibold text-[#f6f1f3]">{notice === 'privacy' ? copy.privacy : copy.terms}</p>
-            <p>{notice === 'privacy' ? copy.privacyBody : copy.termsBody}</p>
-          </div>
-        )}
-        <p className="mt-2 text-xs leading-relaxed text-[#8f7d87]">
-          <span>© 2026 HablaChat</span>
-          <span className="ml-3">{copy.legalLine}</span>
-        </p>
-      </div>
-    </footer>
+    <svg aria-hidden="true">
+      <use href={`#${name}`} />
+    </svg>
   );
 }
 
+function Sprite() {
+  return (
+    <svg className="sprite" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+      <symbol id="i-chat" viewBox="0 0 24 24"><path d="M21 11.5a8.5 8.5 0 0 1-8.5 8.5 9 9 0 0 1-3.3-.6L3 22l1.7-5.5a8.5 8.5 0 1 1 16.3-5Z" /><path d="M8 12h.01M12 12h.01M16 12h.01" strokeWidth="3" /></symbol>
+      <symbol id="i-globe" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9" /><path d="M3 12h18M12 3a15 15 0 0 1 0 18 15 15 0 0 1 0-18Z" /></symbol>
+      <symbol id="i-moon" viewBox="0 0 24 24"><path d="M20.9 14A9 9 0 1 1 10 3.1 7 7 0 0 0 20.9 14Z" /><path d="M17 3v6m-3-3h6" /></symbol>
+      <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9" /><path d="M12 7v5l4 2" /></symbol>
+      <symbol id="i-filter" viewBox="0 0 24 24"><path d="M4 6h16M7 12h10M10 18h4" /><circle cx="7" cy="6" r="2" fill="currentColor" /><circle cx="16" cy="12" r="2" fill="currentColor" /></symbol>
+      <symbol id="i-user" viewBox="0 0 24 24"><circle cx="9" cy="7" r="3.5" /><path d="M2 21v-3a7 7 0 0 1 14 0v3M19 7v8m-4-4h8" /></symbol>
+      <symbol id="i-spark" viewBox="0 0 24 24"><path d="M12 2 14.6 9.4 22 12l-7.4 2.6L12 22l-2.6-7.4L2 12l7.4-2.6L12 2Z" /></symbol>
+      <symbol id="i-phone" viewBox="0 0 24 24"><rect x="6" y="2" width="12" height="20" rx="3" /><path d="M10 5h4M11 19h2" /></symbol>
+      <symbol id="i-zap" viewBox="0 0 24 24"><path d="m13 2-9 12h7l-1 8 10-12h-7l1-8Z" /></symbol>
+      <symbol id="i-shield" viewBox="0 0 24 24"><path d="M12 2 4 5v7c0 5 4.5 8.5 8 10 3.5-1.5 8-5 8-10V5l-8-3Z" /><path d="m8 12 3 3 5-6" /></symbol>
+      <symbol id="i-bell" viewBox="0 0 24 24"><path d="M18 8a6 6 0 1 0-12 0c0 6-2 8-3 9h18c-1-1-3-3-3-9M10 21h4" /></symbol>
+      <symbol id="i-image" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2" /><circle cx="8" cy="9" r="1.5" /><path d="m3 17 6-5 5 4 3-3 4 4" /></symbol>
+      <symbol id="i-check" viewBox="0 0 24 24"><path d="m5 12 4 4L19 6" /></symbol>
+      <symbol id="i-arrow" viewBox="0 0 24 24"><path d="M4 12h15m-6-6 6 6-6 6" /></symbol>
+      <symbol id="hc-check" viewBox="0 0 24 24"><path d="m5 12 4 4 10-10" /></symbol>
+      <symbol id="hc-user" viewBox="0 0 24 24"><circle cx="12" cy="8" r="4" /><path d="M4 21v-2a8 8 0 0 1 16 0v2" /></symbol>
+      <symbol id="hc-users" viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.5" /><path d="M2 21v-2a7 7 0 0 1 14 0v2M16 5a3.5 3.5 0 0 1 0 7m6 9v-2a7 7 0 0 0-4-6" /></symbol>
+      <symbol id="hc-zap" viewBox="0 0 24 24"><path d="m13 2-9 12h7l-1 8 10-12h-7l1-8z" /></symbol>
+      <symbol id="hc-globe" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9" /><path d="M3 12h18M12 3a15 15 0 0 1 0 18 15 15 0 0 1 0-18z" /></symbol>
+      <symbol id="hc-chat" viewBox="0 0 24 24"><path d="M21 11.5a8.5 8.5 0 0 1-8.5 8.5 9 9 0 0 1-3.3-.6L3 22l1.7-5.5a8.5 8.5 0 1 1 16.3-5z" /><path d="M8 12h.1m3.9 0h.1m3.9 0h.1" strokeWidth="2.9" /></symbol>
+      <symbol id="hc-image" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2" /><circle cx="8" cy="9" r="1.5" /><path d="m3 17 6-5 5 4 3-3 4 4" /></symbol>
+      <symbol id="hc-settings" viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16" /><circle cx="8" cy="7" r="2" fill="currentColor" /><circle cx="16" cy="12" r="2" fill="currentColor" /><circle cx="10" cy="17" r="2" fill="currentColor" /></symbol>
+      <symbol id="hc-bell" viewBox="0 0 24 24"><path d="M18 8a6 6 0 1 0-12 0c0 6-2 8-3 9h18c-1-1-3-3-3-9M10 21h4" /></symbol>
+      <symbol id="hc-shield" viewBox="0 0 24 24"><path d="m12 2-8 3v7c0 5 4.5 8.5 8 10 3.5-1.5 8-5 8-10V5l-8-3z" /><path d="m8 12 3 3 5-6" /></symbol>
+      <symbol id="hc-hand" viewBox="0 0 24 24"><path d="M8 12V5a2 2 0 1 1 4 0v6-8a2 2 0 1 1 4 0v8-6a2 2 0 1 1 4 0v9a8 8 0 0 1-8 8h-1a7 7 0 0 1-6-3l-3-4a2 2 0 0 1 3-2l3 3z" /></symbol>
+      <symbol id="hc-spark" viewBox="0 0 24 24"><path d="m12 2 2.6 7.4L22 12l-7.4 2.6L12 22l-2.6-7.4L2 12l7.4-2.6z" /></symbol>
+      <symbol id="hc-headset" viewBox="0 0 24 24"><path d="M3 13v-2a9 9 0 0 1 18 0v4a5 5 0 0 1-5 5h-3" /><rect x="3" y="11" width="4" height="7" rx="2" /><rect x="17" y="11" width="4" height="7" rx="2" /></symbol>
+      <symbol id="hc-arrow" viewBox="0 0 24 24"><path d="M4 12h15m-6-6 6 6-6 6" /></symbol>
+    </svg>
+  );
+}
+
+function money(amount) {
+  return `£${amount.toLocaleString('en-GB')}`;
+}
+
+const savePercent = Math.floor(Math.min(
+  ...Object.values(PRICES).map((plan) => (1 - (plan.monthly * 12) / (plan.weekly * 52)) * 100),
+));
+
 export default function LandingPage({ onGetStarted, onOpenAdmin = () => {} }) {
-  const { language, setLanguage, supportedLanguages } = useLanguage();
-  const c = COPY[language] || COPY.en;
+  const { language, setLanguage } = useLanguage();
+  const lang = COPY[language] ? language : 'en';
+  const c = COPY[lang];
+  const [period, setPeriod] = useState('monthly');
+  const [chatOpen, setChatOpen] = useState(false);
+  const [selectedChat, setSelectedChat] = useState(0);
+  const [translated, setTranslated] = useState(false);
+  const [aiOn, setAiOn] = useState(true);
+  const [notice, setNotice] = useState(null);
+  const dialogRef = useRef(null);
+  const chat = CHATS[selectedChat];
+  const translationTarget = chat.original === lang ? (lang === 'en' ? 'es' : 'en') : lang;
+
+  useEffect(() => {
+    document.title = `HablaChat — ${c.heroTitle} ${c.heroAccent}`;
+  }, [c.heroTitle, c.heroAccent]);
+
+  useEffect(() => {
+    const dialog = dialogRef.current;
+    if (!dialog) return;
+    if (notice && !dialog.open) dialog.showModal();
+    if (!notice && dialog.open) dialog.close();
+  }, [notice]);
+
+  const start = (kind) => {
+    const plan = kind === 'agency'
+      ? 'agency_monthly'
+      : period === 'weekly'
+        ? 'independent_weekly'
+        : 'independent_monthly';
+    localStorage.setItem('onboarding_plan', plan);
+    localStorage.setItem('onboarding_billing', period);
+    onGetStarted();
+  };
 
   return (
-    <div className="bg-[#0c090c] text-[#f7f2f4]" style={{ fontFamily: '"KalenorOX", "Iowan Old Style", "Palatino Linotype", serif' }}>
-      <nav className="fixed top-0 inset-x-0 z-40 flex items-center justify-between gap-2 bg-gradient-to-b from-[#0c090c] via-[#0c090c]/80 to-transparent px-4 py-4 sm:px-10">
-        <BrandLogo className="h-9 shrink-0 sm:h-12" />
-        <div className="flex min-w-0 items-center gap-2">
-          <select
-            value={language}
-            onChange={(e) => setLanguage(e.target.value)}
-            aria-label="Language"
-            className="min-w-0 max-w-[132px] cursor-pointer rounded-full border border-white/10 bg-[#29121f]/90 px-2.5 py-2 text-xs font-medium text-[#fff5f8] focus:border-[#e88baa] focus:outline-none sm:max-w-none sm:px-3.5"
-            style={{ fontFamily: 'Inter, system-ui, sans-serif' }}
-          >
-            {supportedLanguages.map((item) => (
-              <option key={item.code} value={item.code} className="bg-[#170e17] text-[#fff5f8]">
-                {item.flag} {item.name}
-              </option>
-            ))}
-          </select>
-          <button
-            type="button"
-            onClick={onOpenAdmin}
-            className="shrink-0 whitespace-nowrap rounded-full bg-[#fff5f7] px-3 py-2 text-xs font-semibold text-[#211019] sm:px-4"
-            style={{ fontFamily: 'Inter, system-ui, sans-serif' }}
-          >
-            {c.signIn}
-          </button>
-        </div>
-      </nav>
-
-      <section className="relative flex min-h-[100svh] flex-col justify-center overflow-hidden px-5 pb-16 pt-24 sm:px-12 lg:px-20">
-        <div aria-hidden="true" className="pointer-events-none absolute inset-0">
-          <div className="absolute inset-0 bg-[url('/hero.jpg')] bg-cover bg-[position:70%_center] opacity-[0.34] max-[650px]:bg-[position:100%_28%] max-[650px]:opacity-40" />
-          <div className="absolute inset-0 bg-gradient-to-r from-[#0c090c] via-[#0c090c]/80 to-[#0c090c]/25 max-[650px]:bg-gradient-to-b max-[650px]:from-[#0c090c]/70 max-[650px]:via-[#0c090c]/45 max-[650px]:to-[#0c090c]/75" />
-        </div>
-        <div className="relative max-w-4xl">
-          <p
-            className="mb-6 text-[11px] font-medium uppercase tracking-[0.28em] text-[#e7a8bc] sm:text-xs"
-            style={{ fontFamily: 'Inter, system-ui, sans-serif' }}
-          >
-            {c.eyebrow}
-          </p>
-          <h1 className="max-w-[26ch] text-[clamp(2.7rem,7.2vw,5.6rem)] font-medium leading-[0.92] tracking-[-0.035em] text-[#f6f1f3]">
-            {c.line1}
-            <br />
-            <span className="text-[#d7a8ba]">{c.line2}</span>
-          </h1>
-          <p
-            className="mt-8 max-w-xl text-lg font-semibold text-white sm:text-xl"
-            style={{ fontFamily: 'Inter, system-ui, sans-serif' }}
-          >
-            {c.lead}
-          </p>
-          <p
-            className="mt-3 max-w-xl text-[15px] leading-relaxed text-[#c4b3bc] sm:text-base"
-            style={{ fontFamily: 'Inter, system-ui, sans-serif' }}
-          >
-            {c.body}
-          </p>
-          <p
-            className="mt-3 max-w-xl text-[15px] leading-relaxed text-[#c4b3bc] sm:text-base"
-            style={{ fontFamily: 'Inter, system-ui, sans-serif' }}
-          >
-            {c.closer}
-          </p>
-          <button
-            type="button"
-            onClick={onGetStarted}
-            className="mt-8 rounded-full bg-[#e7b4c6] px-7 py-3.5 text-sm font-semibold text-[#2a1520] transition hover:bg-[#f0c4d2]"
-            style={{ fontFamily: 'Inter, system-ui, sans-serif' }}
-          >
-            {c.cta} <span aria-hidden="true">→</span>
-          </button>
-          <div className="mt-8 flex items-center justify-center gap-3 sm:justify-start" style={{ fontFamily: 'Inter, system-ui, sans-serif' }}>
-            <img src="/client-verifications.png" alt="" className="h-14 w-auto" />
-            <span className="text-sm font-medium text-[#f6f1f3]">Client Verifications</span>
+    <div className="hc-site">
+      <Sprite />
+      <a href="#main" className="skip-link">{c.skip}</a>
+      <header className="nav-shell">
+        <div className="container nav">
+          <a className="brand" href="#top" aria-label="HablaChat home">
+            <img src="/site/full/logo-rose-gold.png" alt="HablaChat" width="2172" height="724" />
+          </a>
+          <nav className="desktop-nav" aria-label="Main navigation">
+            <a href="#how">{c.navHow}</a>
+            <a href="#features">{c.navFeatures}</a>
+            <a href="#pricing">{c.navPrice}</a>
+            <a href="#faq">FAQ</a>
+          </nav>
+          <div className="nav-actions">
+            <div className="language-picker">
+              <Ico name="i-globe" />
+              <select
+                aria-label="Language"
+                value={lang}
+                onChange={(event) => setLanguage(event.target.value)}
+              >
+                <option value="en">English</option>
+                <option value="es">Español</option>
+                <option value="pt">Português</option>
+              </select>
+            </div>
+            <button type="button" className="button button-small button-pink" onClick={onOpenAdmin}>
+              {c.login}
+            </button>
           </div>
         </div>
-      </section>
+      </header>
 
-      <PhoneStage copy={c} />
-      <SubscriptionCard copy={c} language={language} onGetStarted={onGetStarted} />
-      <SiteFooter copy={c} onGetStarted={onGetStarted} onOpenAdmin={onOpenAdmin} />
+      <main id="main">
+        <section className="hero" id="top">
+          <picture className="hero-picture">
+            <source srcSet="/site/web/hero.webp" type="image/webp" />
+            <img src="/site/full/hero.png" alt={c.photoHero} width="1672" height="941" />
+          </picture>
+          <div className="hero-shade" />
+          <div className="container hero-content">
+            <span className="kicker"><span className="pulse" /><span>{c.heroEyebrow}</span></span>
+            <h1><span>{c.heroTitle}</span><em>{c.heroAccent}</em></h1>
+            <p className="hero-lead">{c.heroLead}</p>
+            <p className="hero-copy">{c.heroCopy}</p>
+            <div className="setup-promise"><Ico name="i-spark" /><strong>{c.heroPromise}</strong></div>
+            <div className="hero-cta">
+              <a className="button button-pink" href="#pricing">{c.heroCTA} <Ico name="i-arrow" /></a>
+              <a className="text-link" href="#demo">{c.seeDemo}</a>
+            </div>
+            <div className="language-links" aria-label="Choose a language">
+              {[['en', '🇬🇧', 'English'], ['es', '🇪🇸', 'Español'], ['pt', '🇧🇷', 'Português']].map(([code, flag, name], index) => (
+                <React.Fragment key={code}>
+                  {index > 0 && <span className="separator" />}
+                  <button type="button" aria-pressed={lang === code} onClick={() => setLanguage(code)}>
+                    <span className="flag">{flag}</span> {name}
+                  </button>
+                </React.Fragment>
+              ))}
+            </div>
+          </div>
+          <div className="hero-caption"><span className="pulse" /><span>{c.heroTag}</span></div>
+        </section>
+
+        <section className="pain-strip" aria-labelledby="pain-heading">
+          <div className="container pain-grid">
+            <div className="pain-heading">
+              <span className="kicker">{c.painEyebrow}</span>
+              <h2 id="pain-heading"><span>{c.painTitle}</span><br /><em>{c.painAccent}</em></h2>
+            </div>
+            {c.pains.map((label, index) => (
+              <div className="pain-card" key={label}>
+                <Ico name={c.painIcons[index]} />
+                <span>{label}</span>
+              </div>
+            ))}
+          </div>
+        </section>
+
+        <section id="how" className="solution section">
+          <div className="container solution-grid">
+            <div className="lifestyle">
+              <picture>
+                <source srcSet="/site/web/lifestyle.webp" type="image/webp" />
+                <img src="/site/full/lifestyle.png" alt={c.photoLife} width="1024" height="1536" />
+              </picture>
+              <div className="lifestyle-overlay">
+                <span className="kicker">{c.lifeTag}</span>
+                <strong>{c.lifeTitle}</strong>
+              </div>
+            </div>
+            <div className="solution-copy">
+              <span className="kicker">{c.solutionEyebrow}</span>
+              <h2><span>{c.solutionTitle}</span><em>{c.solutionAccent}</em></h2>
+              <p>{c.solutionCopy}</p>
+              <ol className="steps">
+                {c.steps.map(([title, body, icon]) => (
+                  <li key={title}>
+                    <div className="step-icon"><Ico name={icon} /></div>
+                    <div><strong>{title}</strong><span>{body}</span></div>
+                  </li>
+                ))}
+              </ol>
+              <a href="#pricing" className="text-link pink-link">{c.solutionCTA} <Ico name="i-arrow" /></a>
+            </div>
+            <div className="demo-area" id="demo">
+              <div className="demo-orbit" />
+              <div className="phone" aria-label="Interactive messaging interface demonstration">
+                <div className="phone-top"><span>9:41</span><span className="phone-notch" /><span>● ▰</span></div>
+                <div className="phone-head">
+                  <span className="phone-brand">✦ Habla<span>Chat</span></span>
+                  <span className={`ai-status${aiOn ? '' : ' paused'}`}>
+                    <i /><span>{aiOn ? c.aiActive : c.paused}</span>
+                  </span>
+                </div>
+                <div className="phone-tabs">
+                  <button type="button" aria-pressed={!chatOpen} onClick={() => setChatOpen(false)}>{c.inbox}</button>
+                  <button type="button" aria-pressed={chatOpen} onClick={() => setChatOpen(true)}>{c.conversation}</button>
+                </div>
+                <div className="phone-panel" hidden={chatOpen}>
+                  {CHATS.map((item, index) => (
+                    <button
+                      className="message-row"
+                      type="button"
+                      key={item.name}
+                      onClick={() => {
+                        setSelectedChat(index);
+                        setTranslated(false);
+                        setChatOpen(true);
+                      }}
+                    >
+                      <span className={`avatar ${item.avatar}`}>{item.initials}</span>
+                      <span><b>{item.name}</b><small>{item.incoming[lang]}</small></span>
+                      <span className="message-meta">{item.time}{item.badge ? <i>{item.badge}</i> : null}</span>
+                    </button>
+                  ))}
+                  <div className="phone-tip"><Ico name="i-globe" /><span>{c.phoneTip}</span></div>
+                </div>
+                <div className="phone-panel" hidden={!chatOpen}>
+                  <div className="chat-person">{chat.name}</div>
+                  <div className="bubble incoming">{chat.incoming[chat.original]}</div>
+                  <div className="bubble outgoing">
+                    <span>{chat.outgoing[chat.original]}</span>
+                    <small>{c.aiReply}</small>
+                  </div>
+                  <button className="translation-toggle" type="button" aria-expanded={translated} onClick={() => setTranslated((value) => !value)}>
+                    <Ico name="i-globe" />
+                    <span>{translated ? c.hideTranslation : c.translate}</span>
+                  </button>
+                  <div className="translated" hidden={!translated}>
+                    {c.languages[translationTarget]}: {chat.incoming[translationTarget]}
+                  </div>
+                </div>
+                <button className="phone-button" type="button" onClick={() => setAiOn((value) => !value)}>
+                  {aiOn ? c.pause : c.resume}
+                </button>
+                <div className="phone-bottom"><span className="phone-home" /></div>
+              </div>
+              <div className="demo-badge"><Ico name="i-shield" /><span>{c.demoBadge}</span></div>
+              <p className="demo-label">{c.demoLabel}</p>
+            </div>
+          </div>
+        </section>
+
+        <section className="features-section" id="features">
+          <div className="container">
+            <div className="features">
+              {c.features.map(([title, body, icon]) => (
+                <article key={title}>
+                  <Ico name={icon} />
+                  <strong>{title}</strong>
+                  <p>{body}</p>
+                </article>
+              ))}
+            </div>
+          </div>
+        </section>
+
+        <section id="pricing" aria-labelledby="hc-heading">
+          <div className="hc-container">
+            <header className="hc-header">
+              <div className="hc-kicker">{c.priceEyebrow}</div>
+              <h2 id="hc-heading">{c.priceTitle} <em>{c.priceAccent}</em></h2>
+              <p>{c.priceLead}</p>
+              <div className="hc-toggle" role="group" aria-label="Billing frequency">
+                <button type="button" aria-pressed={period === 'weekly'} onClick={() => setPeriod('weekly')}>{c.weekly}</button>
+                <button type="button" aria-pressed={period === 'monthly'} onClick={() => setPeriod('monthly')}>
+                  {c.monthly} <span className="hc-save">{savePercent > 0 ? c.saveBadge.replace('{n}', savePercent) : c.monthly}</span>
+                </button>
+              </div>
+            </header>
+            <div className="hc-plans">
+              <article className="hc-card hc-card--primary">
+                <div className="hc-card-header">
+                  <span className="hc-symbol"><Ico name="hc-user" /></span>
+                  <span className="hc-tag hc-tag--pink">{c.indTag}</span>
+                </div>
+                <h3>{c.indName}</h3>
+                <p className="hc-description">{c.indDesc}</p>
+                <div className="hc-price" aria-live="polite">
+                  <span className="hc-amount">{money(PRICES.independent[period])}</span>
+                  <span className="hc-period">{period === 'monthly' ? c.perMonth : c.perWeek}</span>
+                </div>
+                <p className="hc-rate-label">{period === 'monthly' ? c.saveYear : c.flexible}</p>
+                <ul>
+                  {c.indFeatures.map((item) => (
+                    <li key={item}><Ico name="hc-check" />{item}</li>
+                  ))}
+                </ul>
+                <button className="hc-action" type="button" onClick={() => start('independent')}>
+                  {c.indCta} <Ico name="hc-arrow" />
+                </button>
+              </article>
+              <article className="hc-card">
+                <div className="hc-card-header">
+                  <span className="hc-symbol"><Ico name="hc-users" /></span>
+                  <span className="hc-tag">{c.agTag}</span>
+                </div>
+                <h3>{c.agName}</h3>
+                <p className="hc-description">{c.agDesc}</p>
+                <div className="hc-price" aria-live="polite">
+                  <span className="hc-amount">{money(PRICES.agency[period])}</span>
+                  <span className="hc-period">{period === 'monthly' ? c.perMonth : c.perWeek}</span>
+                </div>
+                <p className="hc-rate-label">{c.agRate}</p>
+                <ul>
+                  {c.agFeatures.map((item) => (
+                    <li key={item}><Ico name="hc-check" />{item}</li>
+                  ))}
+                </ul>
+                <button className="hc-action hc-action--outline" type="button" onClick={() => start('agency')}>
+                  {c.agCta} <Ico name="hc-arrow" />
+                </button>
+              </article>
+            </div>
+            <div className="hc-shared">
+              <div className="hc-shared-header">
+                <h3>{c.sharedTitle}</h3>
+                <p>{c.sharedLead}</p>
+              </div>
+              <ul className="hc-benefits">
+                {c.benefits.map(([label, icon]) => (
+                  <li key={label}>
+                    <span className="hc-benefit-icon"><Ico name={icon} /></span>
+                    {label}
+                  </li>
+                ))}
+              </ul>
+              <div className="hc-setup">
+                <Ico name="hc-spark" />
+                <span><strong>{c.setupStrong}</strong><br />{c.setupRest}</span>
+              </div>
+            </div>
+            <p className="hc-note">{c.priceNote}</p>
+          </div>
+        </section>
+
+        <section className="faq section" id="faq">
+          <div className="container faq-grid">
+            <div>
+              <span className="kicker">{c.faqEyebrow}</span>
+              <h2>{c.faqTitle}</h2>
+              <p>{c.faqCopy}</p>
+            </div>
+            <div className="faq-list">
+              {c.faqs.map(([question, answer]) => (
+                <details key={question}>
+                  <summary>{question}</summary>
+                  <p>{answer}</p>
+                </details>
+              ))}
+            </div>
+          </div>
+        </section>
+
+        <section className="final-cta">
+          <div className="container final-inner">
+            <div>
+              <span className="kicker">{c.endEyebrow}</span>
+              <h2><span>{c.endTitle}</span><em>{c.endAccent}</em></h2>
+            </div>
+            <a href="#pricing" className="button button-pink">{c.endCTA} <Ico name="i-arrow" /></a>
+          </div>
+        </section>
+      </main>
+
+      <footer>
+        <div className="container footer-grid">
+          <a className="brand footer-brand" href="#top">
+            <img src="/site/full/logo-rose-gold.png" alt="HablaChat" width="2172" height="724" />
+          </a>
+          <span>© {new Date().getFullYear()} HablaChat</span>
+          <div className="footer-links">
+            <button type="button" onClick={onOpenAdmin}>{c.login}</button>
+            <button type="button" onClick={() => setNotice('privacy')}>{c.privacy}</button>
+            <button type="button" onClick={() => setNotice('terms')}>{c.terms}</button>
+            <a href="#top">{c.backTop}</a>
+          </div>
+        </div>
+        <div className="container footer-extra">
+          <div className="verify-lockup">
+            <img src="/client-verifications.png" alt="" />
+            <span>{c.clientChecks}</span>
+          </div>
+          <div className="footer-contact">
+            <a href={`mailto:${CONTACT_EMAIL}`}>{CONTACT_EMAIL}</a>
+            <a href={`tel:+44${CONTACT_PHONE.slice(1)}`}>Tel. {CONTACT_PHONE}</a>
+            <span>{c.legalLine}</span>
+          </div>
+        </div>
+      </footer>
+
+      <dialog
+        ref={dialogRef}
+        onClose={() => setNotice(null)}
+        onClick={(event) => {
+          if (event.target === dialogRef.current) setNotice(null);
+        }}
+      >
+        <div className="modal-content">
+          <button className="modal-close" type="button" aria-label={c.close} onClick={() => setNotice(null)}>×</button>
+          <span className="kicker">HablaChat</span>
+          <h2>{notice === 'terms' ? c.terms : c.privacy}</h2>
+          <p>{notice === 'terms' ? c.termsBody : c.privacyBody}</p>
+        </div>
+      </dialog>
     </div>
   );
 }
