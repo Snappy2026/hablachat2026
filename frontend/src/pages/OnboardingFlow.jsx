@@ -9,7 +9,6 @@ import {
 
 const PAYMENTS_ENABLED = true;
 import ReplyWizard from '../components/ReplyWizard';
-import BrandLogo from '../components/BrandLogo';
 
 const STEPS = [
   { id: 1, label: 'Account & Plan' },
@@ -205,7 +204,7 @@ export default function OnboardingFlow({ onComplete, onBack }) {
                 <ArrowLeft className="w-4 h-4" />
               </button>
             )}
-            <BrandLogo className="h-11" />
+            <img src="/site/full/logo-rose-gold.png" alt="HablaChat" className="h-9 w-auto max-w-[168px] object-contain" />
           </div>
           <span className="text-xs text-[#bfb0b9] font-medium">Step {currentStep} of 3</span>
         </div>

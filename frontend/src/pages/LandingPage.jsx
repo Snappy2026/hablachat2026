@@ -1,14 +1,10 @@
 import React, { useEffect, useRef, useState } from 'react';
 import './landing.css';
 import { useLanguage } from '../context/LanguageContext';
+import { getWeeklyCharge } from '../services/api';
 
 const CONTACT_EMAIL = 'hello@hablachat.app';
 const CONTACT_PHONE = '07532606026';
-
-const PRICES = {
-  independent: { weekly: 45, monthly: 130 },
-  agency: { weekly: 35, monthly: 100 },
-};
 
 const CHATS = [
   {
@@ -76,8 +72,7 @@ const COPY = {
     heroTitle: 'Your AI never sleeps.',
     heroAccent: 'But you can.',
     heroLead: 'Less stress. More freedom. More time for you.',
-    heroCopy: 'Stop spending hours answering and translating messages. HablaChat helps handle WhatsApp and SMS conversations around the clock, with natural English replies in your own style and within your boundaries.',
-    heroPromise: 'We set everything up for you. You simply log in.',
+    heroCopy: 'HablaChat replies to all\nWhatsApp and SMS 24/7\nVerify Clients\nMakes Bookings',
     heroCTA: 'Get your AI assistant',
     seeDemo: 'See how it works',
     heroTag: 'Available around the clock. Always under your control.',
@@ -130,7 +125,7 @@ const COPY = {
     saveBadge: 'SAVE {n}%+',
     perWeek: '/ week',
     perMonth: '/ month',
-    saveYear: 'Save £780 per year*',
+    saveYear: 'Save {amount} per year*',
     flexible: 'Flexible weekly billing',
     indTag: 'Personal',
     indName: 'Independent',
@@ -144,10 +139,10 @@ const COPY = {
       'All core features included',
     ],
     indCta: 'Get Started',
-    agTag: 'Proposed rate',
+    agTag: 'Monthly',
     agName: 'Agency',
     agDesc: 'For teams managing multiple communication accounts.',
-    agRate: 'Per account · Volume pricing',
+    agRate: 'Up to 5 profiles',
     agFeatures: [
       'Everything in Independent',
       'Multiple account management',
@@ -173,7 +168,7 @@ const COPY = {
     ],
     setupStrong: 'No complicated setup. No technical knowledge.',
     setupRest: 'We do the hard work. You simply log in.',
-    priceNote: '*Annual savings compared with 52 weekly payments. Agency rates are a proposed per-account price; checkout uses the agency plan saved in the app.',
+    priceNote: '*Annual savings compared with 52 weekly payments. Agency is billed monthly.',
     faqEyebrow: 'Everything you need to know',
     faqTitle: 'Frequently asked questions',
     faqCopy: 'Get to know your assistant before you sign up.',
@@ -207,8 +202,7 @@ const COPY = {
     heroTitle: 'Tu IA nunca duerme.',
     heroAccent: 'Pero tú sí.',
     heroLead: 'Menos estrés. Más libertad. Más tiempo para ti.',
-    heroCopy: 'Deja de pasar horas respondiendo y traduciendo mensajes. HablaChat te ayuda a gestionar WhatsApp y SMS las 24 horas, con respuestas en inglés natural, a tu estilo y respetando tus límites.',
-    heroPromise: 'Configuramos todo por ti. Tú solo inicias sesión.',
+    heroCopy: 'HablaChat responde a todo\nWhatsApp y SMS las 24 horas\nVerifica clientes\nHace las reservas',
     heroCTA: 'Quiero mi asistente de IA',
     seeDemo: 'Mira cómo funciona',
     heroTag: 'Disponible las 24 horas. Siempre bajo tu control.',
@@ -261,7 +255,7 @@ const COPY = {
     saveBadge: 'AHORRA {n}%+',
     perWeek: '/ semana',
     perMonth: '/ mes',
-    saveYear: 'Ahorra £780 al año*',
+    saveYear: 'Ahorra {amount} al año*',
     flexible: 'Facturación semanal flexible',
     indTag: 'Personal',
     indName: 'Independiente',
@@ -275,10 +269,10 @@ const COPY = {
       'Todas las funciones principales',
     ],
     indCta: 'Empieza',
-    agTag: 'Tarifa propuesta',
+    agTag: 'Mensual',
     agName: 'Agencia',
     agDesc: 'Para equipos que gestionan varias cuentas.',
-    agRate: 'Por cuenta · Precio por volumen',
+    agRate: 'Hasta 5 perfiles',
     agFeatures: [
       'Todo lo de Independiente',
       'Gestión de varias cuentas',
@@ -304,7 +298,7 @@ const COPY = {
     ],
     setupStrong: 'Sin configuraciones complicadas. Sin conocimientos técnicos.',
     setupRest: 'Nosotros hacemos el trabajo. Tú solo inicias sesión.',
-    priceNote: '*Ahorro anual frente a 52 pagos semanales. Las tarifas de agencia son una propuesta por cuenta; el pago usa el plan de agencia guardado en la app.',
+    priceNote: '*Ahorro anual frente a 52 pagos semanales. La agencia se cobra al mes.',
     faqEyebrow: 'Todo lo que necesitas saber',
     faqTitle: 'Preguntas frecuentes',
     faqCopy: 'Conoce tu asistente antes de registrarte.',
@@ -338,8 +332,7 @@ const COPY = {
     heroTitle: 'Sua IA nunca dorme.',
     heroAccent: 'Mas você pode.',
     heroLead: 'Menos estresse. Mais liberdade. Mais tempo para você.',
-    heroCopy: 'Pare de passar horas respondendo e traduzindo mensagens. HablaChat ajuda a gerenciar WhatsApp e SMS 24 horas por dia, com respostas em inglês natural, do seu jeito e respeitando seus limites.',
-    heroPromise: 'Configuramos tudo para você. É só entrar no aplicativo.',
+    heroCopy: 'O HablaChat responde a todo\nWhatsApp e SMS 24 horas\nVerifica clientes\nFaz as reservas',
     heroCTA: 'Quero minha assistente de IA',
     seeDemo: 'Veja como funciona',
     heroTag: 'Disponível 24 horas. Sempre sob seu controle.',
@@ -392,7 +385,7 @@ const COPY = {
     saveBadge: 'ECONOMIZE {n}%+',
     perWeek: '/ semana',
     perMonth: '/ mês',
-    saveYear: 'Economize £780 por ano*',
+    saveYear: 'Economize {amount} por ano*',
     flexible: 'Cobrança semanal flexível',
     indTag: 'Pessoal',
     indName: 'Independente',
@@ -406,10 +399,10 @@ const COPY = {
       'Todos os recursos principais',
     ],
     indCta: 'Começar',
-    agTag: 'Tarifa proposta',
+    agTag: 'Mensal',
     agName: 'Agência',
     agDesc: 'Para equipes que gerenciam várias contas.',
-    agRate: 'Por conta · Preço por volume',
+    agRate: 'Até 5 perfis',
     agFeatures: [
       'Tudo do plano Independente',
       'Gestão de várias contas',
@@ -435,7 +428,7 @@ const COPY = {
     ],
     setupStrong: 'Sem configuração complicada. Sem conhecimento técnico.',
     setupRest: 'Nós fazemos o trabalho. É só entrar no aplicativo.',
-    priceNote: '*Economia anual em relação a 52 pagamentos semanais. As tarifas de agência são uma proposta por conta; o pagamento usa o plano de agência salvo no app.',
+    priceNote: '*Economia anual em relação a 52 pagamentos semanais. A agência é cobrada por mês.',
     faqEyebrow: 'Tudo o que você precisa saber',
     faqTitle: 'Perguntas frequentes',
     faqCopy: 'Conheça sua assistente antes de se cadastrar.',
@@ -504,13 +497,74 @@ function Sprite() {
   );
 }
 
+const LANGS = [
+  { code: 'en', flag: '🇬🇧', name: 'English' },
+  { code: 'es', flag: '🇪🇸', name: 'Español' },
+  { code: 'pt', flag: '🇧🇷', name: 'Português' },
+];
+
+function LanguageMenu({ lang, onChange }) {
+  const [open, setOpen] = useState(false);
+  const rootRef = useRef(null);
+  const current = LANGS.find((item) => item.code === lang) || LANGS[0];
+
+  useEffect(() => {
+    if (!open) return undefined;
+    const onPointer = (event) => {
+      if (!rootRef.current?.contains(event.target)) setOpen(false);
+    };
+    const onKey = (event) => {
+      if (event.key === 'Escape') setOpen(false);
+    };
+    document.addEventListener('pointerdown', onPointer);
+    document.addEventListener('keydown', onKey);
+    return () => {
+      document.removeEventListener('pointerdown', onPointer);
+      document.removeEventListener('keydown', onKey);
+    };
+  }, [open]);
+
+  return (
+    <div className={`language-picker${open ? ' open' : ''}`} ref={rootRef}>
+      <button
+        type="button"
+        className="language-current"
+        aria-haspopup="listbox"
+        aria-expanded={open}
+        aria-label={`Language: ${current.name}`}
+        onClick={() => setOpen((value) => !value)}
+      >
+        <span className="flag" aria-hidden="true">{current.flag}</span>
+        <span className="language-name">{current.name}</span>
+        <svg className="language-chevron" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6" /></svg>
+      </button>
+      {open && (
+        <ul className="language-menu" role="listbox" aria-label="Language">
+          {LANGS.map((item) => (
+            <li key={item.code}>
+              <button
+                type="button"
+                role="option"
+                aria-selected={item.code === lang}
+                onClick={() => {
+                  onChange(item.code);
+                  setOpen(false);
+                }}
+              >
+                <span className="flag" aria-hidden="true">{item.flag}</span>
+                {item.name}
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
+  );
+}
+
 function money(amount) {
   return `£${amount.toLocaleString('en-GB')}`;
 }
-
-const savePercent = Math.floor(Math.min(
-  ...Object.values(PRICES).map((plan) => (1 - (plan.monthly * 12) / (plan.weekly * 52)) * 100),
-));
 
 export default function LandingPage({ onGetStarted, onOpenAdmin = () => {} }) {
   const { language, setLanguage } = useLanguage();
@@ -522,13 +576,36 @@ export default function LandingPage({ onGetStarted, onOpenAdmin = () => {} }) {
   const [translated, setTranslated] = useState(false);
   const [aiOn, setAiOn] = useState(true);
   const [notice, setNotice] = useState(null);
+  const [prices, setPrices] = useState({
+    independentWeekly: 45,
+    independentMonthly: 130,
+    agencyMonthly: 390,
+  });
   const dialogRef = useRef(null);
+  const independentAmount = period === 'weekly' ? prices.independentWeekly : prices.independentMonthly;
+  const yearlySave = prices.independentWeekly * 52 - prices.independentMonthly * 12;
+  const savePercent = prices.independentWeekly > 0
+    ? Math.floor((1 - (prices.independentMonthly * 12) / (prices.independentWeekly * 52)) * 100)
+    : 0;
   const chat = CHATS[selectedChat];
   const translationTarget = chat.original === lang ? (lang === 'en' ? 'es' : 'en') : lang;
 
   useEffect(() => {
     document.title = `HablaChat — ${c.heroTitle} ${c.heroAccent}`;
   }, [c.heroTitle, c.heroAccent]);
+
+  useEffect(() => {
+    getWeeklyCharge()
+      .then((data) => {
+        if (!data) return;
+        setPrices({
+          independentWeekly: Number(data.independent_weekly ?? data.weekly_charge ?? 45),
+          independentMonthly: Number(data.independent_monthly ?? 130),
+          agencyMonthly: Number(data.agency_monthly ?? 390),
+        });
+      })
+      .catch(() => {});
+  }, []);
 
   useEffect(() => {
     const dialog = dialogRef.current;
@@ -564,18 +641,7 @@ export default function LandingPage({ onGetStarted, onOpenAdmin = () => {} }) {
             <a href="#faq">FAQ</a>
           </nav>
           <div className="nav-actions">
-            <div className="language-picker">
-              <Ico name="i-globe" />
-              <select
-                aria-label="Language"
-                value={lang}
-                onChange={(event) => setLanguage(event.target.value)}
-              >
-                <option value="en">English</option>
-                <option value="es">Español</option>
-                <option value="pt">Português</option>
-              </select>
-            </div>
+            <LanguageMenu lang={lang} onChange={setLanguage} />
             <button type="button" className="button button-small button-pink" onClick={onOpenAdmin}>
               {c.login}
             </button>
@@ -595,7 +661,6 @@ export default function LandingPage({ onGetStarted, onOpenAdmin = () => {} }) {
             <h1><span>{c.heroTitle}</span><em>{c.heroAccent}</em></h1>
             <p className="hero-lead">{c.heroLead}</p>
             <p className="hero-copy">{c.heroCopy}</p>
-            <div className="setup-promise"><Ico name="i-spark" /><strong>{c.heroPromise}</strong></div>
             <div className="hero-cta">
               <a className="button button-pink" href="#pricing">{c.heroCTA} <Ico name="i-arrow" /></a>
               <a className="text-link" href="#demo">{c.seeDemo}</a>
@@ -750,10 +815,10 @@ export default function LandingPage({ onGetStarted, onOpenAdmin = () => {} }) {
                 <h3>{c.indName}</h3>
                 <p className="hc-description">{c.indDesc}</p>
                 <div className="hc-price" aria-live="polite">
-                  <span className="hc-amount">{money(PRICES.independent[period])}</span>
+                  <span className="hc-amount">{money(independentAmount)}</span>
                   <span className="hc-period">{period === 'monthly' ? c.perMonth : c.perWeek}</span>
                 </div>
-                <p className="hc-rate-label">{period === 'monthly' ? c.saveYear : c.flexible}</p>
+                <p className="hc-rate-label">{period === 'monthly' && yearlySave > 0 ? c.saveYear.replace('{amount}', money(yearlySave)) : c.flexible}</p>
                 <ul>
                   {c.indFeatures.map((item) => (
                     <li key={item}><Ico name="hc-check" />{item}</li>
@@ -771,8 +836,8 @@ export default function LandingPage({ onGetStarted, onOpenAdmin = () => {} }) {
                 <h3>{c.agName}</h3>
                 <p className="hc-description">{c.agDesc}</p>
                 <div className="hc-price" aria-live="polite">
-                  <span className="hc-amount">{money(PRICES.agency[period])}</span>
-                  <span className="hc-period">{period === 'monthly' ? c.perMonth : c.perWeek}</span>
+                  <span className="hc-amount">{money(prices.agencyMonthly)}</span>
+                  <span className="hc-period">{c.perMonth}</span>
                 </div>
                 <p className="hc-rate-label">{c.agRate}</p>
                 <ul>
