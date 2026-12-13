@@ -1,9 +1,11 @@
 from sqlalchemy import create_engine
 from sqlalchemy.ext.declarative import declarative_base
 from sqlalchemy.orm import sessionmaker
+from sqlalchemy.pool import NullPool
 from app.config import settings
 
 import os
+
 
 db_url = settings.DATABASE_URL
 if os.environ.get("VERCEL") == "1" and "sqlite" in db_url:
@@ -13,14 +15,18 @@ if os.environ.get("VERCEL") == "1" and "sqlite" in db_url:
 if db_url.startswith("postgres://") or db_url.startswith("postgresql://"):
     db_url = db_url.replace("postgres://", "postgresql+pg8000://", 1)
     db_url = db_url.replace("postgresql://", "postgresql+pg8000://", 1)
+    # Supabase session pooler (5432) caps ~15 clients and breaks under serverless.
+    # Prefer transaction mode (6543) so each request borrows briefly.
+    if "pooler.supabase.com" in db_url and ":5432/" in db_url:
+        db_url = db_url.replace(":5432/", ":6543/", 1)
 
 connect_args = {"check_same_thread": False} if "sqlite" in db_url else {}
+engine_kwargs = {"connect_args": connect_args, "echo": False}
+if "postgresql" in db_url and os.environ.get("VERCEL") == "1":
+    # Don't hold a pool across frozen serverless instances.
+    engine_kwargs["poolclass"] = NullPool
 
-engine = create_engine(
-    db_url,
-    connect_args=connect_args,
-    echo=False
-)
+engine = create_engine(db_url, **engine_kwargs)
 
 SessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=engine)
 Base = declarative_base()
