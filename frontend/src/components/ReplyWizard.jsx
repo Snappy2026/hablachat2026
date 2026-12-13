@@ -501,7 +501,6 @@ export default function ReplyWizard({ modelName = '', onSaved = () => {}, compac
           )}
         </div>
 
-        {/* Line + WhatsApp instance — always visible so multi-girl routing can be set */}
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 pt-1 border-t border-[#49303d]/60">
           <div>
             <label className="block text-[10px] text-[#bfb0b9] mb-0.5">Girl / Stage Name</label>
@@ -533,6 +532,40 @@ export default function ReplyWizard({ modelName = '', onSaved = () => {}, compac
           </div>
         </div>
       </div>
+      )}
+
+      {/* Always show line + WhatsApp instance (even on one-girl plans) */}
+      {!showGirls && (
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 pt-1 border-t border-[#49303d]/60">
+          <div>
+            <label className="block text-[10px] text-[#bfb0b9] mb-0.5">Girl / Stage Name</label>
+            <input
+              value={form.model_name}
+              onChange={(e) => setForm({ ...form, model_name: e.target.value })}
+              placeholder="e.g. Sophia"
+              className={inputClass}
+            />
+          </div>
+          <div>
+            <label className="block text-[10px] text-[#bfb0b9] mb-0.5">Assigned SIM Number</label>
+            <input
+              value={lineNumber}
+              onChange={(e) => setLineNumber(e.target.value)}
+              placeholder="+447..."
+              className={inputClass}
+            />
+          </div>
+          <div>
+            <label className="block text-[10px] text-[#bfb0b9] mb-0.5">WhatsApp Instance</label>
+            <input
+              value={whatsappInstance}
+              onChange={(e) => setWhatsappInstance(e.target.value)}
+              placeholder="e.g. graziela-wa"
+              className={inputClass}
+            />
+            <p className="mt-0.5 text-[9px] text-[#8f7d87]">Must match Evolution instance name exactly</p>
+          </div>
+        </div>
       )}
 
       {/* Step Progress Pills */}
