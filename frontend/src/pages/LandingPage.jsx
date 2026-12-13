@@ -601,7 +601,7 @@ export default function LandingPage({ onGetStarted, onOpenAdmin = () => {} }) {
   const { language, setLanguage } = useLanguage();
   const lang = COPY[language] ? language : 'en';
   const c = COPY[lang];
-  const [period, setPeriod] = useState('monthly');
+  const [period, setPeriod] = useState('weekly');
   const [chatOpen, setChatOpen] = useState(false);
   const [selectedChat, setSelectedChat] = useState(0);
   const [translated, setTranslated] = useState(false);
@@ -693,7 +693,7 @@ export default function LandingPage({ onGetStarted, onOpenAdmin = () => {} }) {
             <p className="hero-lead">{c.heroLead}</p>
             <p className="hero-copy">{c.heroCopy}</p>
             <div className="hero-cta">
-              <a className="button button-pink" href="#pricing">{c.heroCTA} <Ico name="i-arrow" /></a>
+              <button type="button" className="button button-pink" onClick={() => start('independent')}>{c.heroCTA} <Ico name="i-arrow" /></button>
               <a className="text-link" href="#demo">{c.seeDemo}</a>
             </div>
             <div className="language-links" aria-label="Choose a language">
@@ -749,7 +749,7 @@ export default function LandingPage({ onGetStarted, onOpenAdmin = () => {} }) {
                   </li>
                 ))}
               </ol>
-              <a href="#pricing" className="text-link pink-link">{c.solutionCTA} <Ico name="i-arrow" /></a>
+              <button type="button" className="text-link pink-link" onClick={() => start('independent')}>{c.solutionCTA} <Ico name="i-arrow" /></button>
             </div>
             <div className="demo-area" id="demo">
               <div className="demo-orbit" />
@@ -927,7 +927,7 @@ export default function LandingPage({ onGetStarted, onOpenAdmin = () => {} }) {
               <span className="kicker">{c.endEyebrow}</span>
               <h2><span>{c.endTitle}</span><em>{c.endAccent}</em></h2>
             </div>
-            <a href="#pricing" className="button button-pink">{c.endCTA} <Ico name="i-arrow" /></a>
+            <button type="button" className="button button-pink" onClick={() => start('independent')}>{c.endCTA} <Ico name="i-arrow" /></button>
           </div>
         </section>
       </main>
