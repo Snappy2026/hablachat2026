@@ -1,24 +1,85 @@
-"""Look up a caller's number on the signed-in Vivastreet My Ads page."""
+"""Look up a caller's number via Vivastreet ClientEye."""
 
+import json
+import os
 import re
 import threading
 from pathlib import Path
 
 STATE_PATH = Path(__file__).resolve().parents[1] / "data" / "vivastreet_state.json"
+UUID_PATH = Path(__file__).resolve().parents[1] / "data" / "clienteye_uuid.txt"
 LOGIN_URL = "https://www.vivastreet.co.uk/user/login"
+ADS_URL = "https://www.vivastreet.co.uk/user/account/ads"
+CLIENTYE_API = "https://ceye.app/vs-plugin-services.php"
+UUID_ENV = "CLIENTYE_UUID"
 
 _lock = threading.Lock()
 _status = {"connected": False, "detail": "Not signed in"}
 
 
+_IGNORE_COOKIES = {
+    "__cflb",
+    "__cf_bm",
+    "cf_clearance",
+    "__ps_r",
+    "__ps_sr",
+    "__ps_lu",
+    "__ps_slu",
+    "__ps_did",
+    "__ps_fva",
+}
+
+
+def _saved_uuid() -> str:
+    env = (os.getenv(UUID_ENV) or "").strip()
+    if env:
+        return env
+    if not UUID_PATH.is_file():
+        return ""
+    try:
+        return UUID_PATH.read_text().strip()
+    except Exception:
+        return ""
+
+
+def _write_uuid(uuid: str) -> None:
+    if not uuid:
+        return
+    UUID_PATH.parent.mkdir(parents=True, exist_ok=True)
+    UUID_PATH.write_text(uuid.strip())
+
+
 def session_saved() -> bool:
-    return STATE_PATH.is_file() and STATE_PATH.stat().st_size > 20
+    """True when ClientEye UUID is known, or a real Vivastreet login cookie exists."""
+    if _saved_uuid():
+        return True
+    if not STATE_PATH.is_file() or STATE_PATH.stat().st_size < 40:
+        return False
+    try:
+        data = json.loads(STATE_PATH.read_text())
+        cookies = data.get("cookies") or []
+        useful = [
+            c.get("name", "")
+            for c in cookies
+            if c.get("name") and c.get("name") not in _IGNORE_COOKIES
+        ]
+        return len(useful) >= 1
+    except Exception:
+        return False
 
 
 def status() -> dict:
     with _lock:
-        if session_saved() and _status["detail"] != "Waiting for you to sign in":
+        if _status["detail"].startswith("Waiting for you to sign in"):
+            return dict(_status)
+        if _saved_uuid():
+            detail = "Signed in (cloud)" if os.getenv(UUID_ENV) else "Signed in"
+            return {"connected": True, "detail": detail}
+        if session_saved():
             return {"connected": True, "detail": _status["detail"] if _status["connected"] else "Signed in"}
+        if _status["connected"] and not session_saved():
+            _status["connected"] = False
+            _status["detail"] = "Not signed in"
         return dict(_status)
 
 
@@ -29,33 +90,123 @@ def _digits(phone: str) -> str:
     return digits
 
 
-def connect_session(timeout_s: int = 240) -> None:
-    """Open Vivastreet so a person can sign in once, then keep that session."""
+def _looks_logged_in(page) -> bool:
+    """Require leaving the login URL and seeing a real logout/my-ads control."""
+    url = (page.url or "").lower()
+    if "/user/login" in url or "/login" in url:
+        return False
+    logout = page.get_by_role("link", name=re.compile(r"^(log\s*out|sign\s*out)$", re.I))
+    if logout.count():
+        return True
+    # Fallback: header logout button/text, not footer marketing copy.
+    for loc in (
+        page.locator("a, button").filter(has_text=re.compile(r"^\s*(log\s*out|sign\s*out)\s*$", re.I)),
+        page.get_by_role("link", name=re.compile(r"my ads", re.I)),
+    ):
+        if loc.count() and loc.first.is_visible():
+            # Still reject if we remain on the login form.
+            if page.locator("input[type='password']").count() and "/user/" in url and "login" in url:
+                return False
+            if loc.first.inner_text().strip().lower() in ("log out", "logout", "sign out", "signout"):
+                return True
+            if "my ads" in loc.first.inner_text().strip().lower() and "login" not in url:
+                return True
+    return False
+
+
+def connect_session(timeout_s: int = 900) -> None:
+    """Open Vivastreet so a person can sign in once, then keep that session.
+
+    Stays open until a real Log out / Sign out control appears (not My Account).
+    """
+    import time
     from playwright.sync_api import sync_playwright
 
     STATE_PATH.parent.mkdir(parents=True, exist_ok=True)
+    if STATE_PATH.exists():
+        STATE_PATH.unlink()
     with _lock:
         _status["connected"] = False
-        _status["detail"] = "Waiting for you to sign in"
+        _status["detail"] = "Waiting for you to sign in — browser stays open until Log out appears"
+    browser = None
     try:
         with sync_playwright() as p:
-            browser = p.chromium.launch(headless=False)
-            context = browser.new_context()
-            page = context.new_page()
-            page.goto(LOGIN_URL, wait_until="domcontentloaded")
-            page.wait_for_function(
-                """() => {
-                    const t = (document.body && document.body.innerText || '').toLowerCase();
-                    return t.includes('my ads') || t.includes('log out') || t.includes('logout');
-                }""",
-                timeout=timeout_s * 1000,
+            try:
+                browser = p.chromium.launch(
+                    channel="chrome",
+                    headless=False,
+                    ignore_default_args=["--enable-automation"],
+                    args=["--disable-blink-features=AutomationControlled", "--start-maximized"],
+                )
+            except Exception:
+                browser = p.chromium.launch(
+                    headless=False,
+                    ignore_default_args=["--enable-automation"],
+                    args=["--disable-blink-features=AutomationControlled", "--start-maximized"],
+                )
+            context = browser.new_context(
+                no_viewport=True,
+                user_agent=(
+                    "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) "
+                    "AppleWebKit/537.36 (KHTML, like Gecko) "
+                    "Chrome/120.0.0.0 Safari/537.36"
+                ),
+                locale="en-GB",
             )
+            page = context.new_page()
+            page.add_init_script(
+                "Object.defineProperty(navigator, 'webdriver', { get: () => undefined });"
+            )
+            page.goto(LOGIN_URL, wait_until="domcontentloaded")
+
+            page.evaluate(
+                """() => {
+                  const note = document.createElement('div');
+                  note.textContent = 'HablaChat: sign in now. Window stays open until Log out appears.';
+                  note.style.cssText = 'position:fixed;z-index:2147483647;left:12px;right:12px;top:12px;padding:12px 16px;background:#351e2b;color:#fff5f7;font:14px/1.4 sans-serif;border-radius:10px;border:1px solid #ed87a5;box-shadow:0 8px 24px rgba(0,0,0,.35)';
+                  document.body.appendChild(note);
+                }"""
+            )
+            deadline = time.time() + timeout_s
+            logged_in = False
+            while time.time() < deadline:
+                url = (page.url or "").lower()
+                still_login = ("/user/login" in url) or (
+                    page.locator("input[type='password']").count() > 0 and "login" in url
+                )
+                logout = page.locator("a, button").filter(
+                    has_text=re.compile(r"^\s*(log\s*out|sign\s*out)\s*$", re.I)
+                )
+                has_logout = False
+                try:
+                    has_logout = logout.count() > 0 and logout.first.is_visible()
+                except Exception:
+                    has_logout = False
+                if (not still_login) and has_logout:
+                    logged_in = True
+                    break
+                time.sleep(1.5)
+            if not logged_in:
+                raise TimeoutError("Timed out waiting for Vivastreet Log out link")
+            page.wait_for_timeout(2000)
             link = page.get_by_role("link", name=re.compile(r"my ads", re.I))
-            if link.count():
+            if link.count() and link.first.is_visible():
                 link.first.click()
-                page.wait_for_timeout(1200)
+                page.wait_for_load_state("domcontentloaded")
+                page.wait_for_timeout(1500)
             context.storage_state(path=str(STATE_PATH))
+            try:
+                page.goto(ADS_URL, wait_until="domcontentloaded", timeout=60000)
+                page.wait_for_timeout(1500)
+            except Exception:
+                pass
+            uuid = _extract_clienteye_uuid(page)
+            if uuid:
+                _write_uuid(uuid)
+            if not session_saved():
+                raise RuntimeError("Signed in visually but no login cookies were saved — try again")
             browser.close()
+            browser = None
         with _lock:
             _status["connected"] = True
             _status["detail"] = "Signed in"
@@ -64,6 +215,10 @@ def connect_session(timeout_s: int = 240) -> None:
             _status["connected"] = session_saved()
             _status["detail"] = "Sign-in did not finish" if not session_saved() else "Signed in"
         raise exc
+    finally:
+        # If something failed mid-flight, leave the window alone; Playwright context exit closes it.
+        pass
+
 
 
 def start_connect() -> dict:
@@ -74,18 +229,17 @@ def start_connect() -> dict:
             _status["connected"] = False
             _status["detail"] = "Browser checker is not installed on this server"
         return status()
-    if session_saved():
-        with _lock:
-            _status["connected"] = True
-            _status["detail"] = "Signed in"
-        return status()
     with _lock:
-        if _status["detail"] == "Waiting for you to sign in":
+        waiting = _status["detail"].startswith("Waiting for you to sign in")
+        if waiting:
             return status()
-        _status["detail"] = "Waiting for you to sign in"
+        if session_saved() and _status.get("connected"):
+            return {"connected": True, "detail": "Signed in"}
+        _status["detail"] = "Waiting for you to sign in — browser stays open until login finishes"
         _status["connected"] = False
     threading.Thread(target=_connect_worker, daemon=True).start()
     return status()
+
 
 
 def _connect_worker() -> None:
@@ -96,95 +250,154 @@ def _connect_worker() -> None:
 
 
 def lookup_number(phone: str) -> str:
-    """Search the saved Vivastreet session and return a short result."""
-    if not session_saved():
-        return ""
+    """Query ClientEye for reports on a phone number. Returns a short note."""
     number = _digits(phone)
     if len(number) < 10:
         return ""
+    uuid = _saved_uuid() or _refresh_uuid_from_session()
+    if not uuid:
+        with _lock:
+            _status["connected"] = False
+            _status["detail"] = "Sign in again"
+        return "Sign in again"
+    try:
+        data = _fetch_reports(uuid, number)
+    except Exception as exc:
+        print("clienteye lookup:", exc)
+        return "ClientEye lookup failed"
+    return _format_reports(data)
+
+
+def _fetch_reports(uuid: str, number: str) -> dict:
+    import urllib.parse
+    import urllib.request
+
+    portal = f"https://portal-limited.ceye.app/?UUID={uuid}"
+    body = urllib.parse.urlencode(
+        {
+            "CAServ": "CAFetchReports",
+            "ReporterUniqueID": uuid,
+            "PhoneNumer": number,  # ClientEye's own misspelling
+            "URL": portal.replace("&", "*"),
+            "lang": "en",
+        }
+    ).encode()
+    req = urllib.request.Request(
+        CLIENTYE_API,
+        data=body,
+        method="POST",
+        headers={
+            "Content-Type": "application/x-www-form-urlencoded",
+            "Origin": "https://portal-limited.ceye.app",
+            "Referer": portal,
+            "User-Agent": (
+                "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) "
+                "AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36"
+            ),
+        },
+    )
+    with urllib.request.urlopen(req, timeout=30) as resp:
+        return json.loads(resp.read().decode("utf-8", errors="replace") or "{}")
+
+
+def _format_reports(data: dict) -> str:
+    if not isinstance(data, dict):
+        return "ClientEye lookup failed"
+    if str(data.get("success", "")).lower() != "true":
+        return "Clear"
+    reports = data.get("reportslist") or []
+    if not reports:
+        return "Clear"
+    parts = []
+    for rep in reports[:4]:
+        if not isinstance(rep, dict):
+            continue
+        if str(rep.get("success", "")).lower() == "false":
+            continue
+        kind = (rep.get("ReportType") or rep.get("OrgReportType") or "Report").strip()
+        desc = (rep.get("ReportDescription") or "").strip()
+        area = (rep.get("ReporterArea") or "").strip()
+        when = (rep.get("ReportSubmissionDate") or "").strip()
+        bit = kind
+        if when:
+            bit += f" ({when})"
+        if area:
+            bit += f" — {area}"
+        if desc:
+            bit += f": {desc}"
+        parts.append(bit.strip(" :—"))
+    if not parts:
+        return "Clear"
+    return "Report: " + " | ".join(parts)[:400]
+
+
+def _refresh_uuid_from_session() -> str:
+    """Open My Ads with saved cookies and pull the ClientEye UUID from Check Now."""
+    if not STATE_PATH.is_file():
+        return ""
     from playwright.sync_api import sync_playwright
 
-    with sync_playwright() as p:
-        browser = p.chromium.launch(headless=True)
-        context = browser.new_context(storage_state=str(STATE_PATH))
-        page = context.new_page()
-        page.goto("https://www.vivastreet.co.uk/", wait_until="domcontentloaded", timeout=45000)
-        body = (page.inner_text("body") or "")
-        lowered = body.lower()
-        if "my ads" not in lowered and ("log in" in lowered or "login" in lowered):
+    try:
+        with sync_playwright() as p:
+            try:
+                browser = p.chromium.launch(channel="chrome", headless=True)
+            except Exception:
+                browser = p.chromium.launch(headless=True)
+            context = browser.new_context(storage_state=str(STATE_PATH))
+            page = context.new_page()
+            page.goto(ADS_URL, wait_until="domcontentloaded", timeout=60000)
+            page.wait_for_timeout(2000)
+            body = (page.inner_text("body") or "").lower()
+            if "log out" not in body and "logout" not in body:
+                browser.close()
+                return ""
+            uuid = _extract_clienteye_uuid(page)
             browser.close()
-            with _lock:
-                _status["connected"] = False
-                _status["detail"] = "Sign in again"
-            return "Sign in again"
-        link = page.get_by_role("link", name=re.compile(r"my ads", re.I))
-        if link.count():
-            link.first.click()
-            page.wait_for_load_state("domcontentloaded")
-        page.wait_for_timeout(800)
-        found = _open_clienteye(page)
-        if not found:
-            browser.close()
-            return "Search not on this page"
-        filled = _fill_number(page, number)
-        if not filled:
-            browser.close()
-            return "Search not on this page"
-        page.wait_for_timeout(2500)
-        note = _read_result(page, number)
-        browser.close()
-        return note
+            if uuid:
+                _write_uuid(uuid)
+            return uuid or ""
+    except Exception as exc:
+        print("clienteye uuid refresh:", exc)
+        return ""
 
 
-def _open_clienteye(page) -> bool:
-    for _ in range(8):
-        text = (page.inner_text("body") or "")
-        if re.search(r"client\s*eye", text, re.I):
-            return True
-        nxt = page.locator("button, a").filter(has_text=re.compile(r"^(>|›|next)$", re.I))
-        if nxt.count():
-            nxt.first.click()
-            page.wait_for_timeout(400)
-            continue
-        return False
-    return bool(re.search(r"client\s*eye", page.inner_text("body") or "", re.I))
-
-
-def _fill_number(page, number: str) -> bool:
-    box = page.locator(
-        "input[type='tel'], input[type='search'], input[name*='phone' i], "
-        "input[placeholder*='number' i], input[placeholder*='phone' i], input[placeholder*='search' i]"
+def _extract_clienteye_uuid(page) -> str:
+    """Slide to Check Now, open ClientEye, return UUID from the iframe src."""
+    try:
+        page.locator('button:text-is("Ok")').first.click(timeout=1500)
+        page.wait_for_timeout(400)
+    except Exception:
+        pass
+    for _ in range(12):
+        box = page.evaluate(
+            """() => {
+              const b = [...document.querySelectorAll('button')]
+                .find(x => /check\\s*now/i.test(x.innerText || ''));
+              if (!b) return null;
+              const r = b.getBoundingClientRect();
+              return {x: r.x, y: r.y};
+            }"""
+        )
+        if box and 0 <= box["x"] <= 1200:
+            break
+        page.evaluate(
+            """() => document.querySelector('button[aria-label="Previous banner"]')?.click()"""
+        )
+        page.wait_for_timeout(450)
+    page.evaluate(
+        """() => {
+          const b = [...document.querySelectorAll('button')]
+            .find(x => /check\\s*now/i.test(x.innerText || ''));
+          b && b.click();
+        }"""
     )
-    if not box.count():
-        box = page.locator("input[type='text']")
-    if not box.count():
-        return False
-    target = box.first
-    target.click()
-    target.fill(number)
-    button = page.get_by_role("button", name=re.compile(r"search|check|find", re.I))
-    if button.count():
-        button.first.click()
-    else:
-        target.press("Enter")
-    return True
-
-
-def _read_result(page, number: str) -> str:
-    text = page.inner_text("body") or ""
-    lines = [line.strip() for line in text.splitlines() if line.strip()]
-    interesting = []
-    for line in lines:
-        low = line.lower()
-        if number in re.sub(r"\D", "", line) or any(
-            word in low for word in ("report", "no report", "no result", "not found", "timewaster", "no-show", "no show")
-        ):
-            interesting.append(line)
-    snippet = " ".join(interesting[:4])[:400]
-    if re.search(r"\bno reports?\b|\bno result\b|\bnot found\b|\b0 reports?\b", snippet, re.I):
-        return "Clear"
-    if re.search(r"report", snippet, re.I):
-        return f"Report: {snippet}"
-    if snippet:
-        return snippet
-    return "Clear"
+    for _ in range(40):
+        srcs = page.evaluate(
+            """() => [...document.querySelectorAll('iframe')].map(e => e.src || '')"""
+        )
+        for src in srcs:
+            m = re.search(r"UUID=([^&]+)", src or "")
+            if m:
+                return m.group(1).strip()
+        page.wait_for_timeout(250)
+    return ""
