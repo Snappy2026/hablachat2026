@@ -15,8 +15,13 @@ def seed_demo_data():
         if db.query(BotSetting).filter(BotSetting.key == "system_prompt").count() == 0:
             db.add(BotSetting(key="system_prompt", value=DEFAULT_SYSTEM_PROMPT))
 
-        # Initialize Default Reply Library Patterns
+        # Keep short-notice availability reply current even on existing DBs
         from app.models import ReplyPattern
+        availability = db.query(ReplyPattern).filter(ReplyPattern.category == "Short-Notice Availability").first()
+        if availability:
+            availability.preferred_reply = "I'm available babe — how long until you get to [postcode]?"
+
+        # Initialize Default Reply Library Patterns
         if db.query(ReplyPattern).count() < 22:
             # Delete existing incomplete patterns to re-seed cleanly
             db.query(ReplyPattern).delete()
@@ -31,7 +36,7 @@ def seed_demo_data():
                 ReplyPattern(
                     category="Short-Notice Availability",
                     keywords="can i come, come in, come over, come now, come today, can i see you, see you in, see you now, free in, free now, are you free, free soon, available now, available today, in 15mins, in 20mins",
-                    preferred_reply="Yes babe I can be available! Just message when you are in the street, you have my postcode\n\nthanks babe x",
+                    preferred_reply="I'm available babe — how long until you get to [postcode]?",
                     auto_send=True,
                     confidence_score=0.96
                 ),

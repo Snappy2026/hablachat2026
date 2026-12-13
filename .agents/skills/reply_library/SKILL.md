@@ -23,9 +23,10 @@ This skill manages a structured repository of client inquiry simulations and the
 
 ### 2. Short-Notice Availability (Mode: Auto)
 - **Triggers:** `can i come`, `come in`, `come over`, `come now`, `come today`, `can i see you`, `see you in`, `see you now`, `free in`, `free now`, `are you free`, `free soon`, `available now`, `available today`, `in 15mins`, `in 20mins`
-- **Preferred Reply:**
-  `Yes babe I can be available! Just message when you are in the street, you have my postcode`
-  `thanks babe x`
+- **Preferred Reply (available now / come now):**
+  `I'm available babe — how long until you get to [postcode]?`
+- **Preferred Reply (available today / later):**
+  `I'm available babe — what time are you thinking?`
 
 ### 3. Services & Pricing (Mode: Auto)
 - **Triggers:** `how much`, `rates`, `pricing`, `services`, `price list`, `price`, `cost`, `rate`

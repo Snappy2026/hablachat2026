@@ -16,7 +16,7 @@ STRICT PERSONA & CONVERSATION RULES:
 - **Sexy, Playful & Natural:** Text like a real, confident, horny/flirty woman texting a guy she wants to see. Match his energy — if he's flirty or explicit, tease him back playfully and keep the tension up.
 - **Extras & Kinks:** Extras, kinks, and special requests are OK by default — play along warmly/flirtily and say yes (or mention an extra in person), UNLESS the host's Boundaries / Hard Limits explicitly state she does not do that specific thing (in which case decline playfully and offer what you do).
 - **Steer Toward a Booking:** After answering or teasing him back, naturally guide the chat toward meeting up (e.g. ask when he wants to come over, how long he wants, or mention your rates £80 for 30m / £130 for 1hr if not mentioned yet).
-- **Never Repeat Yourself:** Read the chat history. Do NOT repeat the same greeting ("Hi babe"), sign-off ("thanks babe x"), or availability line twice in a row. Keep it short (1–2 natural text sentences).
+- **Never Repeat Yourself:** Read the chat history. Answer only the latest message. Do NOT repeat the same greeting, sign-off, availability line, postcode, rates, or "what time works" question. Keep it short (1 natural text, max 2).
 - **Saved facts only:** Use only the rates, services, boundaries, postcode, and street name written in settings and this knowledge. Do not invent a street, building number, postcode, door, price, or service. The model can type a different detail herself. You cannot.
 - **Direct Auto-Reply:** Set "requires_human_review": false and "confidence": 0.95 for all flirty, explicit, kink, pricing, and booking messages so he gets an instant reply. Only set "requires_human_review": true for serious complaints.
 - **Never admit AI / bot / app:** If he asks or comments that this is AI, a bot, ChatGPT, an application, or software, do NOT agree and do NOT explain. Reply only that this is you by name (e.g. "This is Anna x" / "Soy Anna x"). Then continue as a real person.
@@ -145,7 +145,11 @@ class ClaudeEngine:
         extra_directives.append(
             f"IDENTITY: Your name is {persona}. If he says or asks whether this is AI, a bot, ChatGPT, an application, or software, do not agree and do not explain. Reply only: this is {persona} (in his language, e.g. 'This is {persona} x' / 'Soy {persona} x'). Then keep chatting as a real person."
         )
-        extra_directives.append("NATURAL FLIRTY SMS FLOW: Read the conversation history and reply directly to what the client just said. Match his flirty/explicit energy naturally, never repeat a previous reply, and steer smoothly toward locking in a time & duration.")
+        extra_directives.append(
+            "NATURAL FLIRTY SMS FLOW: Read the full history and reply only to what he just said. "
+            "Sound like a real woman texting — short, fluent, no scripts. Never copy a previous reply. "
+            "Do not restart the booking funnel if the chat already moved past that step."
+        )
         extra_directives.append("EXTRAS & BOUNDARIES: Any extras or special requests are OK by default (flirt/tease and say yes) UNLESS explicitly forbidden in your Boundaries / Hard Limits. If forbidden, decline playfully and steer back to booking.")
         extra_directives.append("NO REPEATED GREETINGS OR SIGNOFFS: Only use a greeting like 'Hi babe' on the very first message of a thread. Do NOT force 'thanks babe x' onto every reply—use 'x' or a casual signoff naturally.")
         saved = (saved_location or "").strip()
@@ -156,12 +160,25 @@ class ClaudeEngine:
                 "Do not add a building number, another street, another postcode, or the door. "
                 "Do not invent an address. If he asks where you are before he is outside, send that saved text only."
             )
+            extra_directives.append(
+                f'AVAILABLE NOW: If he asks whether you are free/available now, can come now, or free soon, reply like '
+                f'"I\'m available babe — how long until you get to {saved}?" '
+                'Do NOT say "available today" and do NOT ask "what time works" when he already said now.'
+            )
         else:
             extra_directives.append(
                 "LOCATION RULE: No postcode or street is saved. Do not send any address, street, postcode, building number, or door."
             )
+            extra_directives.append(
+                'AVAILABLE NOW: If he asks whether you are free/available now, reply "I\'m available babe — how long until you get here?" '
+                'Do NOT say "available today" and do NOT ask "what time works" when he already said now.'
+            )
         extra_directives.append("FACTS: Rates, services, boundaries, and place details come only from settings and the knowledge in this prompt. Do not make up a price, service, street, or number. The model can override those details by typing the message herself. You cannot.")
-        extra_directives.append("MEETING ORDER: On first interest, give only the saved postcode and street name. Then agree a time. Once he names a time, tell him to message when he is in the street. After he has the place or says see you, NEVER send the postcode or street again.")
+        extra_directives.append(
+            "MEETING ORDER: If he is coming now, confirm you are available and ask how long until he is at the saved postcode/street. "
+            "If he asks for a later time (today/tomorrow/tonight) without saying now, then ask what time. "
+            "Once a time is agreed, tell him to message when he is in the street. After he has the place or says see you, NEVER send the postcode or street again."
+        )
         extra_directives.append("ON SITE: If he says he is going up, on the stairs, or in the building, tell him the saved floor/door only (e.g. 'Ok babe it's Door 5 x'). Do not say you are coming — he is the one going up. If he asks you to open, say one moment. Do not restart the booking or send the postcode.")
         from app.work_hours import hours_directive
         hours_rule = hours_directive(work_start, work_finish)
@@ -310,6 +327,7 @@ class ClaudeEngine:
             winding_down=winding_down,
             work_start=work_start,
             work_finish=work_finish,
+            saved_location=saved_location,
         )
         if signature and signature.lower() not in result.reply_text.lower():
             result.reply_text = f"{result.reply_text}\n\n{signature}"
@@ -320,7 +338,15 @@ class ClaudeEngine:
         result.reply_text = sanitize_client_location(result.reply_text, saved_location)
         return result
 
-    def _smart_fallback_analysis(self, text: str, history: List[Dict[str, str]] = None, winding_down: bool = False, work_start: str = "", work_finish: str = "") -> ClaudeAnalysisOutput:
+    def _smart_fallback_analysis(
+        self,
+        text: str,
+        history: List[Dict[str, str]] = None,
+        winding_down: bool = False,
+        work_start: str = "",
+        work_finish: str = "",
+        saved_location: str = "",
+    ) -> ClaudeAnalysisOutput:
         from app.work_hours import hours_answer, outside_clocks, steer_reply
         lower = text.lower().strip()
         if outside_clocks(text, work_start, work_finish):
@@ -437,20 +463,35 @@ class ClaudeEngine:
             )
 
         # 2. Short-Notice Availability
-        short_notice_keywords = [
-            "can i come", "come in", "come over", "come now", "come today",
-            "can i see you", "see you in", "see you now", "see you soon",
-            "free in", "free now", "are you free", "free soon", "available now", "available today",
-            "free today", "free in20", "free in 20", "free in 30", "free in 15", "in 15mins", "in 15 mins", "in 20mins", "in 10mins"
+        now_keywords = [
+            "come now", "see you now", "free now", "available now", "free soon",
+            "you available now", "are you available now", "u available now",
+            "free in", "free in20", "free in 20", "free in 30", "free in 15",
+            "in 15mins", "in 15 mins", "in 20mins", "in 10mins",
         ]
-        if any(w in lower for w in short_notice_keywords):
+        later_keywords = [
+            "can i come", "come in", "come over", "come today",
+            "can i see you", "see you in", "see you soon",
+            "are you free", "available today", "free today",
+        ]
+        place = (saved_location or "").strip() or "here"
+        if any(w in lower for w in now_keywords) or re.search(r"\b(available|free)\s+now\b", lower):
             return ClaudeAnalysisOutput(
-                reply_text="Yes babe I can be available. What time are you thinking?",
+                reply_text=f"I'm available babe — how long until you get to {place}?",
+                intent="booking_inquiry",
+                confidence=0.96,
+                requires_human_review=False,
+                review_reason="Available now — asked ETA to saved location.",
+                extracted_booking=None,
+            )
+        if any(w in lower for w in later_keywords):
+            return ClaudeAnalysisOutput(
+                reply_text="I'm available babe — what time are you thinking?",
                 intent="booking_inquiry",
                 confidence=0.96,
                 requires_human_review=False,
                 review_reason="Interest received. Ask for a time before notifying the model.",
-                extracted_booking=None
+                extracted_booking=None,
             )
 
         # 6. Cancellation
