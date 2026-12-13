@@ -14,7 +14,8 @@ CLIENTYE_API = "https://ceye.app/vs-plugin-services.php"
 UUID_ENV = "CLIENTYE_UUID"
 
 _lock = threading.Lock()
-_status = {"connected": False, "detail": "Not signed in"}
+_status = {"connected": False, "detail": "Not signed in", "warning": ""}
+WARNING_KEY = "clienteye_warning"
 
 
 _IGNORE_COOKIES = {
@@ -68,19 +69,75 @@ def session_saved() -> bool:
         return False
 
 
+def _read_warning() -> str:
+    try:
+        from app.database import SessionLocal
+        from app.models import BotSetting
+
+        db = SessionLocal()
+        try:
+            row = db.query(BotSetting).filter(BotSetting.key == WARNING_KEY).first()
+            return (row.value or "").strip() if row else ""
+        finally:
+            db.close()
+    except Exception:
+        with _lock:
+            return (_status.get("warning") or "").strip()
+
+
+def _set_warning(message: str) -> None:
+    text = (message or "").strip()
+    with _lock:
+        _status["warning"] = text
+    try:
+        from app.database import SessionLocal
+        from app.models import BotSetting
+
+        db = SessionLocal()
+        try:
+            row = db.query(BotSetting).filter(BotSetting.key == WARNING_KEY).first()
+            if row:
+                row.value = text
+            else:
+                db.add(BotSetting(key=WARNING_KEY, value=text))
+            db.commit()
+        finally:
+            db.close()
+    except Exception as exc:
+        print("clienteye warning save:", exc)
+
+
+def _clear_warning() -> None:
+    _set_warning("")
+
+
 def status() -> dict:
+    warning = _read_warning()
     with _lock:
         if _status["detail"].startswith("Waiting for you to sign in"):
-            return dict(_status)
+            out = dict(_status)
+            out["warning"] = warning or out.get("warning") or ""
+            return out
         if _saved_uuid():
             detail = "Signed in (cloud)" if os.getenv(UUID_ENV) else "Signed in"
-            return {"connected": True, "detail": detail}
+            return {
+                "connected": True,
+                "detail": detail,
+                "warning": warning,
+            }
         if session_saved():
-            return {"connected": True, "detail": _status["detail"] if _status["connected"] else "Signed in"}
+            return {
+                "connected": True,
+                "detail": _status["detail"] if _status["connected"] else "Signed in",
+                "warning": warning,
+            }
         if _status["connected"] and not session_saved():
             _status["connected"] = False
             _status["detail"] = "Not signed in"
-        return dict(_status)
+        out = dict(_status)
+        out["warning"] = warning or "ClientEye not connected — inbound number checks are off"
+        out["connected"] = False
+        return out
 
 
 def _digits(phone: str) -> str:
@@ -203,6 +260,7 @@ def connect_session(timeout_s: int = 900) -> None:
             uuid = _extract_clienteye_uuid(page)
             if uuid:
                 _write_uuid(uuid)
+                _clear_warning()
             if not session_saved():
                 raise RuntimeError("Signed in visually but no login cookies were saved — try again")
             browser.close()
@@ -210,6 +268,9 @@ def connect_session(timeout_s: int = 900) -> None:
         with _lock:
             _status["connected"] = True
             _status["detail"] = "Signed in"
+            _status["warning"] = ""
+        if _saved_uuid():
+            _clear_warning()
     except Exception as exc:
         with _lock:
             _status["connected"] = session_saved()
@@ -259,13 +320,20 @@ def lookup_number(phone: str) -> str:
         with _lock:
             _status["connected"] = False
             _status["detail"] = "Sign in again"
+        _set_warning("ClientEye UUID missing — reconnect Client Verifications")
         return "Sign in again"
     try:
         data = _fetch_reports(uuid, number)
     except Exception as exc:
         print("clienteye lookup:", exc)
+        _set_warning(f"ClientEye lookup failed: {exc}")
         return "ClientEye lookup failed"
-    return _format_reports(data)
+    note = _format_reports(data)
+    if note == "ClientEye lookup failed":
+        _set_warning("ClientEye returned an invalid response")
+    else:
+        _clear_warning()
+    return note
 
 
 def _fetch_reports(uuid: str, number: str) -> dict:

@@ -30,14 +30,28 @@ async def _check_caller(session_id: int, phone: str) -> str:
     from app.vivastreet_check import lookup_number, session_saved
 
     if not session_saved():
+        try:
+            from app.vivastreet_check import _set_warning
+
+            _set_warning("ClientEye not connected — inbound number checks are off")
+        except Exception:
+            pass
         return ""
     try:
         note = await asyncio.to_thread(lookup_number, phone)
     except Exception as exc:
         logger.warning("vivastreet check failed: %s", exc)
+        try:
+            from app.vivastreet_check import _set_warning
+
+            _set_warning(f"ClientEye lookup failed: {exc}")
+        except Exception:
+            pass
         return ""
     note = (note or "").strip()
     if not note:
+        return ""
+    if note in ("Sign in again", "ClientEye lookup failed"):
         return ""
     clipped = note[:500]
     db = SessionLocal()

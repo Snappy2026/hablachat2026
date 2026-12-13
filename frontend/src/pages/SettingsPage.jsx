@@ -63,7 +63,7 @@ export default function SettingsPage({ onOpenChats = () => {} }) {
   const [affiliates, setAffiliates] = useState([]);
   const [affiliateName, setAffiliateName] = useState('');
   const [copiedRef, setCopiedRef] = useState('');
-  const [viva, setViva] = useState({ connected: false, detail: 'Not signed in' });
+  const [viva, setViva] = useState({ connected: false, detail: 'Not signed in', warning: '' });
 
   useEffect(() => {
     fetchSettings();
@@ -90,9 +90,23 @@ export default function SettingsPage({ onOpenChats = () => {} }) {
     const pull = () => {
       getVivastreetStatus()
         .then((data) => {
-          if (!stop) setViva({ connected: Boolean(data?.connected), detail: data?.detail || 'Not signed in' });
+          if (!stop) {
+            setViva({
+              connected: Boolean(data?.connected),
+              detail: data?.detail || 'Not signed in',
+              warning: data?.warning || '',
+            });
+          }
         })
-        .catch(() => {});
+        .catch(() => {
+          if (!stop) {
+            setViva((prev) => ({
+              ...prev,
+              connected: false,
+              warning: 'Could not reach Client Verifications status',
+            }));
+          }
+        });
     };
     pull();
     const timer = setInterval(pull, 4000);
@@ -347,13 +361,13 @@ export default function SettingsPage({ onOpenChats = () => {} }) {
             )}
           </div>
 
-          <div className="rounded-2xl border border-[#49303d] bg-[#1c131c]/90 p-3 space-y-2">
+          <div className={`rounded-2xl border bg-[#1c131c]/90 p-3 space-y-2 ${viva.warning || !viva.connected ? 'border-rose-500/50' : 'border-[#49303d]'}`}>
             <div className="flex items-center gap-2">
               <img src="/client-verifications.png" alt="" className="h-9 w-auto" />
               <h3 className="hc-serif font-semibold text-sm text-[#fff5f7]">Client Verifications</h3>
             </div>
             <div className="flex items-center justify-between gap-2">
-              <p className={`text-[11px] font-semibold ${viva.connected ? 'text-emerald-300' : 'text-[#f5a9bf]'}`}>
+              <p className={`text-[11px] font-semibold ${viva.connected && !viva.warning ? 'text-emerald-300' : 'text-[#f5a9bf]'}`}>
                 {viva.detail || 'Not signed in'}
               </p>
               <button
@@ -362,14 +376,18 @@ export default function SettingsPage({ onOpenChats = () => {} }) {
                   const onThisMac = ['localhost', '127.0.0.1'].includes(window.location.hostname);
                   if (!onThisMac) {
                     window.open('https://www.vivastreet.co.uk/user/login', '_blank', 'noopener,noreferrer');
-                    setViva({ connected: false, detail: 'Vivastreet login opened' });
+                    setViva((prev) => ({ ...prev, connected: false, detail: 'Vivastreet login opened', warning: prev.warning || '' }));
                     return;
                   }
                   try {
                     const data = await connectVivastreet();
-                    setViva({ connected: Boolean(data?.connected), detail: data?.detail || 'Waiting for you to sign in' });
+                    setViva({
+                      connected: Boolean(data?.connected),
+                      detail: data?.detail || 'Waiting for you to sign in',
+                      warning: data?.warning || '',
+                    });
                   } catch {
-                    setViva({ connected: false, detail: 'Could not open Vivastreet' });
+                    setViva({ connected: false, detail: 'Could not open Vivastreet', warning: 'Could not open Vivastreet' });
                   }
                 }}
                 className="hc-primary text-[11px] font-bold px-3 py-1.5 rounded-lg flex-shrink-0"
@@ -377,6 +395,14 @@ export default function SettingsPage({ onOpenChats = () => {} }) {
                 {viva.connected ? 'Signed in' : 'Sign in once'}
               </button>
             </div>
+            {(viva.warning || !viva.connected) && (
+              <div className="flex items-start gap-2 rounded-xl border border-rose-500/40 bg-rose-500/10 px-2.5 py-2">
+                <AlertCircle className="w-3.5 h-3.5 text-rose-300 mt-0.5 shrink-0" />
+                <p className="text-[11px] font-semibold text-rose-200 leading-snug">
+                  {viva.warning || 'ClientEye not connected — inbound number checks are off'}
+                </p>
+              </div>
+            )}
           </div>
         </div>
       )}

@@ -779,7 +779,9 @@ def vivastreet_status(user: dict = Depends(require_auth)):
     data = status()
     if session_saved() and data.get("detail") in ("Not signed in", "Signed in"):
         data["connected"] = True
-        data["detail"] = "Signed in"
+        if not (data.get("detail") or "").startswith("Signed in"):
+            data["detail"] = "Signed in"
+    data["warning"] = (data.get("warning") or "").strip()
     return data
 
 
