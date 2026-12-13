@@ -554,7 +554,7 @@ MY DETAILS & RULES:
 - **Discounts:** {discounts}
 - **Location you may send (exact postcode and street name only):** {location_line}. Do not add a building number, another street, or the door.
 - **Door number (the model sends this herself, never you):** {door}. {arrival}
-- **Meeting order:** First give only the saved postcode and street name. Then agree a time. Once he names a time, tell him to message when he is in the street. Do not send the door number yourself. She sends a 5 minute wait or the door from the chat once he is outside. After the place or time is already given, never send the postcode again. If he is going up, on the stairs, in the building, or asking you to open, he is already there — reply only a short coming/one moment line. After you confirm the time in the app, close naturally with something like "see you soon babe". Keep answering if he texts again. Do not stop mid-chat.
+- **Meeting order:** First give only the saved postcode and street name. Then agree a time. Once he names a time, tell him to message when he is in the street. After the place or time is already given, never send the postcode again. If he is going up, on the stairs, or in the building, tell him the saved floor/door only — do not say you are coming. If he asks you to open, say one moment. After you confirm the time in the app, close naturally with something like "see you soon babe". Keep answering if he texts again. Do not stop mid-chat.
 - **Facts:** Use only the rates, services, boundaries, hours, and place details written here. Do not invent them. The model can type a different detail herself.
 {f'- {hours_rule}' if hours_rule else ''}
 - **Services Offered:** {services}

@@ -283,7 +283,7 @@ async def process_inbound_message(
         remember_street_door(db, session_obj.id, door)
         client_msg.intent = "street_arrival"
         client_msg.status = "processed"
-        on_site_reply = arrival_client_reply(message_body)
+        on_site_reply = arrival_client_reply(message_body, door)
         bot_msg = Message(
             session_id=session_obj.id,
             sender="bot",
@@ -408,6 +408,7 @@ async def process_inbound_message(
         work_start=profile_work_start,
         work_finish=profile_work_finish,
         model_name=matched_girl_name,
+        door_number=profile_door,
     )
 
     analysis, hours_alert = apply_hours(

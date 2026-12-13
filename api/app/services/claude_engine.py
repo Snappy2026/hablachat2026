@@ -110,6 +110,7 @@ class ClaudeEngine:
         work_start: str = "",
         work_finish: str = "",
         model_name: str = "",
+        door_number: str = "",
     ) -> ClaudeAnalysisOutput:
         """
         Calls Anthropic Claude (Haiku 4.5), Venice AI (Uncensored), or OpenAI (GPT-4o-mini) API to analyze incoming message.
@@ -129,7 +130,7 @@ class ClaudeEngine:
         from app.street import arrival_client_reply, is_street_arrival
         if is_street_arrival(message_body):
             return ClaudeAnalysisOutput(
-                reply_text=arrival_client_reply(message_body),
+                reply_text=arrival_client_reply(message_body, door_number),
                 intent="street_arrival",
                 confidence=0.99,
                 requires_human_review=False,
@@ -160,7 +161,7 @@ class ClaudeEngine:
             )
         extra_directives.append("FACTS: Rates, services, boundaries, and place details come only from settings and the knowledge in this prompt. Do not make up a price, service, street, or number. The model can override those details by typing the message herself. You cannot.")
         extra_directives.append("MEETING ORDER: On first interest, give only the saved postcode and street name. Then agree a time. Once he names a time, tell him to message when he is in the street. After he has the place or says see you, NEVER send the postcode or street again.")
-        extra_directives.append("ON SITE: If he says he is going up, on the stairs, in the building, at the door, or 'open for me', he is already there. Do not restart the booking. Do not send the postcode, street, time, or door. Reply only a short 'coming' / 'one moment' line.")
+        extra_directives.append("ON SITE: If he says he is going up, on the stairs, or in the building, tell him the saved floor/door only (e.g. 'Ok babe it's Door 5 x'). Do not say you are coming — he is the one going up. If he asks you to open, say one moment. Do not restart the booking or send the postcode.")
         from app.work_hours import hours_directive
         hours_rule = hours_directive(work_start, work_finish)
         if hours_rule:
