@@ -419,8 +419,6 @@ export default function App() {
       <Navbar
         isConnected={isConnected}
         onViewLanding={() => switchView('landing')}
-        onOpenSimulator={() => setIsSimulatorOpen(true)}
-        onOpenInstallPrompt={() => setIsInstallOpen(true)}
         onLogout={handleLogout}
       />
 

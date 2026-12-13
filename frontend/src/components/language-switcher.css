@@ -1,0 +1,91 @@
+.hc-lang-picker {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+
+.hc-lang-current {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 2px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: #f6e7ee;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.hc-lang-current:hover {
+  color: #fff;
+}
+
+.hc-lang-flag {
+  font-size: 18px;
+  line-height: 1;
+}
+
+.hc-lang-chevron {
+  width: 14px;
+  height: 14px;
+  opacity: 0.7;
+  transition: transform 0.18s;
+}
+
+.hc-lang-picker.open .hc-lang-chevron {
+  transform: rotate(180deg);
+}
+
+.hc-lang-menu {
+  position: absolute;
+  top: calc(100% + 10px);
+  right: 0;
+  z-index: 50;
+  min-width: 176px;
+  margin: 0;
+  padding: 6px;
+  list-style: none;
+  background: #24141ef2;
+  border: 1px solid #5c3549;
+  border-radius: 16px;
+  box-shadow: 0 18px 40px #00000080;
+  backdrop-filter: blur(16px);
+}
+
+.hc-lang-menu button {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 12px;
+  border: 0;
+  border-radius: 11px;
+  background: transparent;
+  color: #f7e8ef;
+  font-size: 14px;
+  font-weight: 600;
+  text-align: left;
+  cursor: pointer;
+}
+
+.hc-lang-menu button:hover {
+  background: #3c2434;
+}
+
+.hc-lang-menu button[aria-selected='true'] {
+  background: #4a2940;
+  color: #fff;
+}
+
+@media (max-width: 640px) {
+  .hc-lang-name {
+    display: none;
+  }
+
+  .hc-lang-current {
+    gap: 4px;
+    padding: 4px 0;
+  }
+}

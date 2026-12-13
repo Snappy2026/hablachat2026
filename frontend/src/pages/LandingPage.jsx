@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { useLanguage } from '../context/LanguageContext';
+import LanguageSwitcher from '../components/LanguageSwitcher';
 import { getWeeklyCharge } from '../services/api';
 
 const CONTACT_EMAIL = 'support@hablachat.app';
@@ -104,7 +105,7 @@ const COPY = {
     pause: 'Pause AI',
     resume: 'Resume AI',
     demoBadge: 'You stay in control',
-    demoLabel: 'Interactive preview · sample conversations',
+    demoLabel: 'Live preview · sample conversations',
     languages: { en: 'English', es: 'Spanish', pt: 'Portuguese' },
     features: [
       ['24/7 AI assistance', 'Stay connected without being glued to your phone.', 'i-zap'],
@@ -245,7 +246,7 @@ const COPY = {
     pause: 'Pausar IA',
     resume: 'Reactivar IA',
     demoBadge: 'Tú mantienes el control',
-    demoLabel: 'Demostración interactiva · conversaciones de ejemplo',
+    demoLabel: 'Vista previa en vivo · conversaciones de ejemplo',
     languages: { en: 'Inglés', es: 'Español', pt: 'Portugués' },
     features: [
       ['Asistencia de IA 24/7', 'Mantente en contacto sin estar pegada al teléfono.', 'i-zap'],
@@ -386,7 +387,7 @@ const COPY = {
     pause: 'Pausar IA',
     resume: 'Reativar IA',
     demoBadge: 'Você mantém o controle',
-    demoLabel: 'Demonstração interativa · conversas de exemplo',
+    demoLabel: 'Prévia ao vivo · conversas de exemplo',
     languages: { en: 'Inglês', es: 'Espanhol', pt: 'Português' },
     features: [
       ['Assistência de IA 24/7', 'Mantenha-se conectada sem ficar presa ao celular.', 'i-zap'],
@@ -528,71 +529,6 @@ function Sprite() {
   );
 }
 
-const LANGS = [
-  { code: 'en', flag: '🇬🇧', name: 'English' },
-  { code: 'es', flag: '🇪🇸', name: 'Español' },
-  { code: 'pt', flag: '🇧🇷', name: 'Português' },
-];
-
-function LanguageMenu({ lang, onChange }) {
-  const [open, setOpen] = useState(false);
-  const rootRef = useRef(null);
-  const current = LANGS.find((item) => item.code === lang) || LANGS[0];
-
-  useEffect(() => {
-    if (!open) return undefined;
-    const onPointer = (event) => {
-      if (!rootRef.current?.contains(event.target)) setOpen(false);
-    };
-    const onKey = (event) => {
-      if (event.key === 'Escape') setOpen(false);
-    };
-    document.addEventListener('pointerdown', onPointer);
-    document.addEventListener('keydown', onKey);
-    return () => {
-      document.removeEventListener('pointerdown', onPointer);
-      document.removeEventListener('keydown', onKey);
-    };
-  }, [open]);
-
-  return (
-    <div className={`language-picker${open ? ' open' : ''}`} ref={rootRef}>
-      <button
-        type="button"
-        className="language-current"
-        aria-haspopup="listbox"
-        aria-expanded={open}
-        aria-label={`Language: ${current.name}`}
-        onClick={() => setOpen((value) => !value)}
-      >
-        <span className="flag" aria-hidden="true">{current.flag}</span>
-        <span className="language-name">{current.name}</span>
-        <svg className="language-chevron" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6" /></svg>
-      </button>
-      {open && (
-        <ul className="language-menu" role="listbox" aria-label="Language">
-          {LANGS.map((item) => (
-            <li key={item.code}>
-              <button
-                type="button"
-                role="option"
-                aria-selected={item.code === lang}
-                onClick={() => {
-                  onChange(item.code);
-                  setOpen(false);
-                }}
-              >
-                <span className="flag" aria-hidden="true">{item.flag}</span>
-                {item.name}
-              </button>
-            </li>
-          ))}
-        </ul>
-      )}
-    </div>
-  );
-}
-
 function money(amount) {
   return `£${amount.toLocaleString('en-GB')}`;
 }
@@ -624,6 +560,13 @@ export default function LandingPage({ onGetStarted, onOpenAdmin = () => {} }) {
   useEffect(() => {
     document.title = `HablaChat — ${c.heroTitle} ${c.heroAccent}`;
   }, [c.heroTitle, c.heroAccent]);
+
+  useEffect(() => {
+    if (window.location.hash === '#demo') {
+      window.history.replaceState(null, '', `${window.location.pathname}${window.location.search}#preview`);
+      document.getElementById('preview')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+  }, []);
 
   useEffect(() => {
     getWeeklyCharge()
@@ -672,7 +615,7 @@ export default function LandingPage({ onGetStarted, onOpenAdmin = () => {} }) {
             <a href="#faq">FAQ</a>
           </nav>
           <div className="nav-actions">
-            <LanguageMenu lang={lang} onChange={setLanguage} />
+            <LanguageSwitcher />
             <button type="button" className="button button-small button-pink" onClick={onOpenAdmin}>
               {c.login}
             </button>
@@ -694,7 +637,7 @@ export default function LandingPage({ onGetStarted, onOpenAdmin = () => {} }) {
             <p className="hero-copy">{c.heroCopy}</p>
             <div className="hero-cta">
               <button type="button" className="button button-pink" onClick={() => start('independent')}>{c.heroCTA} <Ico name="i-arrow" /></button>
-              <a className="text-link" href="#demo">{c.seeDemo}</a>
+              <a className="text-link" href="#preview">{c.seeDemo}</a>
             </div>
             <div className="language-links" aria-label="Choose a language">
               {[['en', '🇬🇧', 'English'], ['es', '🇪🇸', 'Español'], ['pt', '🇧🇷', 'Português']].map(([code, flag, name], index) => (
@@ -751,9 +694,9 @@ export default function LandingPage({ onGetStarted, onOpenAdmin = () => {} }) {
               </ol>
               <button type="button" className="text-link pink-link" onClick={() => start('independent')}>{c.solutionCTA} <Ico name="i-arrow" /></button>
             </div>
-            <div className="demo-area" id="demo">
+            <div className="demo-area" id="preview">
               <div className="demo-orbit" />
-              <div className="phone" aria-label="Interactive messaging interface demonstration">
+              <div className="phone" aria-label="Interactive messaging preview">
                 <div className="phone-top"><span>9:41</span><span className="phone-notch" /><span>● ▰</span></div>
                 <div className="phone-head">
                   <span className="phone-brand">✦ Habla<span>Chat</span></span>
