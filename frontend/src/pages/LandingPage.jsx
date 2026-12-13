@@ -639,16 +639,6 @@ export default function LandingPage({ onGetStarted, onOpenAdmin = () => {} }) {
               <button type="button" className="button button-pink" onClick={() => start('independent')}>{c.heroCTA} <Ico name="i-arrow" /></button>
               <a className="text-link" href="#preview">{c.seeDemo}</a>
             </div>
-            <div className="language-links" aria-label="Choose a language">
-              {[['en', '🇬🇧', 'English'], ['es', '🇪🇸', 'Español'], ['pt', '🇧🇷', 'Português']].map(([code, flag, name], index) => (
-                <React.Fragment key={code}>
-                  {index > 0 && <span className="separator" />}
-                  <button type="button" aria-pressed={lang === code} onClick={() => setLanguage(code)}>
-                    <span className="flag">{flag}</span> {name}
-                  </button>
-                </React.Fragment>
-              ))}
-            </div>
           </div>
           <div className="hero-caption"><span className="pulse" /><span>{c.heroTag}</span></div>
         </section>

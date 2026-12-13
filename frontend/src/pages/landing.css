@@ -64,9 +64,6 @@
 .hc-site .hero-cta .button{width:fit-content;min-height:0;padding:10px 16px}
 .hc-site .text-link{display:inline-flex;align-items:center;gap:7px;color:var(--ink);font-size:13px;font-weight:700;transition:color .18s}
 .hc-site .text-link svg{width:16px;height:16px;stroke-width:2}
-.hc-site .language-links{display:flex;align-items:center;gap:12px;margin-top:22px}
-.hc-site .language-links button{display:flex;align-items:center;gap:7px;font-size:12px;padding:4px 2px;color:#f4e3ed}
-.hc-site .language-links button[aria-pressed=true]{font-weight:700;color:var(--pink-light)}
 .hc-site .flag{font-size:20px;line-height:1.2}
 .hc-site .separator{height:16px;width:1px;background:#a68191}
 .hc-site .pulse{display:inline-block;width:8px;height:8px;background:var(--pink);border-radius:50%;box-shadow:0 0 0 4px #f58db822;flex-shrink:0}
@@ -250,7 +247,6 @@
  .hc-site .hero-cta{gap:8px;align-items:center;flex-direction:column;padding:0;margin-top:52px}
  .hc-site .hero-cta .button{width:fit-content;padding:10px 16px}
  .hc-site .hero-cta .text-link{padding:4px}
- .hc-site .language-links{display:none}
  .hc-site .hero-caption{display:none}
  .hc-site .pain-strip{padding:22px 0}
  .hc-site .pain-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
