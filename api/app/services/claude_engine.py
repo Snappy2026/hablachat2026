@@ -62,6 +62,43 @@ def _persona_name(model_name: str, prompt: str) -> str:
     return "me"
 
 
+def _already_covered(history: List[Dict[str, str]], latest: str = "") -> List[str]:
+    """Topics already asked or answered in this thread — do not re-ask."""
+    covered: List[str] = []
+    bot_bits = []
+    user_bits = [latest or ""]
+    for h in history or []:
+        content = (h.get("content") or "").lower()
+        role = h.get("role") or ""
+        if role in ("assistant", "bot"):
+            bot_bits.append(content)
+        else:
+            user_bits.append(content)
+    bot_text = " ".join(bot_bits)
+    user_text = " ".join(user_bits)
+
+    if re.search(r"what time|what time works|what time are you|que hora|que horas|que horas", bot_text):
+        covered.append("what time")
+    if re.search(r"how long until|how long (till|until)|eta|cuando lleg|quanto tempo|how long (are|you|will)", bot_text):
+        covered.append("ETA / how long until he arrives")
+    if re.search(r"how long|duration|30\s*min|60\s*min|1\s*hr|one hour|half hour", bot_text) and "how long until" not in bot_text:
+        covered.append("duration / how long the visit")
+    if re.search(r"postcode|postal|street|where (are|i am)|location|direccion|endereco", bot_text):
+        covered.append("postcode / location")
+    if re.search(r"\b(rate|rates|price|prices|how much|£\d+|pricing)\b", bot_text):
+        covered.append("rates / prices")
+    if re.search(r"\b(photo|photos|pic|pics|selfie)\b", bot_text):
+        covered.append("photos")
+
+    # If he already gave a time or ETA, treat those questions as done.
+    if re.search(r"\b(\d{1,2}\s*(am|pm|:)|in\s*\d+\s*(min|mins|minutes)|half hour|hour)\b", user_text):
+        if "what time" not in covered:
+            covered.append("what time")
+        if "ETA / how long until he arrives" not in covered:
+            covered.append("ETA / how long until he arrives")
+    return covered
+
+
 def _identity_question_reply(text: str, name: str) -> str:
     cleaned = re.sub(r"whats?app", " ", text or "", flags=re.I)
     if not _IDENTITY_TERMS.search(cleaned):
@@ -150,9 +187,23 @@ class ClaudeEngine:
             "Sound like a real woman texting — short, fluent, no scripts. Never copy a previous reply. "
             "Do not restart the booking funnel if the chat already moved past that step."
         )
+        already = _already_covered(history or [], message_body)
+        if already:
+            extra_directives.append(
+                "NO REPEAT QUESTIONS (this thread): Do not ask again about: "
+                + ", ".join(already)
+                + ". If he already answered, move forward. Never re-ask time, duration, postcode, ETA, rates, or photos unless he asks."
+            )
+        else:
+            extra_directives.append(
+                "NO REPEAT QUESTIONS: In the same conversation, never ask the same question twice "
+                "(time, how long, ETA, postcode, rates, photos). Only ask what is still missing."
+            )
         extra_directives.append("EXTRAS & BOUNDARIES: Any extras or special requests are OK by default (flirt/tease and say yes) UNLESS explicitly forbidden in your Boundaries / Hard Limits. If forbidden, decline playfully and steer back to booking.")
         extra_directives.append("NO REPEATED GREETINGS OR SIGNOFFS: Only use a greeting like 'Hi babe' on the very first message of a thread. Do NOT force 'thanks babe x' onto every reply—use 'x' or a casual signoff naturally.")
         saved = (saved_location or "").strip()
+        asked_eta = "ETA / how long until he arrives" in already
+        asked_time = "what time" in already
         if saved:
             extra_directives.append(
                 f'LOCATION RULE: The only place you may send is exactly "{saved}". '
@@ -160,25 +211,41 @@ class ClaudeEngine:
                 "Do not add a building number, another street, another postcode, or the door. "
                 "Do not invent an address. If he asks where you are before he is outside, send that saved text only."
             )
-            extra_directives.append(
-                f'AVAILABLE NOW: If he asks whether you are free/available now, can come now, or free soon, reply like '
-                f'"I\'m available babe — how long until you get to {saved}?" '
-                'Do NOT say "available today" and do NOT ask "what time works" when he already said now.'
-            )
+            if not asked_eta:
+                extra_directives.append(
+                    f'AVAILABLE NOW: If he asks whether you are free/available now, can come now, or free soon, reply like '
+                    f'"I\'m available babe — how long until you get to {saved}?" '
+                    'Do NOT say "available today" and do NOT ask "what time works" when he already said now.'
+                )
+            else:
+                extra_directives.append(
+                    "AVAILABLE NOW: You already asked how long until he arrives. Do not ask ETA or time again — just acknowledge and move the chat forward."
+                )
         else:
             extra_directives.append(
                 "LOCATION RULE: No postcode or street is saved. Do not send any address, street, postcode, building number, or door."
             )
-            extra_directives.append(
-                'AVAILABLE NOW: If he asks whether you are free/available now, reply "I\'m available babe — how long until you get here?" '
-                'Do NOT say "available today" and do NOT ask "what time works" when he already said now.'
-            )
+            if not asked_eta:
+                extra_directives.append(
+                    'AVAILABLE NOW: If he asks whether you are free/available now, reply "I\'m available babe — how long until you get here?" '
+                    'Do NOT say "available today" and do NOT ask "what time works" when he already said now.'
+                )
+            else:
+                extra_directives.append(
+                    "AVAILABLE NOW: You already asked how long until he arrives. Do not ask ETA or time again — just acknowledge and move the chat forward."
+                )
         extra_directives.append("FACTS: Rates, services, boundaries, and place details come only from settings and the knowledge in this prompt. Do not make up a price, service, street, or number. The model can override those details by typing the message herself. You cannot.")
-        extra_directives.append(
-            "MEETING ORDER: If he is coming now, confirm you are available and ask how long until he is at the saved postcode/street. "
-            "If he asks for a later time (today/tomorrow/tonight) without saying now, then ask what time. "
-            "Once a time is agreed, tell him to message when he is in the street. After he has the place or says see you, NEVER send the postcode or street again."
-        )
+        if asked_time or asked_eta:
+            extra_directives.append(
+                "MEETING ORDER: Time/ETA was already asked or answered in this thread. Do not re-ask. "
+                "Once a time is agreed, tell him to message when he is in the street. Never resend the postcode after he has it."
+            )
+        else:
+            extra_directives.append(
+                "MEETING ORDER: If he is coming now, confirm you are available and ask how long until he is at the saved postcode/street. "
+                "If he asks for a later time (today/tomorrow/tonight) without saying now, then ask what time. "
+                "Once a time is agreed, tell him to message when he is in the street. After he has the place or says see you, NEVER send the postcode or street again."
+            )
         extra_directives.append("ON SITE: If he says he is going up, on the stairs, or in the building, tell him the saved floor/door only (e.g. 'Ok babe it's Door 5 x'). Do not say you are coming — he is the one going up. If he asks you to open, say one moment. Do not restart the booking or send the postcode.")
         from app.work_hours import hours_directive
         hours_rule = hours_directive(work_start, work_finish)
@@ -475,22 +542,31 @@ class ClaudeEngine:
             "are you free", "available today", "free today",
         ]
         place = (saved_location or "").strip() or "here"
+        covered = _already_covered(history or [], text)
         if any(w in lower for w in now_keywords) or re.search(r"\b(available|free)\s+now\b", lower):
+            if "ETA / how long until he arrives" in covered or "what time" in covered:
+                reply = "Yes babe, I'm free — message me when you're close x"
+            else:
+                reply = f"I'm available babe — how long until you get to {place}?"
             return ClaudeAnalysisOutput(
-                reply_text=f"I'm available babe — how long until you get to {place}?",
+                reply_text=reply,
                 intent="booking_inquiry",
                 confidence=0.96,
                 requires_human_review=False,
-                review_reason="Available now — asked ETA to saved location.",
+                review_reason="Available now — confirm without repeating questions.",
                 extracted_booking=None,
             )
         if any(w in lower for w in later_keywords):
+            if "what time" in covered:
+                reply = "Yes babe I'm free — just tell me when you're heading over x"
+            else:
+                reply = "I'm available babe — what time are you thinking?"
             return ClaudeAnalysisOutput(
-                reply_text="I'm available babe — what time are you thinking?",
+                reply_text=reply,
                 intent="booking_inquiry",
                 confidence=0.96,
                 requires_human_review=False,
-                review_reason="Interest received. Ask for a time before notifying the model.",
+                review_reason="Interest received without repeating prior questions.",
                 extracted_booking=None,
             )
 
