@@ -24,33 +24,36 @@ from app.routers.settings import resolve_inbound_profile
 logger = logging.getLogger("webhooks_router")
 router = APIRouter(prefix="/api/webhooks", tags=["Webhooks & Simulator"])
 
-async def _check_caller(session_id: int, phone: str):
-    """Search this number on the saved Vivastreet login and store what comes back."""
+async def _check_caller(session_id: int, phone: str) -> str:
+    """Look up this number on ClientEye, store the note, and return it."""
     from app.database import SessionLocal
     from app.vivastreet_check import lookup_number, session_saved
 
     if not session_saved():
-        return
+        return ""
     try:
         note = await asyncio.to_thread(lookup_number, phone)
     except Exception as exc:
         logger.warning("vivastreet check failed: %s", exc)
-        return
+        return ""
+    note = (note or "").strip()
     if not note:
-        return
+        return ""
+    clipped = note[:500]
     db = SessionLocal()
     try:
         row = db.query(Session).filter(Session.id == session_id).first()
         if row:
-            row.safety_report = note[:500]
+            row.safety_report = clipped
             db.commit()
         await ws_manager.broadcast("SAFETY_REPORT", {
             "session_id": session_id,
             "phone_number": phone,
-            "safety_report": note[:500],
+            "safety_report": clipped,
         })
     finally:
         db.close()
+    return clipped
 
 
 def get_setting(db: DBSession, key: str, default: str) -> str:
@@ -180,8 +183,12 @@ async def process_inbound_message(
             "message_id": client_msg.id
         }
 
-    if not (session_obj.safety_report or "").strip():
-        asyncio.create_task(_check_caller(session_obj.id, clean_phone))
+    safety_report = (session_obj.safety_report or "").strip()
+    if not safety_report:
+        # Await so the first reply can use ClientEye intel when available.
+        safety_report = await _check_caller(session_obj.id, clean_phone)
+        if safety_report:
+            session_obj.safety_report = safety_report
 
     # 3. Fetch Settings
     auto_reply_setting = get_setting(db, "auto_reply_enabled", "true").lower() == "true"
@@ -409,6 +416,7 @@ async def process_inbound_message(
         work_finish=profile_work_finish,
         model_name=matched_girl_name,
         door_number=profile_door,
+        safety_report=safety_report,
     )
 
     analysis, hours_alert = apply_hours(

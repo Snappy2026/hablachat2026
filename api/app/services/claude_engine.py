@@ -111,6 +111,7 @@ class ClaudeEngine:
         work_finish: str = "",
         model_name: str = "",
         door_number: str = "",
+        safety_report: str = "",
     ) -> ClaudeAnalysisOutput:
         """
         Calls Anthropic Claude (Haiku 4.5), Venice AI (Uncensored), or OpenAI (GPT-4o-mini) API to analyze incoming message.
@@ -186,6 +187,23 @@ class ClaudeEngine:
 
         if signature and "thanks babe" not in signature.lower():
             extra_directives.append(f"SIGNATURE (use occasionally, not every text): '{signature}'")
+
+        report = (safety_report or "").strip()
+        if report:
+            if report.lower() == "clear":
+                extra_directives.append(
+                    "CALLER SAFETY (internal): ClientEye has no reports on this number (Clear). "
+                    "Do not mention ClientEye, reports, or safety checks to the client."
+                )
+            else:
+                extra_directives.append(
+                    "CALLER SAFETY (internal — never tell the client this): "
+                    f"ClientEye reports for this number: {report}. "
+                    "Stay polite and in character, but do not push hard for a booking. "
+                    "Prefer requires_human_review=true with a short review_reason that mentions the safety report type "
+                    "(e.g. timewaster / abusive / police report) so the manager can decide. "
+                    "Never mention ClientEye, databases, or that you checked his number."
+                )
 
         if extra_directives:
             system_prompt += "\n\nDYNAMIC MANAGER INSTRUCTIONS:\n" + "\n".join(extra_directives)
