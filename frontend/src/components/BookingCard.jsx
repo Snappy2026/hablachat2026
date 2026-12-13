@@ -8,6 +8,15 @@ function displayTime(raw) {
   return text;
 }
 
+function displayNotes(raw) {
+  if (!raw) return '';
+  return String(raw)
+    .split('|')
+    .map((part) => part.trim())
+    .filter((part) => part && part.toLowerCase() !== 'model_alerted' && !/^street_door=/i.test(part))
+    .join(' · ');
+}
+
 function statusMeta(status, t) {
   if (status === 'confirmed') {
     return { label: t('bookings.confirmed'), className: 'text-emerald-400', icon: true };
@@ -91,6 +100,11 @@ export default function BookingCard({
           {status.icon ? <Check className="w-3.5 h-3.5" /> : null}
           <span>{status.label}</span>
         </div>
+        {displayNotes(booking.notes) ? (
+          <p className="mt-1 text-[11px] leading-snug text-[#d4b8c4] line-clamp-2">
+            {displayNotes(booking.notes)}
+          </p>
+        ) : null}
       </div>
 
       <button

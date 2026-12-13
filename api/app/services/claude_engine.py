@@ -35,10 +35,11 @@ YOU MUST ALWAYS RESPOND IN VALID JSON WITH THIS EXACT STRUCTURE:
     "requested_time": "HH:MM AM/PM",
     "duration_minutes": 60,
     "party_size": 1,
-    "notes": "any extra notes or null"
+    "notes": "anything out of the ordinary he wants (kinks, extras, duo, GFE, no kissing, etc.) or null"
   }
 }
 If no booking is requested, set "extracted_booking": null.
+When he books, always fill name (if known), time, duration, and notes for special requests.
 """
 
 _IDENTITY_TERMS = re.compile(
@@ -253,7 +254,11 @@ class ClaudeEngine:
             extra_directives.append(hours_rule)
         extra_directives.append("DOOR NUMBER RULE: Do not send the door number yourself. When he is in the street, she sends either a 5 minute wait or the door from the app. Never send door instructions in response to a sexual or general question.")
         extra_directives.append(f"TODAY'S DATE: {datetime.date.today().isoformat()}. NEVER use past years like 2021 or 2023 in extracted_booking.requested_date.")
-        extra_directives.append("BOOKING EXTRACTION: When he names a time or a duration, fill extracted_booking. That does not end the chat. Keep answering his next messages.")
+        extra_directives.append(
+            "BOOKING EXTRACTION: When he names a time or a duration, fill extracted_booking with "
+            "client_name (if known), requested_time, duration_minutes, and notes for anything out of the ordinary "
+            "(extras, kinks, duo, no kissing, special requests). That does not end the chat — keep answering."
+        )
         if winding_down:
             extra_directives.append("CONCLUSION: The time is agreed. Do not ask what time works and do not send the postcode again. If he is travelling, going up, or at the door, answer as if he is already there (coming / one moment). Do not send the door number. Set requires_human_review=false and confidence=0.95.")
         extra_directives.append("MULTILINGUAL MATCHING: If the client texts in Spanish, Portuguese, French, Italian, German, Polish, Romanian, etc., reply in their exact same language with the same flirty, natural tone.")

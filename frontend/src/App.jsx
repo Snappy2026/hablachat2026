@@ -131,8 +131,17 @@ export default function App() {
       } else if (msg.event === 'DISCONNECTED') {
         setIsConnected(false);
       } else if (msg.event === 'NEW_REVIEW_ITEM') {
-        showToast(`🚨 New Review Item from ${msg.data.client_name || 'Client'}`);
+        showToast(`🚨 New Review Item from ${msg.data?.client_name || 'Client'}`);
         fetchReviews();
+      } else if (msg.event === 'BOOKING_CREATED') {
+        const d = msg.data || {};
+        const bits = [
+          d.client_name || 'Client',
+          d.booking_time ? `${d.booking_date || 'Today'} @ ${d.booking_time}` : null,
+          d.duration_minutes ? `${d.duration_minutes} mins` : null,
+          d.notes || null,
+        ].filter(Boolean);
+        showToast(`📅 Booking: ${bits.join(' · ')}`);
       } else if (msg.event === 'REVIEW_RESOLVED' || msg.event === 'MESSAGE_RECEIVED') {
         fetchReviews();
       }

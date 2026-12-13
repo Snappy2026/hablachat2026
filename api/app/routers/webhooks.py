@@ -96,6 +96,49 @@ def _time_is_real(value: str) -> bool:
     return (value or "").strip().lower() not in _UNREAL_TIMES
 
 
+def _clean_booking_notes(notes: str) -> str:
+    """Drop internal flags; keep human-readable special requests for the model."""
+    if not notes:
+        return ""
+    parts = []
+    for chunk in re.split(r"\s*\|\s*", str(notes)):
+        bit = chunk.strip()
+        if not bit:
+            continue
+        low = bit.lower()
+        if low == "model_alerted" or low.startswith("street_door="):
+            continue
+        parts.append(bit)
+    return "; ".join(parts)
+
+
+def _booking_summary_lines(booking, *, phone: str = "", channel: str = "", girl_name: str = "") -> list:
+    """Compact booking summary for SMS / in-app: time, name, duration, extras."""
+    lines = []
+    girl_tag = f" for {girl_name}" if girl_name else ""
+    lines.append(f"HablaChat booking:{girl_tag}".rstrip(":"))
+    name = (booking.client_name or "").strip() or "Client"
+    who = name
+    if phone:
+        who = f"{name} · {phone}"
+    if channel:
+        who = f"{who} ({channel.upper()})"
+    lines.append(f"Name: {who}")
+    when = f"{booking.booking_date or 'Today'} @ {booking.booking_time or 'TBD'}"
+    lines.append(f"Time: {when}")
+    mins = booking.duration_minutes or 60
+    lines.append(f"Duration: {mins} mins")
+    extras = _clean_booking_notes(booking.notes or "")
+    if extras:
+        lines.append(f"Notes: {extras}")
+    elif (booking.service_name or "").strip() and (booking.service_name or "").strip().lower() not in (
+        "massage session",
+        "session",
+    ):
+        lines.append(f"Service: {booking.service_name.strip()}")
+    return lines
+
+
 def _client_confirmed_time(message: str, prior_time_saved: bool) -> bool:
     """True only when he agrees the time he will actually be there, not when he first shows interest."""
     lower = (message or "").lower().strip()
@@ -601,8 +644,15 @@ async def process_inbound_message(
                     existing_booking.booking_time = new_time
                 if eb.duration_minutes:
                     existing_booking.duration_minutes = new_dur
-                if eb.notes and "model_alerted" not in (existing_booking.notes or ""):
-                    existing_booking.notes = eb.notes
+                if eb.notes:
+                    clean_new = _clean_booking_notes(eb.notes)
+                    if clean_new:
+                        prev_clean = _clean_booking_notes(existing_booking.notes or "")
+                        flagged = "model_alerted" in (existing_booking.notes or "")
+                        merged = clean_new if not prev_clean else (
+                            prev_clean if clean_new.lower() in prev_clean.lower() else f"{prev_clean}; {clean_new}"
+                        )
+                        existing_booking.notes = f"{merged} | model_alerted" if flagged else merged
                 db.commit()
                 booking = existing_booking
             else:
@@ -616,7 +666,7 @@ async def process_inbound_message(
                     duration_minutes=new_dur,
                     party_size=eb.party_size or 1,
                     status="pending",
-                    notes=eb.notes
+                    notes=_clean_booking_notes(eb.notes or "") or eb.notes,
                 )
                 db.add(booking)
                 db.commit()
@@ -632,12 +682,23 @@ async def process_inbound_message(
                 booking.notes = f"{(booking.notes or '').strip()} | model_alerted".strip(" |")
                 db.commit()
 
+            summary_lines = _booking_summary_lines(
+                booking,
+                phone=session_obj.phone_number,
+                channel=session_obj.channel or channel,
+                girl_name=matched_girl_name or "",
+            )
             await ws_manager.broadcast("BOOKING_CREATED", {
                 "booking_id": booking.id,
+                "session_id": session_obj.id,
                 "client_name": booking.client_name,
+                "phone_number": session_obj.phone_number,
                 "service_name": booking.service_name,
                 "booking_date": booking.booking_date,
-                "booking_time": booking.booking_time
+                "booking_time": booking.booking_time,
+                "duration_minutes": booking.duration_minutes,
+                "notes": _clean_booking_notes(booking.notes or ""),
+                "summary": "\n".join(summary_lines),
             })
 
             # Text the model's own phone only after he confirms the time.
@@ -646,13 +707,7 @@ async def process_inbound_message(
             if active_accounts <= 1:
                 alert_phone = (alert_phone or get_setting(db, "alert_phone", "") or os.getenv("ALERT_PHONE_NUMBER", "")).strip()
             if should_alert and alert_phone and alert_phone.replace(" ", "") != session_obj.phone_number.replace(" ", ""):
-                girl_tag = f" for {matched_girl_name}" if matched_girl_name else ""
-                alert_text = (
-                    f"HablaChat booking:{girl_tag}\n"
-                    f"Client: {session_obj.phone_number} ({session_obj.channel.upper()})\n"
-                    f"Time: {booking.booking_date} @ {booking.booking_time}\n"
-                    f"Duration: {booking.duration_minutes} mins"
-                )
+                alert_text = "\n".join(summary_lines)
                 try:
                     dispatch_sms(
                         to_number=alert_phone,
