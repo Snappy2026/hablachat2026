@@ -1,8 +1,9 @@
 import React, { useEffect, useState } from 'react';
 import { Calendar } from 'lucide-react';
-import { deleteBooking, getBookings, updateBookingStatus } from '../services/api';
+import { deleteBooking, getBookings, getSessions, updateBookingStatus } from '../services/api';
 import BookingCard from '../components/BookingCard';
 import { useLanguage } from '../context/LanguageContext';
+import { wsService } from '../services/websocket';
 
 function startOfDay(date) {
   const next = new Date(date);
@@ -100,12 +101,23 @@ function groupBookings(bookings, t, language) {
 export default function BookingsPage({ onOpenChat }) {
   const { t, language } = useLanguage();
   const [bookings, setBookings] = useState([]);
+  const [reportsCount, setReportsCount] = useState(0);
   const [filter, setFilter] = useState('upcoming');
   const [loading, setLoading] = useState(true);
   const [openMenuId, setOpenMenuId] = useState(null);
 
   useEffect(() => {
     fetchBookings();
+    fetchReportsCount();
+  }, []);
+
+  useEffect(() => {
+    const unsubscribe = wsService.subscribe((msg) => {
+      if (msg.event === 'SAFETY_REPORT') fetchReportsCount();
+    });
+    return () => {
+      if (typeof unsubscribe === 'function') unsubscribe();
+    };
   }, []);
 
   const fetchBookings = async () => {
@@ -117,6 +129,18 @@ export default function BookingsPage({ onOpenChat }) {
       setBookings([]);
     } finally {
       setLoading(false);
+    }
+  };
+
+  const fetchReportsCount = async () => {
+    try {
+      const data = await getSessions();
+      const sessions = Array.isArray(data) ? data : [];
+      setReportsCount(
+        sessions.filter((session) => String(session.safety_report || '').startsWith('Report')).length
+      );
+    } catch (err) {
+      console.error('Error fetching safety reports:', err);
     }
   };
 
@@ -161,6 +185,7 @@ export default function BookingsPage({ onOpenChat }) {
     { label: t('bookings.today'), value: todayCount },
     { label: t('bookings.confirmed'), value: confirmedCount },
     { label: t('bookings.pending'), value: pendingCount },
+    { label: t('bookings.reports'), value: reportsCount, alert: reportsCount > 0 },
   ];
 
   return (
@@ -175,10 +200,12 @@ export default function BookingsPage({ onOpenChat }) {
         <Calendar className="w-6 h-6 text-[#ed87a5] mt-1 shrink-0" strokeWidth={1.75} aria-hidden="true" />
       </div>
 
-      <div className="grid grid-cols-3 gap-3 mt-6">
+      <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 mt-6">
         {stats.map((stat) => (
           <div key={stat.label} className="rounded-2xl bg-[#1b1419] border border-[#3a2a33] px-4 py-4">
-            <div className="text-[1.7rem] leading-none font-semibold text-[#f0a8c0]">{stat.value}</div>
+            <div className={`text-[1.7rem] leading-none font-semibold ${stat.alert ? 'text-rose-300' : 'text-[#f0a8c0]'}`}>
+              {stat.value}
+            </div>
             <div className="text-sm text-[#bfb0b9] mt-2">{stat.label}</div>
           </div>
         ))}

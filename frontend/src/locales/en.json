@@ -59,6 +59,7 @@
     "actions": "Actions",
     "confirmed": "Confirmed",
     "pending": "Pending",
+    "reports": "Reports",
     "cancelled": "Cancelled",
     "notes": "Notes"
   },
