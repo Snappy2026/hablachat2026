@@ -299,12 +299,12 @@ export default function MessagesPage({ focusSessionId = null, onFocusHandled, fi
         </div>
 
         {streetActions?.show && (
-          <div className="mt-2 grid grid-cols-1 gap-2">
+          <div className="mt-2 flex flex-wrap items-center gap-2">
             <button
               type="button"
               disabled={sendingQuick}
               onClick={() => handleQuickReply(streetActions.wait_message)}
-              className="rounded-xl border border-[#49303d] bg-[#24161e] px-3 py-2.5 text-left text-xs text-[#fff5f7] hover:border-[#ed87a5] disabled:opacity-50"
+              className="w-fit max-w-full rounded-full border border-amber-400/70 bg-amber-500 px-3.5 py-1.5 text-left text-xs font-bold text-[#1a1208] shadow-sm hover:bg-amber-400 disabled:opacity-50"
             >
               {streetActions.wait_message}
             </button>
@@ -312,7 +312,7 @@ export default function MessagesPage({ focusSessionId = null, onFocusHandled, fi
               type="button"
               disabled={sendingQuick}
               onClick={() => handleQuickReply(streetActions.door_message)}
-              className="rounded-xl border border-[#a75b75]/50 bg-[#351e2b] px-3 py-2.5 text-left text-xs text-[#fff5f7] hover:border-[#ed87a5] disabled:opacity-50"
+              className="w-fit max-w-full rounded-full border border-emerald-400/70 bg-emerald-500 px-3.5 py-1.5 text-left text-xs font-bold text-[#06210f] shadow-sm hover:bg-emerald-400 disabled:opacity-50"
             >
               {streetActions.door_message}
             </button>
