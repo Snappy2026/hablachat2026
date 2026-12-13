@@ -1,5 +1,4 @@
 import React, { useEffect, useRef, useState } from 'react';
-import './landing.css';
 import { useLanguage } from '../context/LanguageContext';
 import { getWeeklyCharge } from '../services/api';
 

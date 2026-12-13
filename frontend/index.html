@@ -11,20 +11,32 @@
     <meta name="theme-color" content="#160c13" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-    <meta name="build-version" content="2026.07.30.17.15-FORCE-PURGE" />
+    <meta name="build-version" content="2026.12.13-landing-fouc" />
     <title>HablaChat — Your AI never sleeps. But you can.</title>
-    <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Syne:wght@500;600;700&family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="preload" as="image" href="/site/web/hero.webp" type="image/webp" />
+    <style>
+      html, body { background: #10090e; margin: 0; }
+      html:not(.app-ready) #root { visibility: hidden; }
+    </style>
+    <script>
+      (function () {
+        try {
+          if ('serviceWorker' in navigator) {
+            navigator.serviceWorker.getRegistrations().then(function (rs) {
+              rs.forEach(function (r) { r.unregister(); });
+            });
+          }
+          if ('caches' in window) {
+            caches.keys().then(function (keys) {
+              keys.forEach(function (k) { caches.delete(k); });
+            });
+          }
+        } catch (e) {}
+      })();
+    </script>
   </head>
   <body class="bg-[#100a0e] text-[#fff5f7] antialiased selection:bg-[#ed87a5] selection:text-[#200f19] overflow-x-hidden min-h-screen">
-    <div id="root">
-      <main>
-        <h1>Your AI never sleeps. But you can.</h1>
-        <p>Less stress. More freedom. More time for you.</p>
-        <p>HablaChat replies to all WhatsApp and SMS 24/7.<br>Verify Clients.<br>Makes Bookings.</p>
-      </main>
-    </div>
+    <div id="root"></div>
     <script type="module" src="/src/main.jsx"></script>
   </body>
 </html>

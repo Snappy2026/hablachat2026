@@ -8,6 +8,7 @@ import { getPendingReviews, approveReview, rejectReview, getWeeklyCharge, loginA
 import { wsService } from './services/websocket';
 
 import { LanguageProvider } from './context/LanguageContext';
+import { getInitialAppView } from './appView';
 
 const SimulatorModal = lazy(() => import('./components/SimulatorModal'));
 const InstallPrompt = lazy(() => import('./components/InstallPrompt'));
@@ -20,7 +21,7 @@ const PublicChatPage = lazy(() => import('./pages/PublicChatPage'));
 
 export default function App() {
   // App view: 'landing' | 'onboarding' | 'dashboard' | 'public_chat'
-  const [appView, setAppView] = useState('landing');
+  const [appView, setAppView] = useState(getInitialAppView);
   const [chatModelName, setChatModelName] = useState('Anna');
   const [weeklyCharge, setWeeklyCharge] = useState(0.30);
 
@@ -201,6 +202,9 @@ export default function App() {
     }
     localStorage.setItem('app_view', view);
     setAppView(view);
+    if (view === 'landing') {
+      window.scrollTo(0, 0);
+    }
   };
 
   const handlePinSubmit = async (e) => {
