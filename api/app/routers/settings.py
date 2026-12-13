@@ -352,20 +352,48 @@ def match_profile(db: DBSession, from_sim: str, wa_instance: str):
         p_inst = (prof.get("whatsapp_instance") or "").strip().lower()
         if (sim_key and p_key and sim_key == p_key) or (inst and p_inst and inst == p_inst):
             return prof
-    if not sim_key:
-        return None
-    for client in db.query(Client).all():
-        if normalize_phone(client.phone_number) != sim_key:
-            continue
-        owned = [p for p in profiles if p.get("owner_client_id") == client.id]
-        if not owned:
-            owned = owned_profiles(db, client)
-        lined = [p for p in owned if normalize_phone(p.get("line_number")) == sim_key]
-        if lined:
-            return lined[0]
-        if len(owned) == 1:
-            return owned[0]
-        return None
+    if sim_key:
+        for client in db.query(Client).all():
+            if normalize_phone(client.phone_number) != sim_key:
+                continue
+            owned = [p for p in profiles if p.get("owner_client_id") == client.id]
+            if not owned:
+                owned = owned_profiles(db, client)
+            lined = [p for p in owned if normalize_phone(p.get("line_number")) == sim_key]
+            if lined:
+                return lined[0]
+            if len(owned) == 1:
+                return owned[0]
+            return None
+    # WhatsApp with no profile.whatsapp_instance filled in: use the only model account.
+    if inst:
+        claimed = {
+            (p.get("whatsapp_instance") or "").strip().lower()
+            for p in profiles
+            if (p.get("whatsapp_instance") or "").strip()
+        }
+        if inst not in claimed:
+            candidates = []
+            for client in db.query(Client).filter(Client.status != "suspended").all():
+                name = (client.model_name or "").strip().lower()
+                if name in ("master admin", "master", "admin") and not client.phone_number:
+                    continue
+                owned = [p for p in profiles if p.get("owner_client_id") == client.id]
+                if not owned:
+                    owned = owned_profiles(db, client)
+                if not owned:
+                    continue
+                pick = owned[0]
+                if len(owned) > 1:
+                    unbound = [p for p in owned if not (p.get("whatsapp_instance") or "").strip()]
+                    pick = unbound[0] if len(unbound) == 1 else owned[0]
+                built = dict(pick)
+                built["owner_client_id"] = built.get("owner_client_id") or client.id
+                if not (built.get("whatsapp_instance") or "").strip():
+                    built["whatsapp_instance"] = inst
+                candidates.append(built)
+            if len(candidates) == 1:
+                return candidates[0]
     return None
 
 
