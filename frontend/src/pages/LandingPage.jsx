@@ -3,7 +3,7 @@ import './landing.css';
 import { useLanguage } from '../context/LanguageContext';
 import { getWeeklyCharge } from '../services/api';
 
-const CONTACT_EMAIL = 'hello@hablachat.app';
+const CONTACT_EMAIL = 'support@hablachat.app';
 const CONTACT_PHONE = '07532606026';
 
 const CHATS = [
