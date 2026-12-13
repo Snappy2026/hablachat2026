@@ -14,14 +14,14 @@ const CHATS = [
     time: '09:41',
     badge: '1',
     incoming: {
-      en: 'Hello, can you share more information?',
-      es: 'Hola, ¿puedes compartir más información?',
-      pt: 'Olá, pode enviar mais informações?',
+      en: 'Are you free now? How much for 30 mins?',
+      es: '¿Estás libre ahora? ¿Cuánto por 30 mins?',
+      pt: 'Está livre agora? Quanto por 30 mins?',
     },
     outgoing: {
-      en: "Hi! I'm the messaging assistant. Happy to help.",
-      es: '¡Hola! Soy el asistente de mensajes. Con gusto te ayudo.',
-      pt: 'Olá! Sou a assistente de mensagens. Vou ajudar com prazer.',
+      en: "I'm available babe — 30 mins £80. What time works?",
+      es: 'Estoy disponible — 30 mins £80. ¿A qué hora?',
+      pt: 'Estou disponível — 30 mins £80. Que hora funciona?',
     },
   },
   {
@@ -60,6 +60,78 @@ const CHATS = [
   },
 ];
 
+/** Timed landing-phone story: Messages → chat → Bookings alert → loop */
+const DEMO_SCRIPT = {
+  contactIndex: 0,
+  preview: {
+    en: 'Are you free now? How much for 30 mins?',
+    es: '¿Estás libre ahora? ¿Cuánto por 30 mins?',
+    pt: 'Está livre agora? Quanto por 30 mins?',
+  },
+  bubbles: [
+    {
+      role: 'incoming',
+      text: {
+        en: 'Are you free now? How much for 30 mins?',
+        es: '¿Estás libre ahora? ¿Cuánto por 30 mins?',
+        pt: 'Está livre agora? Quanto por 30 mins?',
+      },
+    },
+    {
+      role: 'outgoing',
+      text: {
+        en: "I'm available babe — 30 mins £80. What time works?",
+        es: 'Estoy disponible — 30 mins £80. ¿A qué hora?',
+        pt: 'Estou disponível — 30 mins £80. Que hora funciona?',
+      },
+    },
+    {
+      role: 'incoming',
+      text: {
+        en: 'Can I come at 3?',
+        es: '¿Puedo ir a las 3?',
+        pt: 'Posso ir às 15h?',
+      },
+    },
+    {
+      role: 'outgoing',
+      text: {
+        en: 'Perfect — booked for 3:00 today, 30 mins. Message me when you are in the street x',
+        es: 'Perfecto — reserva a las 15:00 hoy, 30 mins. Escríbeme cuando estés en la calle x',
+        pt: 'Perfeito — reserva às 15:00 hoje, 30 mins. Me avisa quando estiver na rua x',
+      },
+    },
+  ],
+  alert: {
+    en: 'New booking · Jamie · Today 3:00 · 30 mins',
+    es: 'Nueva reserva · Jamie · Hoy 15:00 · 30 mins',
+    pt: 'Nova reserva · Jamie · Hoje 15:00 · 30 mins',
+  },
+  jamieBooking: {
+    time: { en: '3:00 PM', es: '15:00', pt: '15:00' },
+    mins: 30,
+    name: 'Jamie S.',
+    status: 'pending',
+  },
+  seedBookings: [
+    { time: { en: '8:50 PM', es: '20:50', pt: '20:50' }, mins: 60, name: 'Client (6823)', status: 'confirmed' },
+    { time: { en: '9:00 PM', es: '21:00', pt: '21:00' }, mins: 60, name: '~', status: 'confirmed' },
+  ],
+  // screen: messages | chat | bookings
+  steps: [
+    { screen: 'messages', bubbles: 0, alert: false, highlight: true, jamieOnBookings: false, delay: 1600 },
+    { screen: 'chat', bubbles: 1, alert: false, highlight: false, jamieOnBookings: false, delay: 1400 },
+    { screen: 'chat', bubbles: 2, alert: false, highlight: false, jamieOnBookings: false, delay: 1600 },
+    { screen: 'chat', bubbles: 3, alert: false, highlight: false, jamieOnBookings: false, delay: 1400 },
+    { screen: 'chat', bubbles: 4, alert: false, highlight: false, jamieOnBookings: false, delay: 1700 },
+    { screen: 'chat', bubbles: 4, alert: true, highlight: false, jamieOnBookings: true, delay: 1600 },
+    { screen: 'bookings', bubbles: 4, alert: true, highlight: false, jamieOnBookings: true, delay: 3800 },
+    { screen: 'messages', bubbles: 0, alert: false, highlight: false, jamieOnBookings: false, delay: 800 },
+  ],
+};
+
+const LANG_FLAG = { en: '🇬🇧', es: '🇪🇸', pt: '🇧🇷' };
+
 const COPY = {
   en: {
     skip: 'Skip to content',
@@ -96,8 +168,8 @@ const COPY = {
     solutionCTA: 'Make it yours',
     aiActive: 'AI active',
     paused: 'AI paused',
-    inbox: 'Inbox',
-    conversation: 'Conversation',
+    inbox: 'Messages',
+    conversation: 'Chat',
     phoneTip: 'Read messages in your preferred language.',
     aiReply: 'AI assistant',
     translate: 'View translation',
@@ -105,7 +177,20 @@ const COPY = {
     pause: 'Pause AI',
     resume: 'Resume AI',
     demoBadge: 'You stay in control',
-    demoLabel: 'Live preview · sample conversations',
+    demoLabel: 'Live preview · message to booking',
+    demoAlertTitle: 'Booking alert',
+    navMessages: 'Messages',
+    navBookings: 'Bookings',
+    navSettings: 'Settings',
+    bookingsTitle: 'Bookings',
+    bookingsSubtitle: 'Manage your schedule.',
+    bookingsToday: 'Today',
+    bookingsUpcoming: 'Upcoming',
+    bookingsPending: 'Pending',
+    bookingsConfirmed: 'Confirmed',
+    bookingsReports: 'Reports',
+    bookingsMins: '{n} min',
+    messagesTitle: 'Messages',
     languages: { en: 'English', es: 'Spanish', pt: 'Portuguese' },
     features: [
       ['24/7 AI assistance', 'Stay connected without being glued to your phone.', 'i-zap'],
@@ -141,7 +226,7 @@ const COPY = {
     agTag: 'Monthly',
     agName: 'Agency',
     agDesc: 'For teams managing multiple communication accounts.',
-    agRate: 'Up to 5 profiles',
+    agRate: 'each model',
     agFeatures: [
       'Everything in Independent',
       'Multiple account management',
@@ -167,7 +252,7 @@ const COPY = {
     ],
     setupStrong: 'No complicated setup. No technical knowledge.',
     setupRest: 'We do the hard work. You simply log in.',
-    priceNote: '*Annual savings compared with 52 weekly payments. Agency is billed monthly.',
+    priceNote: '*Annual savings compared with 52 weekly payments. Agency is £100 / month each model.',
     faqEyebrow: 'Everything you need to know',
     faqTitle: 'Frequently asked questions',
     faqCopy: 'Get to know your assistant before you sign up.',
@@ -237,8 +322,8 @@ const COPY = {
     solutionCTA: 'Hazlo tuyo',
     aiActive: 'IA activa',
     paused: 'IA pausada',
-    inbox: 'Bandeja',
-    conversation: 'Conversación',
+    inbox: 'Mensajes',
+    conversation: 'Chat',
     phoneTip: 'Lee mensajes en tu idioma preferido.',
     aiReply: 'Asistente de IA',
     translate: 'Ver traducción',
@@ -246,7 +331,20 @@ const COPY = {
     pause: 'Pausar IA',
     resume: 'Reactivar IA',
     demoBadge: 'Tú mantienes el control',
-    demoLabel: 'Vista previa en vivo · conversaciones de ejemplo',
+    demoLabel: 'Vista previa · mensaje a reserva',
+    demoAlertTitle: 'Alerta de reserva',
+    navMessages: 'Mensajes',
+    navBookings: 'Reservas',
+    navSettings: 'Ajustes',
+    bookingsTitle: 'Reservas',
+    bookingsSubtitle: 'Gestiona tu agenda.',
+    bookingsToday: 'Hoy',
+    bookingsUpcoming: 'Próximas',
+    bookingsPending: 'Pendientes',
+    bookingsConfirmed: 'Confirmadas',
+    bookingsReports: 'Reportes',
+    bookingsMins: '{n} min',
+    messagesTitle: 'Mensajes',
     languages: { en: 'Inglés', es: 'Español', pt: 'Portugués' },
     features: [
       ['Asistencia de IA 24/7', 'Mantente en contacto sin estar pegada al teléfono.', 'i-zap'],
@@ -282,7 +380,7 @@ const COPY = {
     agTag: 'Mensual',
     agName: 'Agencia',
     agDesc: 'Para equipos que gestionan varias cuentas.',
-    agRate: 'Hasta 5 perfiles',
+    agRate: 'por modelo',
     agFeatures: [
       'Todo lo de Independiente',
       'Gestión de varias cuentas',
@@ -308,7 +406,7 @@ const COPY = {
     ],
     setupStrong: 'Sin configuraciones complicadas. Sin conocimientos técnicos.',
     setupRest: 'Nosotros hacemos el trabajo. Tú solo inicias sesión.',
-    priceNote: '*Ahorro anual frente a 52 pagos semanales. La agencia se cobra al mes.',
+    priceNote: '*Ahorro anual frente a 52 pagos semanales. Agencia: £100 / mes por modelo.',
     faqEyebrow: 'Todo lo que necesitas saber',
     faqTitle: 'Preguntas frecuentes',
     faqCopy: 'Conoce tu asistente antes de registrarte.',
@@ -379,7 +477,7 @@ const COPY = {
     aiActive: 'IA ativa',
     paused: 'IA pausada',
     inbox: 'Mensagens',
-    conversation: 'Conversa',
+    conversation: 'Chat',
     phoneTip: 'Leia mensagens no seu idioma preferido.',
     aiReply: 'Assistente de IA',
     translate: 'Ver tradução',
@@ -387,7 +485,20 @@ const COPY = {
     pause: 'Pausar IA',
     resume: 'Reativar IA',
     demoBadge: 'Você mantém o controle',
-    demoLabel: 'Prévia ao vivo · conversas de exemplo',
+    demoLabel: 'Prévia ao vivo · mensagem à reserva',
+    demoAlertTitle: 'Alerta de reserva',
+    navMessages: 'Mensagens',
+    navBookings: 'Reservas',
+    navSettings: 'Configurações',
+    bookingsTitle: 'Reservas',
+    bookingsSubtitle: 'Gerencie sua agenda.',
+    bookingsToday: 'Hoje',
+    bookingsUpcoming: 'Próximas',
+    bookingsPending: 'Pendentes',
+    bookingsConfirmed: 'Confirmadas',
+    bookingsReports: 'Relatórios',
+    bookingsMins: '{n} min',
+    messagesTitle: 'Mensagens',
     languages: { en: 'Inglês', es: 'Espanhol', pt: 'Português' },
     features: [
       ['Assistência de IA 24/7', 'Mantenha-se conectada sem ficar presa ao celular.', 'i-zap'],
@@ -423,7 +534,7 @@ const COPY = {
     agTag: 'Mensal',
     agName: 'Agência',
     agDesc: 'Para equipes que gerenciam várias contas.',
-    agRate: 'Até 5 perfis',
+    agRate: 'por modelo',
     agFeatures: [
       'Tudo do plano Independente',
       'Gestão de várias contas',
@@ -449,7 +560,7 @@ const COPY = {
     ],
     setupStrong: 'Sem configuração complicada. Sem conhecimento técnico.',
     setupRest: 'Nós fazemos o trabalho. É só entrar no aplicativo.',
-    priceNote: '*Economia anual em relação a 52 pagamentos semanais. A agência é cobrada por mês.',
+    priceNote: '*Economia anual em relação a 52 pagamentos semanais. Agência: £100 / mês por modelo.',
     faqEyebrow: 'Tudo o que você precisa saber',
     faqTitle: 'Perguntas frequentes',
     faqCopy: 'Conheça sua assistente antes de se cadastrar.',
@@ -511,6 +622,10 @@ function Sprite() {
       <symbol id="i-image" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2" /><circle cx="8" cy="9" r="1.5" /><path d="m3 17 6-5 5 4 3-3 4 4" /></symbol>
       <symbol id="i-check" viewBox="0 0 24 24"><path d="m5 12 4 4L19 6" /></symbol>
       <symbol id="i-arrow" viewBox="0 0 24 24"><path d="M4 12h15m-6-6 6 6-6 6" /></symbol>
+      <symbol id="i-calendar" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="2" /><path d="M3 10h18M8 3v4M16 3v4" /></symbol>
+      <symbol id="i-settings" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3" /><path d="M12 2v2m0 16v2M4.9 4.9l1.4 1.4m11.4 11.4 1.4 1.4M2 12h2m16 0h2M4.9 19.1l1.4-1.4m11.4-11.4 1.4-1.4" /></symbol>
+      <symbol id="i-back" viewBox="0 0 24 24"><path d="M15 18 9 12l6-6" /></symbol>
+      <symbol id="i-more" viewBox="0 0 24 24"><circle cx="6" cy="12" r="1.4" fill="currentColor" /><circle cx="12" cy="12" r="1.4" fill="currentColor" /><circle cx="18" cy="12" r="1.4" fill="currentColor" /></symbol>
       <symbol id="hc-check" viewBox="0 0 24 24"><path d="m5 12 4 4 10-10" /></symbol>
       <symbol id="hc-user" viewBox="0 0 24 24"><circle cx="12" cy="8" r="4" /><path d="M4 21v-2a8 8 0 0 1 16 0v2" /></symbol>
       <symbol id="hc-users" viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.5" /><path d="M2 21v-2a7 7 0 0 1 14 0v2M16 5a3.5 3.5 0 0 1 0 7m6 9v-2a7 7 0 0 0-4-6" /></symbol>
@@ -546,9 +661,15 @@ export default function LandingPage({ onGetStarted, onOpenAdmin = () => {} }) {
   const [prices, setPrices] = useState({
     independentWeekly: 45,
     independentMonthly: 130,
-    agencyMonthly: 390,
+    agencyMonthly: 100,
   });
+  const [demoInView, setDemoInView] = useState(false);
+  const [demoManual, setDemoManual] = useState(false);
+  const [manualTab, setManualTab] = useState('messages');
+  const [demoStep, setDemoStep] = useState(0);
+  const [reduceMotion, setReduceMotion] = useState(false);
   const dialogRef = useRef(null);
+  const demoAreaRef = useRef(null);
   const independentAmount = period === 'weekly' ? prices.independentWeekly : prices.independentMonthly;
   const yearlySave = prices.independentWeekly * 52 - prices.independentMonthly * 12;
   const savePercent = prices.independentWeekly > 0
@@ -556,6 +677,55 @@ export default function LandingPage({ onGetStarted, onOpenAdmin = () => {} }) {
     : 0;
   const chat = CHATS[selectedChat];
   const translationTarget = chat.original === lang ? (lang === 'en' ? 'es' : 'en') : lang;
+  const demoPlaying = demoInView && aiOn && !demoManual && !reduceMotion;
+  const activeDemo = DEMO_SCRIPT.steps[demoStep] || DEMO_SCRIPT.steps[0];
+  const demoBubbleCount = reduceMotion ? DEMO_SCRIPT.bubbles.length : activeDemo.bubbles;
+  const demoBubbles = DEMO_SCRIPT.bubbles.slice(0, demoBubbleCount);
+  const autoScreen = reduceMotion ? 'bookings' : activeDemo.screen;
+  const demoScreen = demoManual
+    ? (manualTab === 'bookings' ? 'bookings' : (chatOpen ? 'chat' : 'messages'))
+    : autoScreen;
+  const inboxPreviewLang = (item, index) => {
+    if (!demoManual && index === DEMO_SCRIPT.contactIndex) {
+      return DEMO_SCRIPT.preview[lang] || DEMO_SCRIPT.preview.en;
+    }
+    return item.incoming[lang] || item.incoming.en;
+  };
+  const showJamieBadge = !demoManual && Boolean(activeDemo.highlight);
+  const showBookingAlert = !demoManual && (reduceMotion || Boolean(activeDemo.alert));
+  const jamieOnBookings = demoManual
+    ? manualTab === 'bookings'
+    : (reduceMotion || Boolean(activeDemo.jamieOnBookings));
+  const demoBookings = [
+    ...(jamieOnBookings
+      ? [{
+          key: 'jamie',
+          time: DEMO_SCRIPT.jamieBooking.time[lang] || DEMO_SCRIPT.jamieBooking.time.en,
+          mins: DEMO_SCRIPT.jamieBooking.mins,
+          name: DEMO_SCRIPT.jamieBooking.name,
+          status: DEMO_SCRIPT.jamieBooking.status,
+          fresh: true,
+        }]
+      : []),
+    ...DEMO_SCRIPT.seedBookings.map((row, index) => ({
+      key: `seed-${index}`,
+      time: row.time[lang] || row.time.en,
+      mins: row.mins,
+      name: row.name,
+      status: row.status,
+      fresh: false,
+    })),
+  ];
+  const bookingStats = {
+    today: demoBookings.length,
+    confirmed: demoBookings.filter((b) => b.status === 'confirmed').length,
+    pending: demoBookings.filter((b) => b.status === 'pending').length,
+    reports: 0,
+  };
+  const todayAside = new Date().toLocaleDateString(
+    lang === 'pt' ? 'pt-BR' : lang === 'es' ? 'es-ES' : 'en-GB',
+    { day: 'numeric', month: 'long' },
+  );
 
   useEffect(() => {
     document.title = `HablaChat — ${c.heroTitle} ${c.heroAccent}`;
@@ -575,7 +745,7 @@ export default function LandingPage({ onGetStarted, onOpenAdmin = () => {} }) {
         setPrices({
           independentWeekly: Number(data.independent_weekly ?? data.weekly_charge ?? 45),
           independentMonthly: Number(data.independent_monthly ?? 130),
-          agencyMonthly: Number(data.agency_monthly ?? 390),
+          agencyMonthly: Number(data.agency_monthly ?? 100),
         });
       })
       .catch(() => {});
@@ -587,6 +757,61 @@ export default function LandingPage({ onGetStarted, onOpenAdmin = () => {} }) {
     if (notice && !dialog.open) dialog.showModal();
     if (!notice && dialog.open) dialog.close();
   }, [notice]);
+
+  useEffect(() => {
+    const mq = window.matchMedia('(prefers-reduced-motion: reduce)');
+    const sync = () => setReduceMotion(mq.matches);
+    sync();
+    mq.addEventListener?.('change', sync);
+    return () => mq.removeEventListener?.('change', sync);
+  }, []);
+
+  useEffect(() => {
+    const el = demoAreaRef.current;
+    if (!el) return undefined;
+    const observer = new IntersectionObserver(
+      ([entry]) => setDemoInView(Boolean(entry?.isIntersecting)),
+      { threshold: 0.35 },
+    );
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, []);
+
+  useEffect(() => {
+    if (reduceMotion) {
+      const bookingsIdx = DEMO_SCRIPT.steps.findIndex((s) => s.screen === 'bookings');
+      setDemoStep(bookingsIdx >= 0 ? bookingsIdx : DEMO_SCRIPT.steps.length - 2);
+      setSelectedChat(DEMO_SCRIPT.contactIndex);
+      return undefined;
+    }
+    if (!demoPlaying) return undefined;
+    const current = DEMO_SCRIPT.steps[demoStep] || DEMO_SCRIPT.steps[0];
+    setSelectedChat(DEMO_SCRIPT.contactIndex);
+    const timer = window.setTimeout(() => {
+      setDemoStep((prev) => (prev + 1) % DEMO_SCRIPT.steps.length);
+    }, current.delay);
+    return () => window.clearTimeout(timer);
+  }, [demoPlaying, demoStep, reduceMotion]);
+
+  const pauseDemoForManual = (tab = 'messages') => {
+    setDemoManual(true);
+    setAiOn(false);
+    setManualTab(tab);
+  };
+
+  const toggleAi = () => {
+    setAiOn((on) => {
+      const next = !on;
+      if (next) {
+        setDemoManual(false);
+        setManualTab('messages');
+        setChatOpen(false);
+        setSelectedChat(DEMO_SCRIPT.contactIndex);
+        setDemoStep(0);
+      }
+      return next;
+    });
+  };
 
   const start = (kind) => {
     const plan = kind === 'agency'
@@ -684,55 +909,192 @@ export default function LandingPage({ onGetStarted, onOpenAdmin = () => {} }) {
               </ol>
               <button type="button" className="text-link pink-link" onClick={() => start('independent')}>{c.solutionCTA} <Ico name="i-arrow" /></button>
             </div>
-            <div className="demo-area" id="preview">
+            <div className="demo-area" id="preview" ref={demoAreaRef}>
               <div className="demo-orbit" />
-              <div className="phone" aria-label="Interactive messaging preview">
+              <div className="phone phone-app" aria-label="Animated HablaChat app preview">
                 <div className="phone-top"><span>9:41</span><span className="phone-notch" /><span>● ▰</span></div>
-                <div className="phone-head">
-                  <span className="phone-brand">✦ Habla<span>Chat</span></span>
-                  <span className={`ai-status${aiOn ? '' : ' paused'}`}>
-                    <i /><span>{aiOn ? c.aiActive : c.paused}</span>
-                  </span>
-                </div>
-                <div className="phone-tabs">
-                  <button type="button" aria-pressed={!chatOpen} onClick={() => setChatOpen(false)}>{c.inbox}</button>
-                  <button type="button" aria-pressed={chatOpen} onClick={() => setChatOpen(true)}>{c.conversation}</button>
-                </div>
-                <div className="phone-panel" hidden={chatOpen}>
-                  {CHATS.map((item, index) => (
-                    <button
-                      className="message-row"
-                      type="button"
-                      key={item.name}
-                      onClick={() => {
-                        setSelectedChat(index);
-                        setTranslated(false);
-                        setChatOpen(true);
-                      }}
-                    >
-                      <span className={`avatar ${item.avatar}`}>{item.initials}</span>
-                      <span><b>{item.name}</b><small>{item.incoming[lang]}</small></span>
-                      <span className="message-meta">{item.time}{item.badge ? <i>{item.badge}</i> : null}</span>
-                    </button>
-                  ))}
-                  <div className="phone-tip"><Ico name="i-globe" /><span>{c.phoneTip}</span></div>
-                </div>
-                <div className="phone-panel" hidden={!chatOpen}>
-                  <div className="chat-person">{chat.name}</div>
-                  <div className="bubble incoming">{chat.incoming[chat.original]}</div>
-                  <div className="bubble outgoing">
-                    <span>{chat.outgoing[chat.original]}</span>
-                    <small>{c.aiReply}</small>
+                <div className="app-topbar">
+                  <span className="app-logo">✦ Habla<span>Chat</span></span>
+                  <div className="app-top-actions">
+                    <span className="app-flag" aria-hidden="true">{LANG_FLAG[lang] || '🇬🇧'}</span>
+                    <span className={`ai-status${aiOn ? '' : ' paused'}${showBookingAlert ? ' alert-pulse' : ''}`}>
+                      <i /><span>{aiOn ? c.aiActive : c.paused}</span>
+                    </span>
                   </div>
-                  <button className="translation-toggle" type="button" aria-expanded={translated} onClick={() => setTranslated((value) => !value)}>
-                    <Ico name="i-globe" />
-                    <span>{translated ? c.hideTranslation : c.translate}</span>
+                </div>
+
+                {demoScreen === 'messages' ? (
+                  <div className="phone-panel app-screen">
+                    <div className="app-page-head">
+                      <h3>{c.messagesTitle}</h3>
+                      <p>{c.phoneTip}</p>
+                    </div>
+                    {CHATS.map((item, index) => (
+                      <button
+                        className={`message-row${showJamieBadge && index === DEMO_SCRIPT.contactIndex ? ' demo-hot' : ''}`}
+                        type="button"
+                        key={item.name}
+                        onClick={() => {
+                          pauseDemoForManual('messages');
+                          setSelectedChat(index);
+                          setTranslated(false);
+                          setChatOpen(true);
+                        }}
+                      >
+                        <span className={`avatar ${item.avatar}`}>{item.initials}</span>
+                        <span>
+                          <b>{item.name}</b>
+                          <small>{inboxPreviewLang(item, index)}</small>
+                        </span>
+                        <span className="message-meta">
+                          {item.time}
+                          {(showJamieBadge && index === DEMO_SCRIPT.contactIndex) || (demoManual && item.badge) ? (
+                            <i className={showJamieBadge && index === DEMO_SCRIPT.contactIndex ? 'demo-badge-pulse' : undefined}>
+                              {item.badge || '1'}
+                            </i>
+                          ) : null}
+                        </span>
+                      </button>
+                    ))}
+                  </div>
+                ) : null}
+
+                {demoScreen === 'chat' ? (
+                  <div className={`phone-panel phone-chat app-screen${showBookingAlert ? ' has-alert' : ''}`}>
+                    <div className="chat-toolbar">
+                      <button
+                        type="button"
+                        className="chat-back"
+                        aria-label={c.inbox}
+                        onClick={() => {
+                          pauseDemoForManual('messages');
+                          setChatOpen(false);
+                        }}
+                      >
+                        <Ico name="i-back" />
+                      </button>
+                      <div className="chat-person">{demoManual ? chat.name : CHATS[DEMO_SCRIPT.contactIndex].name}</div>
+                      <span className="chat-toolbar-spacer" />
+                    </div>
+                    {demoManual ? (
+                      <>
+                        <div className="bubble incoming">{chat.incoming[chat.original]}</div>
+                        <div className="bubble outgoing">
+                          <span>{chat.outgoing[chat.original]}</span>
+                          <small>{c.aiReply}</small>
+                        </div>
+                      </>
+                    ) : (
+                      demoBubbles.map((bubble, index) => (
+                        <div
+                          key={`${bubble.role}-${index}`}
+                          className={`bubble ${bubble.role === 'incoming' ? 'incoming' : 'outgoing'}${index === demoBubbles.length - 1 ? ' demo-bubble-in' : ''}`}
+                        >
+                          <span>{bubble.text[lang] || bubble.text.en}</span>
+                          {bubble.role === 'outgoing' ? <small>{c.aiReply}</small> : null}
+                        </div>
+                      ))
+                    )}
+                    {showBookingAlert ? (
+                      <div className="demo-booking-alert" role="status" aria-live="polite">
+                        <Ico name="i-bell" />
+                        <div>
+                          <strong>{c.demoAlertTitle}</strong>
+                          <span>{DEMO_SCRIPT.alert[lang] || DEMO_SCRIPT.alert.en}</span>
+                        </div>
+                      </div>
+                    ) : null}
+                  </div>
+                ) : null}
+
+                {demoScreen === 'bookings' ? (
+                  <div className="phone-panel app-screen app-bookings">
+                    <div className="app-page-head app-bookings-head">
+                      <div>
+                        <h3>{c.bookingsTitle}</h3>
+                        <p>{c.bookingsSubtitle}</p>
+                      </div>
+                      <Ico name="i-calendar" />
+                    </div>
+                    <div className="bk-stats">
+                      {[
+                        [bookingStats.today, c.bookingsToday],
+                        [bookingStats.confirmed, c.bookingsConfirmed],
+                        [bookingStats.pending, c.bookingsPending],
+                        [bookingStats.reports, c.bookingsReports],
+                      ].map(([value, label]) => (
+                        <div className="bk-stat" key={label}>
+                          <strong>{value}</strong>
+                          <span>{label}</span>
+                        </div>
+                      ))}
+                    </div>
+                    <div className="bk-filters">
+                      <span className="is-active">{c.bookingsUpcoming}</span>
+                      <span>{c.bookingsPending}</span>
+                      <span>{c.bookingsConfirmed}</span>
+                    </div>
+                    <div className="bk-day">
+                      <strong>{c.bookingsToday}</strong>
+                      <span>{todayAside}</span>
+                    </div>
+                    <div className="bk-list">
+                      {demoBookings.map((booking) => (
+                        <div key={booking.key} className={`bk-card${booking.fresh ? ' is-fresh' : ''}`}>
+                          <div className="bk-time">
+                            <strong>{booking.time}</strong>
+                            <span>{c.bookingsMins.replace('{n}', booking.mins)}</span>
+                          </div>
+                          <div className="bk-divider" />
+                          <div className="bk-meta">
+                            <strong>{booking.name}</strong>
+                            <span className={booking.status === 'confirmed' ? 'is-confirmed' : 'is-pending'}>
+                              {booking.status === 'confirmed' ? <Ico name="i-check" /> : null}
+                              {booking.status === 'confirmed' ? c.bookingsConfirmed : c.bookingsPending}
+                            </span>
+                          </div>
+                          <Ico name="i-more" />
+                        </div>
+                      ))}
+                    </div>
+                    {showBookingAlert ? (
+                      <div className="demo-booking-alert demo-booking-alert--float" role="status" aria-live="polite">
+                        <Ico name="i-bell" />
+                        <div>
+                          <strong>{c.demoAlertTitle}</strong>
+                          <span>{DEMO_SCRIPT.alert[lang] || DEMO_SCRIPT.alert.en}</span>
+                        </div>
+                      </div>
+                    ) : null}
+                  </div>
+                ) : null}
+
+                <nav className="app-tabbar" aria-label="App navigation">
+                  <button
+                    type="button"
+                    className={demoScreen === 'messages' || demoScreen === 'chat' ? 'is-active' : ''}
+                    onClick={() => {
+                      pauseDemoForManual('messages');
+                      setChatOpen(false);
+                    }}
+                  >
+                    <Ico name="i-chat" />
+                    <span>{c.navMessages}</span>
                   </button>
-                  <div className="translated" hidden={!translated}>
-                    {c.languages[translationTarget]}: {chat.incoming[translationTarget]}
-                  </div>
-                </div>
-                <button className="phone-button" type="button" onClick={() => setAiOn((value) => !value)}>
+                  <button
+                    type="button"
+                    className={demoScreen === 'bookings' ? 'is-active' : ''}
+                    onClick={() => pauseDemoForManual('bookings')}
+                  >
+                    <Ico name="i-calendar" />
+                    <span>{c.navBookings}</span>
+                  </button>
+                  <button type="button" onClick={() => pauseDemoForManual(manualTab)}>
+                    <Ico name="i-settings" />
+                    <span>{c.navSettings}</span>
+                  </button>
+                </nav>
+                <button className="phone-button phone-button-compact" type="button" onClick={toggleAi}>
                   {aiOn ? c.pause : c.resume}
                 </button>
                 <div className="phone-bottom"><span className="phone-home" /></div>

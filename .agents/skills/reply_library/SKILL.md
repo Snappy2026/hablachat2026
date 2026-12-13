@@ -151,3 +151,8 @@ This skill manages a structured repository of client inquiry simulations and the
 - **Preferred Reply:**
   `Hi babe, I only do incalls at my place, let me know when you want to come over x`
 
+### 24. Phone Call Request (Mode: Auto)
+- **Triggers:** `can i call`, `can i call you`, `call you`, `want to call`, `phone call`, `ring you`, `ring me`, `talk on the phone`
+- **Preferred Reply:**
+  `i dont normally take calls, just talk to me here.`
+

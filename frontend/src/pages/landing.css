@@ -91,21 +91,61 @@
 .hc-site .pink-link{color:var(--pink-light)}
 .hc-site .demo-area{position:relative;display:flex;align-items:center;flex-direction:column;justify-content:center;padding:5px 0 8px;isolation:isolate}
 .hc-site .demo-orbit{position:absolute;z-index:-1;width:110%;height:85%;border-radius:50%;background:radial-gradient(ellipse,#cf679534,transparent 65%);filter:blur(10px)}
-.hc-site .phone{overflow:hidden;width:min(100%,288px);min-height:480px;display:flex;flex-direction:column;border:3px solid #a97491;outline:4px solid #191219;border-radius:34px;background:#130d15;box-shadow:0 0 0 6px #98818f30,0 20px 46px #030103bf,0 0 36px #ff81bb3c;padding:14px 13px 10px}
-.hc-site .phone-top{display:flex;align-items:center;justify-content:space-between;font-size:10px;font-weight:700;padding:1px 5px 12px}
+.hc-site .phone{overflow:hidden;width:min(100%,300px);min-height:560px;display:flex;flex-direction:column;border:3px solid #a97491;outline:4px solid #191219;border-radius:34px;background:#0a0709;box-shadow:0 0 0 6px #98818f30,0 20px 46px #030103bf,0 0 36px #ff81bb3c;padding:12px 11px 8px}
+.hc-site .phone-app{background:#000}
+.hc-site .phone-top{display:flex;align-items:center;justify-content:space-between;font-size:10px;font-weight:700;padding:1px 5px 8px;color:#fff5f7}
 .hc-site .phone-notch{width:69px;height:13px;border-radius:20px;background:#030203}
-.hc-site .phone-head{display:flex;justify-content:space-between;gap:4px;align-items:center;margin:2px 1px 13px}
-.hc-site .phone-brand{font-weight:700;font-size:14px;letter-spacing:-.05em}
-.hc-site .phone-brand span{color:var(--pink)}
-.hc-site .ai-status{color:#90e4b0;display:flex;align-items:center;gap:4px;font-size:10px;font-weight:700}
+.hc-site .app-topbar{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:2px 2px 10px}
+.hc-site .app-logo{font-weight:700;font-size:14px;letter-spacing:-.05em;color:#fff5f7}
+.hc-site .app-logo span{color:#ed87a5}
+.hc-site .app-top-actions{display:flex;align-items:center;gap:8px}
+.hc-site .app-flag{font-size:14px;line-height:1}
+.hc-site .ai-status{color:#90e4b0;display:flex;align-items:center;gap:4px;font-size:9px;font-weight:700}
 .hc-site .ai-status i{width:6px;height:6px;background:currentColor;border-radius:50%}
 .hc-site .ai-status.paused{color:#f4cb8e}
-.hc-site .phone-tabs{padding:4px;background:#211720;border-radius:10px;display:grid;grid-template-columns:1fr 1fr;gap:4px}
-.hc-site .phone-tabs button{padding:8px 1px;font-size:11px;border-radius:8px;color:#d8c5cf}
-.hc-site .phone-tabs button[aria-pressed=true]{background:linear-gradient(130deg,#914767,#bd5b83);color:#fff;font-weight:700}
-.hc-site .phone-panel{min-height:265px;display:flex;flex-direction:column;gap:10px;padding-top:12px;flex:1}
-.hc-site .message-row{display:grid;grid-template-columns:34px minmax(0,1fr) auto;gap:7px;align-items:center;text-align:left;padding:9px 4px;border-bottom:1px solid #412d3b}
+.hc-site .phone-panel{min-height:300px;display:flex;flex-direction:column;gap:8px;padding-top:4px;flex:1}
+.hc-site .app-screen{min-height:0}
+.hc-site .app-page-head{margin-bottom:4px}
+.hc-site .app-page-head h3{margin:0;font-size:22px;line-height:1.05;font-weight:600;letter-spacing:-.03em;color:#fff5f7}
+.hc-site .app-page-head p{margin:6px 0 0;font-size:10px;color:#bfb0b9;line-height:1.35}
+.hc-site .app-bookings-head{display:flex;align-items:flex-start;justify-content:space-between;gap:8px}
+.hc-site .app-bookings-head svg{width:18px;height:18px;color:#ed87a5;margin-top:2px;flex-shrink:0}
+.hc-site .chat-toolbar{display:grid;grid-template-columns:28px 1fr 28px;align-items:center;gap:4px;margin-bottom:2px}
+.hc-site .chat-back{display:grid;place-items:center;width:28px;height:28px;border-radius:8px;color:#ed87a5}
+.hc-site .chat-back svg{width:18px;height:18px}
+.hc-site .chat-toolbar-spacer{width:28px;height:28px}
+.hc-site .bk-stats{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}
+.hc-site .bk-stat{border:1px solid #3a2a33;background:#1b1419;border-radius:12px;padding:9px 10px}
+.hc-site .bk-stat strong{display:block;font-size:18px;line-height:1;color:#f0a8c0;font-weight:600}
+.hc-site .bk-stat span{display:block;margin-top:5px;font-size:10px;color:#bfb0b9}
+.hc-site .bk-filters{display:flex;align-items:center;gap:4px;margin-top:2px}
+.hc-site .bk-filters span{padding:5px 9px;border-radius:999px;font-size:10px;color:#bfb0b9}
+.hc-site .bk-filters span.is-active{background:#2a2228;color:#fff5f7;font-weight:600}
+.hc-site .bk-day{display:flex;align-items:baseline;justify-content:space-between;padding:2px 1px 0}
+.hc-site .bk-day strong{font-size:12px;color:#fff5f7;font-weight:600}
+.hc-site .bk-day span{font-size:10px;color:#bfb0b9}
+.hc-site .bk-list{display:flex;flex-direction:column;gap:7px}
+.hc-site .bk-card{display:grid;grid-template-columns:56px 1px minmax(0,1fr) 14px;align-items:center;gap:8px;border:1px solid #34262e;background:#1b1419;border-radius:14px;padding:9px 10px}
+.hc-site .bk-card.is-fresh{border-color:#ed87a588;box-shadow:0 0 0 1px #ed87a533,0 8px 18px #0008;animation:hc-demo-toast .45s ease both}
+.hc-site .bk-time strong{display:block;font-size:12px;line-height:1.15;color:#fff5f7}
+.hc-site .bk-time span{display:block;margin-top:2px;font-size:9px;color:#bfb0b9}
+.hc-site .bk-divider{align-self:stretch;background:#3d2c36}
+.hc-site .bk-meta{min-width:0}
+.hc-site .bk-meta strong{display:block;font-size:11px;color:#fff5f7;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.hc-site .bk-meta span{display:inline-flex;align-items:center;gap:3px;margin-top:2px;font-size:9px}
+.hc-site .bk-meta span svg{width:11px;height:11px}
+.hc-site .bk-meta .is-confirmed{color:#34d399}
+.hc-site .bk-meta .is-pending{color:#fcd34d}
+.hc-site .bk-card > svg{width:14px;height:14px;color:#bfb0b9}
+.hc-site .app-tabbar{display:grid;grid-template-columns:repeat(3,1fr);gap:4px;margin-top:8px;padding:6px 4px;border:1px solid #34262e;border-radius:14px;background:#120d11}
+.hc-site .app-tabbar button{display:flex;flex-direction:column;align-items:center;gap:3px;padding:6px 2px;border-radius:10px;color:#8f7f88;font-size:9px;font-weight:600}
+.hc-site .app-tabbar button svg{width:16px;height:16px}
+.hc-site .app-tabbar button.is-active{color:#ed87a5;background:#24181f;box-shadow:inset 0 0 0 1px #5a3a48}
+.hc-site .phone-button-compact{margin-top:8px;padding:8px;font-size:10px}
+.hc-site .app-bookings{position:relative}
+.hc-site .message-row{display:grid;grid-template-columns:34px minmax(0,1fr) auto;gap:7px;align-items:center;text-align:left;padding:9px 4px;border-bottom:1px solid #412d3b;transition:background .25s,box-shadow .25s}
 .hc-site .message-row:hover{background:#30202b}
+.hc-site .message-row.demo-hot{background:#3a2232;box-shadow:inset 0 0 0 1px #ed87a566}
 .hc-site .avatar{display:grid;place-items:center;border-radius:50%;width:34px;height:34px;font-size:10px;font-weight:700;color:#fff0f6}
 .hc-site .avatar1{background:linear-gradient(135deg,#89627a,#4c2a3e)}
 .hc-site .avatar2{background:linear-gradient(135deg,#5c6b81,#343b51)}
@@ -114,13 +154,40 @@
 .hc-site .message-row small{display:block;color:#ccb8c4;font-size:10px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .hc-site .message-meta{font-size:9px;color:#baa4b2;display:grid;justify-items:end;gap:4px}
 .hc-site .message-meta i{width:15px;height:15px;border-radius:50%;background:var(--pink);color:#27111c;font-style:normal;font-weight:700;display:grid;place-items:center}
+.hc-site .message-meta i.demo-badge-pulse{animation:hc-demo-badge 1.1s ease-in-out infinite}
 .hc-site .phone-tip{display:flex;gap:7px;align-items:center;background:#241923;color:#e6c5d6;font-size:10px;padding:9px;border:1px solid #4b3041;border-radius:9px;margin-top:auto}
 .hc-site .phone-tip svg{width:16px;height:16px;color:var(--pink)}
 .hc-site .chat-person{font-size:12px;font-weight:700;text-align:center;color:var(--pink-light)}
+.hc-site .phone-chat{position:relative;overflow-y:auto;overflow-x:hidden}
 .hc-site .bubble{padding:10px 11px;border-radius:13px;max-width:94%;font-size:11px;line-height:1.45}
 .hc-site .incoming{background:#322632;align-self:flex-start;border-bottom-left-radius:3px}
 .hc-site .outgoing{background:#63364d;align-self:flex-end;border-bottom-right-radius:3px}
 .hc-site .outgoing small{display:block;color:#f4c5d8;font-size:9px;margin-top:5px}
+.hc-site .demo-bubble-in{animation:hc-demo-bubble .42s ease-out both}
+.hc-site .demo-booking-alert{
+  display:flex;align-items:flex-start;gap:9px;margin-top:auto;padding:10px 11px;
+  border-radius:12px;border:1px solid #7ed2a866;background:linear-gradient(135deg,#1f3a2d,#173024);
+  color:#dff7e8;box-shadow:0 10px 24px #04100880;animation:hc-demo-toast .48s cubic-bezier(.2,.8,.2,1) both;
+}
+.hc-site .demo-booking-alert--float{
+  position:absolute;left:6px;right:6px;bottom:6px;margin-top:0;z-index:2;
+}
+.hc-site .demo-booking-alert svg{width:16px;height:16px;color:#7ed2a8;flex-shrink:0;margin-top:1px}
+.hc-site .demo-booking-alert strong{display:block;font-size:10px;letter-spacing:.04em;text-transform:uppercase;color:#9be4bc;margin-bottom:2px}
+.hc-site .demo-booking-alert span{display:block;font-size:11px;line-height:1.35;color:#e8fff2}
+.hc-site .ai-status.alert-pulse i{animation:hc-demo-badge 1s ease-in-out infinite}
+@keyframes hc-demo-bubble{
+  from{opacity:0;transform:translateY(10px) scale(.96)}
+  to{opacity:1;transform:translateY(0) scale(1)}
+}
+@keyframes hc-demo-toast{
+  from{opacity:0;transform:translateY(16px)}
+  to{opacity:1;transform:translateY(0)}
+}
+@keyframes hc-demo-badge{
+  0%,100%{transform:scale(1);box-shadow:0 0 0 0 #f58db855}
+  50%{transform:scale(1.12);box-shadow:0 0 0 6px #f58db800}
+}
 .hc-site .translation-toggle{display:flex;align-items:center;color:var(--pink-light);font-size:10px;gap:5px;text-align:left;padding:4px 0}
 .hc-site .translation-toggle svg{width:15px;height:15px}
 .hc-site .translated{font-size:10px;background:#251a24;border-radius:8px;padding:8px 10px;color:#f6e2ec}

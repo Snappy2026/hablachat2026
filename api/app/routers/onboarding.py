@@ -145,7 +145,7 @@ def get_onboarding_status(db: DBSession = Depends(get_db)):
 
 @router.get("/weekly-charge")
 def get_weekly_charge(db: DBSession = Depends(get_db)):
-    """Get the admin-configured subscription charges (Independent Weekly/Monthly & Agency 2-5 Girls)."""
+    """Get the admin-configured subscription charges (Independent Weekly/Monthly & Agency per model)."""
     def _num(key: str, default: float) -> float:
         try:
             v = float(get_setting(db, key, str(default)))
@@ -153,9 +153,19 @@ def get_weekly_charge(db: DBSession = Depends(get_db)):
         except Exception:
             return default
 
+    # Migrate old flat agency package (£390) to £100 / month each model
+    agency_raw = (get_setting(db, "agency_monthly", "100.00") or "").strip()
+    if agency_raw in ("390", "390.0", "390.00"):
+        setting = db.query(BotSetting).filter(BotSetting.key == "agency_monthly").first()
+        if setting:
+            setting.value = "100.00"
+        else:
+            db.add(BotSetting(key="agency_monthly", value="100.00"))
+        db.commit()
+
     ind_weekly = _num("weekly_charge", 45.00)
     ind_monthly = _num("independent_monthly", 130.00)
-    agency_monthly = _num("agency_monthly", 390.00)
+    agency_monthly = _num("agency_monthly", 100.00)
     return {
         "weekly_charge": ind_weekly,
         "independent_weekly": ind_weekly,
@@ -168,7 +178,7 @@ def get_weekly_charge(db: DBSession = Depends(get_db)):
 
 @router.post("/weekly-charge", dependencies=[Depends(require_master_admin)])
 def update_weekly_charge(payload: dict, db: DBSession = Depends(get_db)):
-    """Master Admin: Set Independent (weekly/monthly) & Agency (2-5 girls monthly) subscription prices."""
+    """Master Admin: Set Independent (weekly/monthly) & Agency (£/month each model) subscription prices."""
     mapping = {
         "weekly_charge": payload.get("independent_weekly", payload.get("weekly_charge")),
         "independent_monthly": payload.get("independent_monthly"),

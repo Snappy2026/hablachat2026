@@ -56,7 +56,7 @@ export default function SettingsPage({ onOpenChats = () => {} }) {
   const [editingProfileId, setEditingProfileId] = useState('');
   const [indWeeklyPrice, setIndWeeklyPrice] = useState('45.00');
   const [indMonthlyPrice, setIndMonthlyPrice] = useState('130.00');
-  const [agencyMonthlyPrice, setAgencyMonthlyPrice] = useState('390.00');
+  const [agencyMonthlyPrice, setAgencyMonthlyPrice] = useState('100.00');
   const [priceSavedMsg, setPriceSavedMsg] = useState(false);
   const [trialUrl, setTrialUrl] = useState('');
   const [trialCopied, setTrialCopied] = useState(false);
@@ -73,7 +73,7 @@ export default function SettingsPage({ onOpenChats = () => {} }) {
       .then((d) => {
         setIndWeeklyPrice(String(d.independent_weekly ?? d.weekly_charge ?? '45.00'));
         setIndMonthlyPrice(String(d.independent_monthly ?? '130.00'));
-        setAgencyMonthlyPrice(String(d.agency_monthly ?? '390.00'));
+        setAgencyMonthlyPrice(String(d.agency_monthly ?? '100.00'));
       })
       .catch(() => {});
   }, []);
@@ -489,7 +489,7 @@ export default function SettingsPage({ onOpenChats = () => {} }) {
                 </span>
               </label>
               <label className="block">
-                <span className="block text-[10px] text-[#bfb0b9] mb-0.5">Agency monthly</span>
+                <span className="block text-[10px] text-[#bfb0b9] mb-0.5">Agency monthly (per model)</span>
                 <span className="relative block w-24">
                   <span className="absolute left-2 top-1.5 text-[11px] text-[#bfb0b9] font-bold">£</span>
                   <input
@@ -510,7 +510,7 @@ export default function SettingsPage({ onOpenChats = () => {} }) {
                       weekly_charge: parseFloat(indWeeklyPrice || '45.00'),
                       independent_weekly: parseFloat(indWeeklyPrice || '45.00'),
                       independent_monthly: parseFloat(indMonthlyPrice || '130.00'),
-                      agency_monthly: parseFloat(agencyMonthlyPrice || '390.00'),
+                      agency_monthly: parseFloat(agencyMonthlyPrice || '100.00'),
                     });
                     setPriceSavedMsg(true);
                     setTimeout(() => setPriceSavedMsg(false), 4000);
@@ -526,7 +526,7 @@ export default function SettingsPage({ onOpenChats = () => {} }) {
 
             {priceSavedMsg && (
               <p className="text-[11px] text-emerald-300 font-semibold">
-                ✅ Saved — Independent: £{indWeeklyPrice}/wk · £{indMonthlyPrice}/mo | Agency 2–5: £{agencyMonthlyPrice}/mo
+                ✅ Saved — Independent: £{indWeeklyPrice}/wk · £{indMonthlyPrice}/mo | Agency: £{agencyMonthlyPrice}/mo each model
               </p>
             )}
           </div>

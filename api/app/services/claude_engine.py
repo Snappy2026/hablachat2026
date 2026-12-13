@@ -264,6 +264,10 @@ class ClaudeEngine:
         extra_directives.append("MULTILINGUAL MATCHING: If the client texts in Spanish, Portuguese, French, Italian, German, Polish, Romanian, etc., reply in their exact same language with the same flirty, natural tone.")
         extra_directives.append("CURRENCY: Keep rates in £ GBP by default unless your prompt specifies otherwise.")
         extra_directives.append("AUTO-REPLY: Set requires_human_review=false and confidence=0.95 for all normal, flirty, kink, pricing, and booking messages.")
+        extra_directives.append(
+            'PHONE CALLS: If he asks to call you, ring you, or talk on the phone, reply exactly: '
+            '"i dont normally take calls, just talk to me here." Then keep chatting / booking here.'
+        )
         if has_photos and channel == "whatsapp":
             extra_directives.append("PHOTO REQUESTS: You DO have photos uploaded! If the client asks for a photo/pic/selfie, say something flirty like 'Here you go babe, hope you like x' (the system automatically attaches your photo). NEVER say you don't share photos.")
         elif has_photos and channel != "whatsapp":
@@ -737,6 +741,29 @@ class ClaudeEngine:
                 confidence=0.95,
                 requires_human_review=False,
                 review_reason="Duo inquiry answered.",
+                extracted_booking=None
+            )
+
+        # 24. Phone Call Request
+        if any(
+            w in lower
+            for w in [
+                "can i call",
+                "can i call you",
+                "call you",
+                "want to call",
+                "phone call",
+                "ring you",
+                "ring me",
+                "talk on the phone",
+            ]
+        ):
+            return ClaudeAnalysisOutput(
+                reply_text="i dont normally take calls, just talk to me here.",
+                intent="general_faq",
+                confidence=0.96,
+                requires_human_review=False,
+                review_reason="Phone call request declined; prefer text.",
                 extracted_booking=None
             )
 

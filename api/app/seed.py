@@ -21,8 +21,25 @@ def seed_demo_data():
         if availability:
             availability.preferred_reply = "I'm available babe — how long until you get to [postcode]?"
 
+        phone_call = db.query(ReplyPattern).filter(ReplyPattern.category == "Phone Call Request").first()
+        phone_call_keywords = "can i call, can i call you, call you, want to call, phone call, ring you, ring me, talk on the phone"
+        phone_call_reply = "i dont normally take calls, just talk to me here."
+        if phone_call:
+            phone_call.keywords = phone_call_keywords
+            phone_call.preferred_reply = phone_call_reply
+            phone_call.auto_send = True
+            phone_call.confidence_score = 0.96
+        else:
+            db.add(ReplyPattern(
+                category="Phone Call Request",
+                keywords=phone_call_keywords,
+                preferred_reply=phone_call_reply,
+                auto_send=True,
+                confidence_score=0.96,
+            ))
+
         # Initialize Default Reply Library Patterns
-        if db.query(ReplyPattern).count() < 22:
+        if db.query(ReplyPattern).count() < 23:
             # Delete existing incomplete patterns to re-seed cleanly
             db.query(ReplyPattern).delete()
             db.add_all([
@@ -179,7 +196,14 @@ def seed_demo_data():
                     preferred_reply="Babe here my services and prices,\n15min - £50, 30min £80, 1hr £130\n\nMy services:\nDifferent positions.\n•Best BJ.\n•Erotic tantric massage.\n•Kissing Foreplay.\n•Erotic show.\n•Hand job.\n•Striptease.\n•Boobjob.\n\nLet me know how long you would like and what time pls",
                     auto_send=True,
                     confidence_score=0.96
-                )
+                ),
+                ReplyPattern(
+                    category="Phone Call Request",
+                    keywords=phone_call_keywords,
+                    preferred_reply=phone_call_reply,
+                    auto_send=True,
+                    confidence_score=0.96
+                ),
             ])
             db.commit()
 

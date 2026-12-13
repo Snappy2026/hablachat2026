@@ -40,7 +40,7 @@ export default function OnboardingFlow({ onComplete, onBack }) {
   const [pricing, setPricing] = useState({
     independent_weekly: 45.00,
     independent_monthly: 130.00,
-    agency_monthly: 390.00,
+    agency_monthly: 100.00,
   });
 
   // Step 2 — Payment
@@ -53,7 +53,7 @@ export default function OnboardingFlow({ onComplete, onBack }) {
           setPricing({
             independent_weekly: Number(d.independent_weekly ?? d.weekly_charge ?? 45.00),
             independent_monthly: Number(d.independent_monthly ?? 130.00),
-            agency_monthly: Number(d.agency_monthly ?? 390.00),
+            agency_monthly: Number(d.agency_monthly ?? 100.00),
           });
         }
       })
@@ -79,11 +79,11 @@ export default function OnboardingFlow({ onComplete, onBack }) {
     },
     {
       id: 'agency_monthly',
-      group: 'Agency (2–5 Girls)',
+      group: 'Agency',
       label: 'Monthly Agency',
       price: pricing.agency_monthly,
-      period: '/ month',
-      desc: 'Up to 5 profiles · Full agency control',
+      period: '/ month each model',
+      desc: '£100 / month each model · Full agency control',
     },
   ];
 
