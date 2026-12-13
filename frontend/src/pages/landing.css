@@ -189,11 +189,12 @@
 .hc-site .footer-links{display:flex;align-items:center;gap:16px;flex-wrap:wrap}
 .hc-site .footer-links button, .hc-site .footer-links a{font-size:11px;color:#dbbfce;padding:3px 0}
 .hc-site .footer-links button:hover, .hc-site .footer-links a:hover{color:var(--pink)}
-.hc-site dialog{color:var(--ink);background:#251520;border:1px solid #955977;border-radius:22px;padding:0;max-width:min(480px,calc(100vw - 30px));box-shadow:0 20px 80px #000b}
+.hc-site dialog{color:var(--ink);background:#251520;border:1px solid #955977;border-radius:22px;padding:0;max-width:min(560px,calc(100vw - 30px));max-height:min(82vh,720px);box-shadow:0 20px 80px #000b}
 .hc-site dialog::backdrop{background:#10090dd1;backdrop-filter:blur(4px)}
-.hc-site .modal-content{padding:34px;position:relative}
+.hc-site .modal-content{padding:34px;position:relative;max-height:min(82vh,720px);overflow:auto}
 .hc-site .modal-content h2{font-size:32px;margin:10px 0 14px}
-.hc-site .modal-content p{font-size:14px;line-height:1.7;margin-bottom:24px}
+.hc-site .modal-content p{font-size:14px;line-height:1.7;margin:0 0 14px}
+.hc-site .modal-content p:last-child{margin-bottom:0}
 .hc-site .modal-close{position:absolute;font-size:27px;right:15px;top:9px;color:var(--pink-light)}
 @media(max-width:1200px){
  .hc-site .container{width:calc(100% - 70px)}

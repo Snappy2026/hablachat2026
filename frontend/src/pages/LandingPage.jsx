@@ -185,8 +185,20 @@ const COPY = {
     endCTA: 'Get your time back',
     privacy: 'Privacy',
     terms: 'Terms',
-    privacyBody: 'HablaChat keeps your account, your line, and the messages it handles so the assistant can reply for you.',
-    termsBody: 'You stay in control of your replies, your number, and your bookings.',
+    privacyBody: [
+      'HablaChat stores your account, your messaging line, the messages the assistant handles, booking details, and client-check results. We keep them so the assistant can reply, you can read the conversation, and bookings can be recorded.',
+      'We use that information to run your account and to send and receive WhatsApp and SMS. We do not sell your messages or your clients’ numbers.',
+      'A personal number you give us for notifications is kept separate from the messaging inbox.',
+      'You can ask us to close the account and delete the stored messages by emailing the address in the footer. We keep a record only where the law requires it.',
+    ],
+    termsBody: [
+      'By using HablaChat you agree to these terms. If you do not agree, do not use the site or the assistant.',
+      'You must be 18, or the age of majority where you are. You confirm that using an adult booking service is legal where you access it, and that you will not let a minor use your account, your line, or the messages.',
+      'You stay in control of your replies, your number, and your bookings. You can pause the assistant and answer yourself. You are responsible for the information you give it and for what is sent from your line.',
+      'Use HablaChat only for lawful bookings between adults. Do not use it where anyone under 18 is involved, or for trafficking, exploitation, fraud, or harassment. The details you give us must be true.',
+      'We may update these terms. The version on this page is the one that applies, and continuing to use HablaChat after a change means you accept it. The service can be interrupted for maintenance or where the law requires it.',
+      'HablaChat is a booking assistant. It does not replace your own judgement about a client.',
+    ],
     backTop: 'Back to top ↑',
     clientChecks: 'Client Verifications',
     legalLine: 'This platform is a booking system only and conforms to the relevant laws.',
@@ -315,8 +327,20 @@ const COPY = {
     endCTA: 'Recupera tu tiempo',
     privacy: 'Privacidad',
     terms: 'Términos',
-    privacyBody: 'HablaChat guarda tu cuenta, tu línea y los mensajes que gestiona para que el asistente responda por ti.',
-    termsBody: 'Tú sigues al mando de tus respuestas, tu número y tus reservas.',
+    privacyBody: [
+      'HablaChat guarda tu cuenta, tu línea de mensajes, los mensajes que gestiona el asistente, los datos de las reservas y el resultado de la verificación de clientes. Los guardamos para que el asistente pueda responder, tú puedas leer la conversación y quede constancia de las reservas.',
+      'Usamos esa información para operar tu cuenta y para enviar y recibir WhatsApp y SMS. No vendemos tus mensajes ni los números de tus clientes.',
+      'Si nos das un número personal para avisos, lo separamos de la bandeja de mensajes.',
+      'Puedes pedirnos que cerremos la cuenta y borremos los mensajes guardados escribiendo al correo del pie de página. Conservamos un registro solo cuando la ley lo exige.',
+    ],
+    termsBody: [
+      'Al usar HablaChat aceptas estos términos. Si no estás de acuerdo, no uses el sitio ni el asistente.',
+      'Debes tener 18 años o la mayoría de edad donde te encuentres. Confirmas que usar un servicio de reservas para adultos es legal desde donde accedes, y que no dejarás que un menor use tu cuenta, tu línea o los mensajes.',
+      'Tú sigues al mando de tus respuestas, tu número y tus reservas. Puedes pausar el asistente y contestar tú. Eres responsable de la información que le das y de lo que se envía desde tu línea.',
+      'Usa HablaChat solo para reservas legales entre adultos. No lo uses si interviene alguien menor de 18 años, ni para trata, explotación, fraude o acoso. Los datos que nos das deben ser verdaderos.',
+      'Podemos actualizar estos términos. La versión de esta página es la que se aplica, y si sigues usando HablaChat después de un cambio, la aceptas. El servicio puede interrumpirse por mantenimiento o cuando la ley lo exija.',
+      'HablaChat es un asistente de reservas. No sustituye tu propio criterio sobre un cliente.',
+    ],
     backTop: 'Volver arriba ↑',
     clientChecks: 'Client Verifications',
     legalLine: 'Esta plataforma es solo un sistema de reservas y cumple las leyes aplicables.',
@@ -445,8 +469,20 @@ const COPY = {
     endCTA: 'Recupere seu tempo',
     privacy: 'Privacidade',
     terms: 'Termos',
-    privacyBody: 'O HablaChat guarda sua conta, sua linha e as mensagens que gerencia para a assistente responder por você.',
-    termsBody: 'Você continua no controle das suas respostas, do seu número e das suas reservas.',
+    privacyBody: [
+      'O HablaChat guarda sua conta, sua linha de mensagens, as mensagens que a assistente gerencia, os dados das reservas e o resultado da verificação de clientes. Guardamos isso para a assistente responder, para você ler a conversa e para as reservas ficarem registradas.',
+      'Usamos essas informações para operar sua conta e para enviar e receber WhatsApp e SMS. Não vendemos suas mensagens nem os números dos seus clientes.',
+      'Se você nos passar um número pessoal para avisos, ele fica separado da caixa de mensagens.',
+      'Você pode pedir o encerramento da conta e a exclusão das mensagens guardadas pelo e-mail do rodapé. Mantemos um registro apenas quando a lei exige.',
+    ],
+    termsBody: [
+      'Ao usar o HablaChat você aceita estes termos. Se não concordar, não use o site nem a assistente.',
+      'Você precisa ter 18 anos ou a maioridade do lugar onde está. Você confirma que usar um serviço de reservas para adultos é legal de onde acessa, e que não vai deixar um menor usar sua conta, sua linha ou as mensagens.',
+      'Você continua no controle das suas respostas, do seu número e das suas reservas. Pode pausar a assistente e responder você mesmo. Você é responsável pelas informações que passa e pelo que é enviado da sua linha.',
+      'Use o HablaChat só para reservas legais entre adultos. Não use se envolver alguém menor de 18 anos, nem para tráfico, exploração, fraude ou assédio. Os dados que você nos passa precisam ser verdadeiros.',
+      'Podemos atualizar estes termos. A versão nesta página é a que vale, e continuar usando o HablaChat depois de uma mudança significa que você aceita. O serviço pode ser interrompido para manutenção ou quando a lei exigir.',
+      'O HablaChat é um assistente de reservas. Ele não substitui o seu próprio julgamento sobre um cliente.',
+    ],
     backTop: 'Voltar ao topo ↑',
     clientChecks: 'Client Verifications',
     legalLine: 'Esta plataforma é apenas um sistema de reservas e está em conformidade com as leis aplicáveis.',
@@ -938,7 +974,9 @@ export default function LandingPage({ onGetStarted, onOpenAdmin = () => {} }) {
           <button className="modal-close" type="button" aria-label={c.close} onClick={() => setNotice(null)}>×</button>
           <span className="kicker">HablaChat</span>
           <h2>{notice === 'terms' ? c.terms : c.privacy}</h2>
-          <p>{notice === 'terms' ? c.termsBody : c.privacyBody}</p>
+          {(notice === 'terms' ? c.termsBody : c.privacyBody).map((paragraph) => (
+            <p key={paragraph}>{paragraph}</p>
+          ))}
         </div>
       </dialog>
     </div>
