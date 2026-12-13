@@ -15,15 +15,32 @@ export default function MessagesPage({ focusSessionId = null, onFocusHandled, fi
   const [sendingQuick, setSendingQuick] = useState(false);
   const selectedIdRef = useRef(null);
   const threadRef = useRef(null);
+  const stickToBottomRef = useRef(true);
+  const openedSessionRef = useRef(null);
 
   useEffect(() => {
     selectedIdRef.current = selectedSession?.id ?? null;
   }, [selectedSession?.id]);
 
+  const nearBottom = (el) => {
+    if (!el) return true;
+    return el.scrollHeight - el.scrollTop - el.clientHeight < 96;
+  };
+
   useEffect(() => {
     const el = threadRef.current;
-    if (el) el.scrollTop = el.scrollHeight;
-  }, [messages]);
+    if (!el) return;
+    const opened = selectedSession?.id;
+    if (opened && opened !== openedSessionRef.current) {
+      openedSessionRef.current = opened;
+      stickToBottomRef.current = true;
+      el.scrollTop = el.scrollHeight;
+      return;
+    }
+    if (stickToBottomRef.current) {
+      el.scrollTop = el.scrollHeight;
+    }
+  }, [messages, selectedSession?.id]);
 
   const fetchSessions = useCallback(async () => {
     try {
@@ -39,13 +56,24 @@ export default function MessagesPage({ focusSessionId = null, onFocusHandled, fi
     }
   }, [filterClientId]);
 
+  const sameThread = (a, b) => {
+    if (!Array.isArray(a) || !Array.isArray(b) || a.length !== b.length) return false;
+    if (a.length === 0) return true;
+    return a[0]?.id === b[0]?.id && a[a.length - 1]?.id === b[b.length - 1]?.id && a[a.length - 1]?.content === b[b.length - 1]?.content;
+  };
+
   const refreshOpenChat = useCallback(async (sessionId) => {
     const [msgs, actions] = await Promise.all([
       getSessionMessages(sessionId),
       getStreetActions(sessionId),
     ]);
-    setMessages(msgs);
-    setStreetActions(actions);
+    setMessages((prev) => (sameThread(prev, msgs) ? prev : msgs));
+    setStreetActions((prev) => {
+      const nextShow = Boolean(actions?.show);
+      const prevShow = Boolean(prev?.show);
+      if (prevShow === nextShow && (prev?.door_message || '') === (actions?.door_message || '')) return prev;
+      return actions;
+    });
   }, []);
 
   useEffect(() => {
@@ -155,6 +183,7 @@ export default function MessagesPage({ focusSessionId = null, onFocusHandled, fi
 
     const content = replyContent;
     setReplyContent('');
+    stickToBottomRef.current = true;
 
     try {
       await sendManualReply(selectedSession.id, content);
@@ -172,6 +201,7 @@ export default function MessagesPage({ focusSessionId = null, onFocusHandled, fi
 
   const handleQuickReply = async (content) => {
     if (!selectedSession || sendingQuick) return;
+    stickToBottomRef.current = true;
     setSendingQuick(true);
     try {
       await sendManualReply(selectedSession.id, content);
@@ -217,7 +247,13 @@ export default function MessagesPage({ focusSessionId = null, onFocusHandled, fi
         </div>
 
         {/* Message Timeline */}
-        <div ref={threadRef} className="flex-1 overflow-y-auto space-y-3 p-2 no-scrollbar">
+        <div
+          ref={threadRef}
+          onScroll={() => {
+            stickToBottomRef.current = nearBottom(threadRef.current);
+          }}
+          className="flex-1 overflow-y-auto space-y-3 p-2 no-scrollbar"
+        >
           {loading ? (
             <div className="text-center text-xs text-slate-400 py-8">{t('common.loading')}</div>
           ) : (
