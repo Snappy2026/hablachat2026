@@ -5,7 +5,7 @@ class WebSocketClient {
     this.reconnectTimer = null;
     this.isConnected = false;
     this.reconnectAttempts = 0;
-    this.maxReconnectAttempts = 3;
+    this.maxReconnectAttempts = 40;
   }
 
   connect() {
@@ -54,9 +54,10 @@ class WebSocketClient {
     if (this.reconnectAttempts >= this.maxReconnectAttempts) return;
     this.reconnectAttempts += 1;
     if (this.reconnectTimer) clearTimeout(this.reconnectTimer);
+    const delay = Math.min(30000, 2000 * this.reconnectAttempts);
     this.reconnectTimer = setTimeout(() => {
       this.connect();
-    }, 5000);
+    }, delay);
   }
 
   subscribe(callback) {

@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { MessageCircle, Send, User, Sparkles, UserCheck, ArrowLeft } from 'lucide-react';
 import { getSessions, getSessionMessages, getStreetActions, sendManualReply } from '../services/api';
 import { wsService } from '../services/websocket';
@@ -13,11 +13,45 @@ export default function MessagesPage({ focusSessionId = null, onFocusHandled, fi
   const [loading, setLoading] = useState(false);
   const [streetActions, setStreetActions] = useState(null);
   const [sendingQuick, setSendingQuick] = useState(false);
+  const selectedIdRef = useRef(null);
+  const threadRef = useRef(null);
+
+  useEffect(() => {
+    selectedIdRef.current = selectedSession?.id ?? null;
+  }, [selectedSession?.id]);
+
+  useEffect(() => {
+    const el = threadRef.current;
+    if (el) el.scrollTop = el.scrollHeight;
+  }, [messages]);
+
+  const fetchSessions = useCallback(async () => {
+    try {
+      const data = await getSessions(filterClientId);
+      setSessions(data);
+      const openId = selectedIdRef.current;
+      if (openId) {
+        const fresh = data.find((row) => row.id === openId);
+        if (fresh) setSelectedSession((current) => (current && current.id === openId ? { ...current, ...fresh } : current));
+      }
+    } catch (err) {
+      console.error('Error fetching sessions:', err);
+    }
+  }, [filterClientId]);
+
+  const refreshOpenChat = useCallback(async (sessionId) => {
+    const [msgs, actions] = await Promise.all([
+      getSessionMessages(sessionId),
+      getStreetActions(sessionId),
+    ]);
+    setMessages(msgs);
+    setStreetActions(actions);
+  }, []);
 
   useEffect(() => {
     setSelectedSession(null);
     fetchSessions();
-  }, [filterClientId]);
+  }, [filterClientId, fetchSessions]);
 
   useEffect(() => {
     if (!focusSessionId) return undefined;
@@ -65,15 +99,6 @@ export default function MessagesPage({ focusSessionId = null, onFocusHandled, fi
     };
   }, [focusSessionId]);
 
-  const fetchSessions = async () => {
-    try {
-      const data = await getSessions(filterClientId);
-      setSessions(data);
-    } catch (err) {
-      console.error('Error fetching sessions:', err);
-    }
-  };
-
   const handleSelectSession = async (sess) => {
     setSelectedSession(sess);
     setStreetActions(null);
@@ -93,25 +118,36 @@ export default function MessagesPage({ focusSessionId = null, onFocusHandled, fi
   };
 
   useEffect(() => {
-    if (!selectedSession) return undefined;
-    const sessionId = selectedSession.id;
-    return wsService.subscribe((msg) => {
-      if (!msg?.data || msg.data.session_id !== sessionId) return;
-      if (msg.event === 'SAFETY_REPORT') {
-        const report = msg.data.safety_report || '';
-        setSelectedSession((current) => current && current.id === sessionId ? { ...current, safety_report: report } : current);
-        setSessions((rows) => rows.map((row) => row.id === sessionId ? { ...row, safety_report: report } : row));
-        return;
+    const loadLive = async () => {
+      if (document.hidden) return;
+      await fetchSessions();
+      const openId = selectedIdRef.current;
+      if (!openId) return;
+      try {
+        await refreshOpenChat(openId);
+      } catch (err) {
+        console.error('Error refreshing chat:', err);
       }
-      if (msg.event !== 'STREET_ARRIVAL' && msg.event !== 'MESSAGE_RECEIVED' && msg.event !== 'MESSAGE_SENT') return;
-      Promise.all([getSessionMessages(sessionId), getStreetActions(sessionId)])
-        .then(([msgs, actions]) => {
-          setMessages(msgs);
-          setStreetActions(actions);
-        })
-        .catch((err) => console.error('Error refreshing street chat:', err));
+    };
+
+    const interval = setInterval(loadLive, 2500);
+    const onVisibility = () => {
+      if (!document.hidden) loadLive();
+    };
+    document.addEventListener('visibilitychange', onVisibility);
+
+    const unsubscribe = wsService.subscribe((msg) => {
+      if (msg.event === 'MESSAGE_RECEIVED' || msg.event === 'MESSAGE_SENT' || msg.event === 'STREET_ARRIVAL' || msg.event === 'SAFETY_REPORT') {
+        loadLive();
+      }
     });
-  }, [selectedSession]);
+
+    return () => {
+      clearInterval(interval);
+      document.removeEventListener('visibilitychange', onVisibility);
+      if (typeof unsubscribe === 'function') unsubscribe();
+    };
+  }, [fetchSessions, refreshOpenChat]);
 
   const handleSendManualReply = async (e) => {
     e.preventDefault();
@@ -181,7 +217,7 @@ export default function MessagesPage({ focusSessionId = null, onFocusHandled, fi
         </div>
 
         {/* Message Timeline */}
-        <div className="flex-1 overflow-y-auto space-y-3 p-2 no-scrollbar">
+        <div ref={threadRef} className="flex-1 overflow-y-auto space-y-3 p-2 no-scrollbar">
           {loading ? (
             <div className="text-center text-xs text-slate-400 py-8">{t('common.loading')}</div>
           ) : (
