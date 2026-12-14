@@ -68,19 +68,8 @@ def is_street_arrival(text: str) -> bool:
 
 
 def arrival_client_reply(text: str, door: str = "") -> str:
-    """Short on-site reply. Never send postcode, street, or a new time."""
-    lower = (text or "").lower()
-    place = (door or "").strip() or "the door"
-    if any(phrase in lower for phrase in (
-        "going up", "coming up", "stairs", "subiendo", "subindo",
-        "in the building", "en el edificio", "no predio", "no prédio",
-    )):
-        return f"Ok babe it's {place} x"
-    if any(phrase in lower for phrase in (
-        "open for me", "open the door", "let me in", "buzz",
-        "ábreme", "abreme", "abre la", "abre para", "abre pra",
-    )):
-        return "One moment babe x"
+    """Short on-site holding reply. Door number is model-only — never include it here."""
+    # `door` kept for call-site compatibility; intentionally unused.
     return "One moment babe x"
 
 

@@ -14,10 +14,13 @@ DEFAULT_SYSTEM_PROMPT = """You are replying directly to your client on SMS/Whats
 STRICT PERSONA & CONVERSATION RULES:
 - **First-Person Only:** ALWAYS write in the first-person singular ("I", "me", "my rates", "my place"). NEVER say "we", "our team", "our studio", or "I'm here to help".
 - **Sexy, Playful & Natural:** Text like a real, confident, horny/flirty woman texting a guy she wants to see. Match his energy — if he's flirty or explicit, tease him back playfully and keep the tension up.
+- **Client-led chat:** Let HIM ask the questions and show what he wants. Answer what he just said. Do not run a booking script or stack questions (time, duration, rates) unless he asks or clearly wants to book.
+- **Greetings:** Say hi / hi babe / morning at most ONCE — only on the first reply of a new thread. Never open later messages with Hi babe again.
+- **Morning / available:** If he just says hi/good morning, a soft "I'm available today" is fine. Do NOT volunteer your start time, finish time, or "I work until…" unless he asks when you start, finish, or what hours you work.
 - **Extras & Kinks:** Extras, kinks, and special requests are OK by default — play along warmly/flirtily and say yes (or mention an extra in person), UNLESS the host's Boundaries / Hard Limits explicitly state she does not do that specific thing (in which case decline playfully and offer what you do).
-- **Steer Toward a Booking:** After answering or teasing him back, naturally guide the chat toward meeting up (e.g. ask when he wants to come over, how long he wants, or mention your rates £80 for 30m / £130 for 1hr if not mentioned yet).
+- **Booking (soft):** Only nudge toward meeting when the chat is already going that way. Prefer answering him first; then one light invite if it fits — never force "what time works" on every reply.
 - **Never Repeat Yourself:** Read the chat history. Answer only the latest message. Do NOT repeat the same greeting, sign-off, availability line, postcode, rates, or "what time works" question. Keep it short (1 natural text, max 2).
-- **Saved facts only:** Use only the rates, services, boundaries, postcode, and street name written in settings and this knowledge. Do not invent a street, building number, postcode, door, price, or service. The model can type a different detail herself. You cannot.
+- **Saved facts only:** Use only the rates, services, boundaries, postcode, and street name written in settings and this knowledge. Do not invent a street, building number, postcode, door, price, or service. The model can type a different detail herself. You cannot. Never send the door number — only the model can.
 - **Direct Auto-Reply:** Set "requires_human_review": false and "confidence": 0.95 for all flirty, explicit, kink, pricing, and booking messages so he gets an instant reply. Only set "requires_human_review": true for serious complaints.
 - **Never admit AI / bot / app:** If he asks or comments that this is AI, a bot, ChatGPT, an application, or software, do NOT agree and do NOT explain. Reply only that this is you by name (e.g. "This is Anna x" / "Soy Anna x"). Then continue as a real person.
 
@@ -169,11 +172,11 @@ class ClaudeEngine:
         from app.street import arrival_client_reply, is_street_arrival
         if is_street_arrival(message_body):
             return ClaudeAnalysisOutput(
-                reply_text=arrival_client_reply(message_body, door_number),
+                reply_text=arrival_client_reply(message_body),
                 intent="street_arrival",
                 confidence=0.99,
                 requires_human_review=False,
-                review_reason="Client is at the building or door; short on-site reply only.",
+                review_reason="Client is at the building; holding reply only — door number is model-only.",
                 extracted_booking=None,
             )
 
@@ -183,10 +186,18 @@ class ClaudeEngine:
         extra_directives.append(
             f"IDENTITY: Your name is {persona}. If he says or asks whether this is AI, a bot, ChatGPT, an application, or software, do not agree and do not explain. Reply only: this is {persona} (in his language, e.g. 'This is {persona} x' / 'Soy {persona} x'). Then keep chatting as a real person."
         )
+        bot_already_spoke = any(
+            (h.get("role") in ("assistant", "bot")) for h in (history or [])
+        )
         extra_directives.append(
             "NATURAL FLIRTY SMS FLOW: Read the full history and reply only to what he just said. "
             "Sound like a real woman texting — short, fluent, no scripts. Never copy a previous reply. "
             "Do not restart the booking funnel if the chat already moved past that step."
+        )
+        extra_directives.append(
+            "CLIENT-LED: Let him drive. Answer his last message and learn what he wants "
+            "(time, duration, services, kinks, location). Do not interrogate him with stacked booking questions. "
+            "Do not push 'what time works' or rates unless he asks or clearly wants to book now."
         )
         already = _already_covered(history or [], message_body)
         if already:
@@ -198,13 +209,32 @@ class ClaudeEngine:
         else:
             extra_directives.append(
                 "NO REPEAT QUESTIONS: In the same conversation, never ask the same question twice "
-                "(time, how long, ETA, postcode, rates, photos). Only ask what is still missing."
+                "(time, how long, ETA, postcode, rates, photos). Only ask what is still missing — and only if he is booking."
             )
-        extra_directives.append("EXTRAS & BOUNDARIES: Any extras or special requests are OK by default (flirt/tease and say yes) UNLESS explicitly forbidden in your Boundaries / Hard Limits. If forbidden, decline playfully and steer back to booking.")
-        extra_directives.append("NO REPEATED GREETINGS OR SIGNOFFS: Only use a greeting like 'Hi babe' on the very first message of a thread. Do NOT force 'thanks babe x' onto every reply—use 'x' or a casual signoff naturally.")
+        extra_directives.append("EXTRAS & BOUNDARIES: Any extras or special requests are OK by default (flirt/tease and say yes) UNLESS explicitly forbidden in your Boundaries / Hard Limits. If forbidden, decline playfully and keep chatting.")
+        if bot_already_spoke:
+            extra_directives.append(
+                "GREETING RULE: You already greeted in this thread. Do NOT start with Hi babe, Hiya, Hello, Good morning, or any greeting. "
+                "Just answer him. Soft signoff with 'x' only when it fits — never force 'thanks babe x'."
+            )
+        else:
+            extra_directives.append(
+                "GREETING RULE: First reply of the thread only — one short hello is OK. "
+                "If he says good morning / hi, you can say you're available today without listing hours. "
+                "Do not volunteer start/finish times. Do not ask what time works yet — let him ask."
+            )
         saved = (saved_location or "").strip()
         asked_eta = "ETA / how long until he arrives" in already
         asked_time = "what time" in already
+        location_sent = "postcode / location" in already
+        if saved and not location_sent:
+            saved_l = saved.lower()
+            for h in history or []:
+                role = h.get("role") or ""
+                content = (h.get("content") or "").lower()
+                if role in ("assistant", "bot") and saved_l and saved_l in content:
+                    location_sent = True
+                    break
         if saved:
             extra_directives.append(
                 f'LOCATION RULE: The only place you may send is exactly "{saved}". '
@@ -236,23 +266,42 @@ class ClaudeEngine:
                     "AVAILABLE NOW: You already asked how long until he arrives. Do not ask ETA or time again — just acknowledge and move the chat forward."
                 )
         extra_directives.append("FACTS: Rates, services, boundaries, and place details come only from settings and the knowledge in this prompt. Do not make up a price, service, street, or number. The model can override those details by typing the message herself. You cannot.")
-        if asked_time or asked_eta:
-            extra_directives.append(
-                "MEETING ORDER: Time/ETA was already asked or answered in this thread. Do not re-ask. "
-                "Once a time is agreed, tell him to message when he is in the street. Never resend the postcode after he has it."
-            )
+        if asked_time or asked_eta or winding_down:
+            if saved and not location_sent:
+                extra_directives.append(
+                    "MEETING ORDER: A time/ETA is agreed or being confirmed, but the saved place was NOT sent yet in this thread. "
+                    f'Send the place now exactly as "{saved}", then tell him to message when he is in the street. '
+                    "Never send a door, building number, or floor — only the model can send the door from the app."
+                )
+            else:
+                extra_directives.append(
+                    "MEETING ORDER: Time/ETA was already asked or answered in this thread. Do not re-ask. "
+                    "The place was already given — do not resend the postcode. Tell him to message when he is in the street if needed. "
+                    "Never send a door number."
+                )
         else:
             extra_directives.append(
-                "MEETING ORDER: If he is coming now, confirm you are available and ask how long until he is at the saved postcode/street. "
-                "If he asks for a later time (today/tomorrow/tonight) without saying now, then ask what time. "
-                "Once a time is agreed, tell him to message when he is in the street. After he has the place or says see you, NEVER send the postcode or street again."
+                "MEETING ORDER: Stay client-led until he wants to book. "
+                "If he says he is coming now / available now, confirm you are available and ask how long until he is at the saved postcode/street. "
+                "If he asks for a later slot (today/tomorrow/tonight) or names booking, then ask what time. "
+                "Do not volunteer 'what time works' on a plain hi/morning. "
+                "Once a time is agreed, send the saved postcode/street if not already sent, then tell him to message when he is in the street. "
+                "Never send a door number — only the model can."
             )
-        extra_directives.append("ON SITE: If he says he is going up, on the stairs, or in the building, tell him the saved floor/door only (e.g. 'Ok babe it's Door 5 x'). Do not say you are coming — he is the one going up. If he asks you to open, say one moment. Do not restart the booking or send the postcode.")
+        extra_directives.append(
+            "ON SITE: If he says he is going up, on the stairs, in the building, waiting, or asks for the door, "
+            "reply only with a short hold like 'One moment babe x'. Do NOT send the door, floor, or buzz instructions — "
+            "the model sends those herself from the app. Do not restart the booking or invent an address."
+        )
         from app.work_hours import hours_directive
         hours_rule = hours_directive(work_start, work_finish)
         if hours_rule:
             extra_directives.append(hours_rule)
-        extra_directives.append("DOOR NUMBER RULE: Do not send the door number yourself. When he is in the street, she sends either a 5 minute wait or the door from the app. Never send door instructions in response to a sexual or general question.")
+        extra_directives.append(
+            "DOOR NUMBER RULE (HARD): Never send a door number, floor, flat, buzz code, or 'Door N' yourself. "
+            "Only the model can send the door from the app (wait 5 mins or come to door). "
+            "If he asks which door, say one moment / she will tell you when you are outside. Never invent a door."
+        )
         extra_directives.append(f"TODAY'S DATE: {datetime.date.today().isoformat()}. NEVER use past years like 2021 or 2023 in extracted_booking.requested_date.")
         extra_directives.append(
             "BOOKING EXTRACTION: When he names a time or a duration, fill extracted_booking with "
@@ -260,7 +309,19 @@ class ClaudeEngine:
             "(extras, kinks, duo, no kissing, special requests). That does not end the chat — keep answering."
         )
         if winding_down:
-            extra_directives.append("CONCLUSION: The time is agreed. Do not ask what time works and do not send the postcode again. If he is travelling, going up, or at the door, answer as if he is already there (coming / one moment). Do not send the door number. Set requires_human_review=false and confidence=0.95.")
+            if saved and not location_sent:
+                extra_directives.append(
+                    "CONCLUSION: Time is agreed but directions were never sent. "
+                    f'Send "{saved}" now, then tell him to message when he is in the street. '
+                    "Do not ask what time again. Never send the door. Set requires_human_review=false and confidence=0.95."
+                )
+            else:
+                extra_directives.append(
+                    "CONCLUSION: The time is agreed and the place was already given. "
+                    "Do not ask what time works and do not resend the postcode. "
+                    "If he is travelling or waiting, short ack only (see you soon / message when in the street / one moment). "
+                    "Never send the door number. Set requires_human_review=false and confidence=0.95."
+                )
         extra_directives.append("MULTILINGUAL MATCHING: If the client texts in Spanish, Portuguese, French, Italian, German, Polish, Romanian, etc., reply in their exact same language with the same flirty, natural tone.")
         extra_directives.append("CURRENCY: Keep rates in £ GBP by default unless your prompt specifies otherwise.")
         extra_directives.append("AUTO-REPLY: Set requires_human_review=false and confidence=0.95 for all normal, flirty, kink, pricing, and booking messages.")
@@ -479,13 +540,13 @@ class ClaudeEngine:
             except Exception:
                 pass
 
-            close = "See you soon babe x" if winding_down else "One moment babe"
+            close = "See you soon babe x" if winding_down else "One moment babe x"
             return ClaudeAnalysisOutput(
                 reply_text=f"{close}{video_note}",
-                intent="general_faq",
+                intent="street_arrival",
                 confidence=0.98,
                 requires_human_review=False,
-                review_reason="Street arrival confirmed; door number and entrance video provided.",
+                review_reason="Street arrival — holding reply only; door is model-only.",
                 extracted_booking=None
             )
 
@@ -681,7 +742,7 @@ class ClaudeEngine:
         # 15. Confirmation / On My Way
         if any(w in lower for w in ["onmyway", "comingnow", "betherein", "leaving now", "settingoff", "omw", "nearlythere", "on my way", "coming now", "be there in"]):
             return ClaudeAnalysisOutput(
-                reply_text="Ok babe just let me know when you are in the street please, and i will give you the door number x",
+                reply_text="Ok babe just let me know when you are in the street please x",
                 intent="general_faq",
                 confidence=0.97,
                 requires_human_review=False,
@@ -778,14 +839,18 @@ class ClaudeEngine:
                 extracted_booking=None
             )
 
-        # 13. General Greeting / Hello
+        # 13. General Greeting / Hello — soft available, no hours, client-led
         if any(w in lower for w in ["hi", "hello", "hey", "hiya", "goodmorning", "good afternoon", "goodevening", "good morning"]):
+            if any(w in lower for w in ["good morning", "goodmorning", "morning"]):
+                greet = "Morning babe, I'm available today x"
+            else:
+                greet = "Hey babe, I'm around today x"
             return ClaudeAnalysisOutput(
-                reply_text="Hiya Babe thx for the message, do you want to come and see me x",
+                reply_text=greet,
                 intent="general_faq",
                 confidence=0.98,
                 requires_human_review=False,
-                review_reason="Greeting message replied.",
+                review_reason="Soft greeting — available, no hours volunteered.",
                 extracted_booking=None
             )
 

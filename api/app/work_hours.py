@@ -90,11 +90,13 @@ def hours_directive(work_start: str, work_finish: str) -> str:
     open_at = spoken(start)
     close_at = spoken(finish)
     return (
-        f"WORKING HOURS: She starts at {open_at} and finishes at {close_at}. "
+        f"WORKING HOURS (internal): She starts at {open_at} and finishes at {close_at}. "
         f"A new booking can start from {open_at} and must start before {close_at}. "
         f"If he names a time before {open_at} or at or after {close_at}, do not agree that time. "
         f"Offer the next day between {open_at} and {close_at}, and ask what time that day works. "
-        "Do not invent other hours. If he only asks when you work, answer with this window. "
+        "Do not invent other hours. "
+        "Do NOT volunteer start/finish times in normal chat or morning available messages. "
+        "Only state the window if he asks when you start, finish, open, close, or what hours you work. "
         "If he will not move off a time outside the window, say you will check and set requires_human_review true."
     )
 

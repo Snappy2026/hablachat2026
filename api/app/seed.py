@@ -21,6 +21,19 @@ def seed_demo_data():
         if availability:
             availability.preferred_reply = "I'm available babe — how long until you get to [postcode]?"
 
+        street = db.query(ReplyPattern).filter(ReplyPattern.category == "Street Arrival & Door Number").first()
+        if street:
+            street.preferred_reply = "One moment babe x"
+            street.auto_send = True
+
+        on_way = db.query(ReplyPattern).filter(ReplyPattern.category == "Confirmation / On My Way").first()
+        if on_way:
+            on_way.preferred_reply = "Ok babe just let me know when you are in the street please x"
+
+        greeting = db.query(ReplyPattern).filter(ReplyPattern.category == "General Greeting / Hello").first()
+        if greeting:
+            greeting.preferred_reply = "Hey babe, I'm around today x"
+
         phone_call = db.query(ReplyPattern).filter(ReplyPattern.category == "Phone Call Request").first()
         phone_call_keywords = "can i call, can i call you, call you, want to call, phone call, ring you, ring me, talk on the phone"
         phone_call_reply = "i dont normally take calls, just talk to me here."
@@ -46,7 +59,7 @@ def seed_demo_data():
                 ReplyPattern(
                     category="Street Arrival & Door Number",
                     keywords="im in the street, on the street, where now, im outside, i am outside, here now, im here, i am here, which door, door number, buzz, where do i go",
-                    preferred_reply="Hi babe, I'm door number 5! Just buzz when you get to the door\n\nthanks babe x",
+                    preferred_reply="One moment babe x",
                     auto_send=True,
                     confidence_score=0.98
                 ),
@@ -130,7 +143,7 @@ def seed_demo_data():
                 ReplyPattern(
                     category="General Greeting / Hello",
                     keywords="hi, hello, hey, hiya, goodmorning, good afternoon, goodevening",
-                    preferred_reply="Hiya Babe thx for the message, do you want to come and see me x",
+                    preferred_reply="Hey babe, I'm around today x",
                     auto_send=True,
                     confidence_score=0.98
                 ),
@@ -144,7 +157,7 @@ def seed_demo_data():
                 ReplyPattern(
                     category="Confirmation / On My Way",
                     keywords="onmyway, comingnow, betherein, leaving now, settingoff, omw, nearlythere",
-                    preferred_reply="Ok babe just let me know when you are in the street please, and i will give you the door number x",
+                    preferred_reply="Ok babe just let me know when you are in the street please x",
                     auto_send=True,
                     confidence_score=0.97
                 ),
