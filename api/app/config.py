@@ -34,6 +34,11 @@ class Settings(BaseSettings):
     EVOLUTION_API_URL: str = os.getenv("EVOLUTION_API_URL", "")
     EVOLUTION_API_KEY: str = os.getenv("EVOLUTION_API_KEY", "")
     EVOLUTION_INSTANCE: str = os.getenv("EVOLUTION_INSTANCE", "hablachat")
+
+    # ClientEye worker (Railway — always-on number checks)
+    CLIENTYE_WORKER_URL: str = os.getenv("CLIENTYE_WORKER_URL", "")
+    CLIENTYE_WORKER_KEY: str = os.getenv("CLIENTYE_WORKER_KEY", "")
+    CLIENTYE_UUID: str = os.getenv("CLIENTYE_UUID", "")
     STRIPE_PUBLISHABLE_KEY: str = os.getenv("STRIPE_PUBLISHABLE_KEY", "pk_live_51SzkD5FBujpvbBXm92Ip2lz7GSeYnQmE62kgp4VFICpKqGBYbHCNEqaBuymgUU1BJtzrfLNXxuom6e9ay2hj6upy00YHFvCIQi")
     STRIPE_SECRET_KEY: str = os.getenv("STRIPE_SECRET_KEY", "")
 

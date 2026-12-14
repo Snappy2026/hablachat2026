@@ -4,6 +4,19 @@ import { getSessions, getSessionMessages, getStreetActions, sendManualReply } fr
 import { wsService } from '../services/websocket';
 import { useLanguage } from '../context/LanguageContext';
 
+function formatDateTime(value) {
+  if (!value) return '';
+  const d = new Date(value);
+  if (Number.isNaN(d.getTime())) return '';
+  return d.toLocaleString([], {
+    day: '2-digit',
+    month: '2-digit',
+    year: 'numeric',
+    hour: '2-digit',
+    minute: '2-digit',
+  });
+}
+
 export default function MessagesPage({ focusSessionId = null, onFocusHandled, filterClientId = null, filterClientName = '', onClearFilter = () => {} }) {
   const { t } = useLanguage();
   const [sessions, setSessions] = useState([]);
@@ -288,7 +301,7 @@ export default function MessagesPage({ focusSessionId = null, onFocusHandled, fi
 
                     {/* Footer Status Tag */}
                     <div className="flex items-center justify-end gap-1 text-[9px] opacity-60 mt-1">
-                      <span>{new Date(m.timestamp).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</span>
+                      <span>{formatDateTime(m.timestamp)}</span>
                       {m.twilio_sid && <span className="font-mono">✓✓</span>}
                     </div>
                   </div>
@@ -397,8 +410,8 @@ export default function MessagesPage({ focusSessionId = null, onFocusHandled, fi
                 <span className="text-[10px] text-[#ed87a5] uppercase font-semibold bg-[#351e2b] px-2 py-0.5 rounded-full border border-[#a75b75]/40">
                   {sess.channel}
                 </span>
-                <p className="text-[10px] text-[#bfb0b9] mt-1">
-                  {new Date(sess.last_message_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+                <p className="text-[10px] text-[#bfb0b9] mt-1 whitespace-nowrap">
+                  {formatDateTime(sess.last_message_at)}
                 </p>
               </div>
             </button>

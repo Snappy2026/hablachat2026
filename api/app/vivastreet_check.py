@@ -1,10 +1,16 @@
-"""Look up a caller's number via Vivastreet ClientEye."""
+"""Look up a caller's number via Vivastreet ClientEye.
+
+Prefer the always-on Railway worker (CLIENTYE_WORKER_URL) so Playwright
+stays off Vercel. Local Playwright remains a fallback for UUID sign-in/dev.
+"""
 
 import json
 import os
 import re
 import threading
 from pathlib import Path
+
+import requests
 
 STATE_PATH = Path(__file__).resolve().parents[1] / "data" / "vivastreet_state.json"
 UUID_PATH = Path(__file__).resolve().parents[1] / "data" / "clienteye_uuid.txt"
@@ -16,6 +22,40 @@ UUID_ENV = "CLIENTYE_UUID"
 _lock = threading.Lock()
 _status = {"connected": False, "detail": "Not signed in", "warning": ""}
 WARNING_KEY = "clienteye_warning"
+
+
+def _worker_url() -> str:
+    return (os.getenv("CLIENTYE_WORKER_URL") or "").strip().rstrip("/")
+
+
+def _worker_key() -> str:
+    return (os.getenv("CLIENTYE_WORKER_KEY") or "").strip()
+
+
+def _worker_enabled() -> bool:
+    return bool(_worker_url())
+
+
+def _worker_headers() -> dict:
+    key = _worker_key()
+    return {"X-Api-Key": key, "Content-Type": "application/json"} if key else {"Content-Type": "application/json"}
+
+
+def _worker_get(path: str) -> dict:
+    res = requests.get(f"{_worker_url()}{path}", headers=_worker_headers(), timeout=20)
+    res.raise_for_status()
+    return res.json() if res.content else {}
+
+
+def _worker_post(path: str, payload: dict) -> dict:
+    res = requests.post(
+        f"{_worker_url()}{path}",
+        headers=_worker_headers(),
+        json=payload,
+        timeout=45,
+    )
+    res.raise_for_status()
+    return res.json() if res.content else {}
 
 
 _IGNORE_COOKIES = {
@@ -51,7 +91,14 @@ def _write_uuid(uuid: str) -> None:
 
 
 def session_saved() -> bool:
-    """True when ClientEye UUID is known, or a real Vivastreet login cookie exists."""
+    """True when ClientEye UUID is known, worker is connected, or local cookies exist."""
+    if _worker_enabled():
+        try:
+            data = _worker_get("/status")
+            if data.get("connected"):
+                return True
+        except Exception as exc:
+            print("clienteye worker status:", exc)
     if _saved_uuid():
         return True
     if not STATE_PATH.is_file() or STATE_PATH.stat().st_size < 40:
@@ -113,6 +160,19 @@ def _clear_warning() -> None:
 
 def status() -> dict:
     warning = _read_warning()
+    if _worker_enabled():
+        try:
+            data = _worker_get("/status")
+            data["warning"] = warning or (data.get("warning") or "")
+            data["detail"] = f"Worker: {data.get('detail') or 'ok'}"
+            return data
+        except Exception as exc:
+            print("clienteye worker status:", exc)
+            return {
+                "connected": False,
+                "detail": "ClientEye worker unreachable",
+                "warning": warning or f"Worker error: {exc}",
+            }
     with _lock:
         if _status["detail"].startswith("Waiting for you to sign in"):
             out = dict(_status)
@@ -283,12 +343,26 @@ def connect_session(timeout_s: int = 900) -> None:
 
 
 def start_connect() -> dict:
+    if _worker_enabled():
+        st = status()
+        if st.get("connected"):
+            return st
+        with _lock:
+            _status["connected"] = False
+            _status["detail"] = (
+                "Use Railway worker: set CLIENTYE_UUID there (or POST /uuid). "
+                "Interactive browser sign-in is local-only."
+            )
+        _set_warning(
+            "ClientEye worker has no UUID — set CLIENTYE_UUID on Railway or POST /uuid with X-Api-Key"
+        )
+        return status()
     try:
         import playwright  # noqa: F401
     except ImportError:
         with _lock:
             _status["connected"] = False
-            _status["detail"] = "Browser checker is not installed on this server"
+            _status["detail"] = "Browser checker is not installed on this server — deploy clienteye-worker on Railway"
         return status()
     with _lock:
         waiting = _status["detail"].startswith("Waiting for you to sign in")
@@ -312,6 +386,23 @@ def _connect_worker() -> None:
 
 def lookup_number(phone: str) -> str:
     """Query ClientEye for reports on a phone number. Returns a short note."""
+    if _worker_enabled():
+        try:
+            data = _worker_post("/lookup", {"phone": phone})
+            note = (data.get("note") or "").strip()
+            if note in ("Sign in again", "ClientEye lookup failed"):
+                _set_warning(
+                    "ClientEye worker needs UUID"
+                    if note == "Sign in again"
+                    else f"ClientEye lookup failed via worker"
+                )
+            elif note:
+                _clear_warning()
+            return note
+        except Exception as exc:
+            print("clienteye worker lookup:", exc)
+            _set_warning(f"ClientEye worker lookup failed: {exc}")
+            return "ClientEye lookup failed"
     number = _digits(phone)
     if len(number) < 10:
         return ""
