@@ -153,9 +153,9 @@ def get_weekly_charge(db: DBSession = Depends(get_db)):
         except Exception:
             return default
 
-    # Migrate old flat agency package (£390) to £100 / month each model
+    # Migrate old flat agency packages to £100 / month each model
     agency_raw = (get_setting(db, "agency_monthly", "100.00") or "").strip()
-    if agency_raw in ("390", "390.0", "390.00"):
+    if agency_raw in ("370", "370.0", "370.00", "390", "390.0", "390.00"):
         setting = db.query(BotSetting).filter(BotSetting.key == "agency_monthly").first()
         if setting:
             setting.value = "100.00"
