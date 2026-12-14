@@ -25,11 +25,27 @@ WARNING_KEY = "clienteye_warning"
 
 
 def _worker_url() -> str:
-    return (os.getenv("CLIENTYE_WORKER_URL") or "").strip().rstrip("/")
+    url = (os.getenv("CLIENTYE_WORKER_URL") or "").strip().rstrip("/")
+    if url:
+        return url
+    try:
+        from app.config import settings
+
+        return (getattr(settings, "CLIENTYE_WORKER_URL", "") or "").strip().rstrip("/")
+    except Exception:
+        return ""
 
 
 def _worker_key() -> str:
-    return (os.getenv("CLIENTYE_WORKER_KEY") or "").strip()
+    key = (os.getenv("CLIENTYE_WORKER_KEY") or "").strip()
+    if key:
+        return key
+    try:
+        from app.config import settings
+
+        return (getattr(settings, "CLIENTYE_WORKER_KEY", "") or "").strip()
+    except Exception:
+        return ""
 
 
 def _worker_enabled() -> bool:
@@ -163,8 +179,14 @@ def status() -> dict:
     if _worker_enabled():
         try:
             data = _worker_get("/status")
+            if data.get("connected"):
+                # Drop stale local warnings once the Railway worker is healthy.
+                if warning:
+                    _clear_warning()
+                warning = ""
             data["warning"] = warning or (data.get("warning") or "")
             data["detail"] = f"Worker: {data.get('detail') or 'ok'}"
+            data["connected"] = bool(data.get("connected"))
             return data
         except Exception as exc:
             print("clienteye worker status:", exc)
