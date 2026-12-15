@@ -588,10 +588,9 @@ export default function SettingsPage({ onOpenChats = () => {} }) {
         <PanelShell title="Subscription prices">
           <div className="w-fit max-w-full rounded-2xl border border-[#49303d] bg-[#1c131c]/90 p-2.5">
             <div className="flex flex-wrap items-end gap-2">
-              <h3 className="hc-serif mb-1 font-semibold text-sm text-[#fff5f7] flex items-center gap-1.5">
-                <Tag className="w-3.5 h-3.5 text-[#ed87a5]" />
-                <span>Subscription Prices</span>
-              </h3>
+                <h3 className="hc-serif mb-1 font-semibold text-sm text-[#fff5f7]">
+                  Subscription Prices
+                </h3>
               <label className="block">
                 <span className="block text-[10px] text-[#bfb0b9] mb-0.5">Weekly</span>
                 <span className="relative block w-24">
@@ -908,9 +907,8 @@ export default function SettingsPage({ onOpenChats = () => {} }) {
         <PanelShell title="Client roster">
           <div className="rounded-2xl border border-[#49303d] bg-[#1c131c]/90 p-4 space-y-3">
             <div className="flex items-center justify-between">
-              <h3 className="hc-serif font-semibold text-base text-[#fff5f7] flex items-center gap-2">
-                <Key className="w-4 h-4 text-[#ed87a5]" />
-                <span>Membership history</span>
+              <h3 className="hc-serif font-semibold text-base text-[#fff5f7]">
+                Membership history
               </h3>
               <button
                 type="button"
