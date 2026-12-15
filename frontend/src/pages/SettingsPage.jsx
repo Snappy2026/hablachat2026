@@ -486,7 +486,7 @@ export default function SettingsPage({ onOpenChats = () => {} }) {
       {panel === 'girl-setup' && isMasterAdmin && editingClient && (
         <PanelShell title={editingClient.model_name || 'Girl setup'}>
           <ReplyWizard
-            key={`client-${editingClient.id}`}
+            key={`client-${editingClient.id}-p-${editingProfileId || 'main'}`}
             clientId={editingClient.id}
             initialProfileId={editingProfileId}
             modelName={editingClient.model_name || ''}

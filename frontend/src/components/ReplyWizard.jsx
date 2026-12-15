@@ -380,7 +380,7 @@ export default function ReplyWizard({
   ));
   const stepCardRef = useRef(null);
   const loadGenRef = useRef(0);
-  const paintedRef = useRef(Boolean(bootPicked));
+  const bootedForClientRef = useRef(null);
   const formRef = useRef(form);
   formRef.current = form;
 
@@ -403,7 +403,6 @@ export default function ReplyWizard({
       setProfiles(list);
       const picked = (preferredId && list.find((p) => p.id === preferredId)) || list[0];
       loadProfileIntoForm(picked, accountPhone);
-      paintedRef.current = true;
       return true;
     }
     if (accountPhone) setLineNumber((prev) => prev || accountPhone);
@@ -412,36 +411,47 @@ export default function ReplyWizard({
   };
 
   const goToStep = (next) => {
-    setStep(next);
+    const max = Math.max(0, c.steps.length - 1);
+    const clamped = Math.max(0, Math.min(max, Number(next) || 0));
+    setStep(clamped);
   };
 
-  const fetchSetup = () => {
+  // One boot per client: cache first, network only if needed. Never touch step / form after boot.
+  useEffect(() => {
+    const bootKey = clientId == null ? 'self' : String(clientId);
+    if (bootedForClientRef.current === bootKey) return undefined;
+    bootedForClientRef.current = bootKey;
+
     const gen = ++loadGenRef.current;
+    const cached = readSetupCache(clientId);
+    if (cached?.profiles?.length) {
+      applySetupPayload(cached, initialProfileId);
+      setProfileLoaded(true);
+      // Warm cache in background — no React state updates (keeps Next from snapping back)
+      const warm = clientId
+        ? getClientProfiles(clientId, { timeout: 15000 })
+        : getAgencyProfiles({ timeout: 15000 });
+      warm.then((res) => cacheSetupProfiles(clientId, res)).catch(() => {});
+      return undefined;
+    }
+
+    setProfileLoaded(false);
     setLoadError('');
-    if (!paintedRef.current) setProfileLoaded(false);
     const request = clientId
       ? getClientProfiles(clientId, { timeout: 15000 })
       : getAgencyProfiles({ timeout: 15000 });
-    return request
+    request
       .then((res) => {
         if (loadGenRef.current !== gen) return;
         cacheSetupProfiles(clientId, res);
-        if (!paintedRef.current) {
-          // First paint from network
-          applySetupPayload(res, initialProfileId);
-        } else {
-          // Already showing cache/user edits — refresh girl list only, do not jump the form
-          const list = Array.isArray(res?.profiles) ? res.profiles : [];
-          if (list.length) setProfiles(list);
-          setShowGirls(Boolean(res?.multi_girl) || multiGirl);
-        }
+        applySetupPayload(res, initialProfileId);
         setLoadError('');
       })
       .catch((err) => {
         if (loadGenRef.current !== gen) return;
         if (err?.code === 'ERR_CANCELED' || err?.name === 'CanceledError') return;
         const timedOut = err?.code === 'ECONNABORTED' || /timeout/i.test(err?.message || '');
-        if (!paintedRef.current && !wizardHasRates(formRef.current)) {
+        if (!wizardHasRates(formRef.current)) {
           setLoadError(
             timedOut
               ? 'Saved setup took too long. Tap Retry.'
@@ -454,27 +464,8 @@ export default function ReplyWizard({
       .finally(() => {
         if (loadGenRef.current === gen) setProfileLoaded(true);
       });
-  };
-
-  // Paint from cache once, fetch once. Never re-apply form mid-edit (stops jump / stuck Next).
-  useEffect(() => {
-    paintedRef.current = false;
-    const cached = readSetupCache(clientId);
-    if (cached?.profiles?.length) {
-      applySetupPayload(cached, initialProfileId);
-      setProfileLoaded(true);
-    }
-    fetchSetup();
+    return undefined;
   }, [clientId]);
-
-  useEffect(() => {
-    if (!initialProfileId || !profiles.length) return;
-    const picked = profiles.find((p) => p.id === initialProfileId);
-    if (picked && picked.id !== activeProfileId) {
-      loadProfileIntoForm(picked, initialLine);
-      setStep(0);
-    }
-  }, [initialProfileId]);
 
   const handleAddGirl = () => {
     if (profiles.length >= 5) return;
@@ -517,17 +508,18 @@ export default function ReplyWizard({
 
   const toggleService = (srv) => {
     setForm((prev) => {
-      const exists = prev.services.includes(srv);
+      const list = Array.isArray(prev.services) ? prev.services : [];
+      const exists = list.includes(srv);
       return {
         ...prev,
-        services: exists ? prev.services.filter((s) => s !== srv) : [...prev.services, srv],
+        services: exists ? list.filter((s) => s !== srv) : [...list, srv],
       };
     });
   };
 
   const toggleExtra = (item) => {
     setForm((prev) => {
-      const list = prev.extras || [];
+      const list = Array.isArray(prev.extras) ? prev.extras : [];
       const exists = list.includes(item);
       return {
         ...prev,
@@ -761,8 +753,33 @@ export default function ReplyWizard({
           <button
             type="button"
             onClick={() => {
-              paintedRef.current = false;
-              fetchSetup();
+              bootedForClientRef.current = null;
+              setLoadError('');
+              setProfileLoaded(false);
+              const gen = ++loadGenRef.current;
+              const request = clientId
+                ? getClientProfiles(clientId, { timeout: 15000 })
+                : getAgencyProfiles({ timeout: 15000 });
+              request
+                .then((res) => {
+                  if (loadGenRef.current !== gen) return;
+                  cacheSetupProfiles(clientId, res);
+                  applySetupPayload(res, initialProfileId);
+                  bootedForClientRef.current = clientId == null ? 'self' : String(clientId);
+                  setLoadError('');
+                })
+                .catch((err) => {
+                  if (loadGenRef.current !== gen) return;
+                  const timedOut = err?.code === 'ECONNABORTED' || /timeout/i.test(err?.message || '');
+                  setLoadError(
+                    timedOut
+                      ? 'Saved setup took too long. Tap Retry.'
+                      : (err?.response?.data?.detail || err?.message || 'Could not load saved setup')
+                  );
+                })
+                .finally(() => {
+                  if (loadGenRef.current === gen) setProfileLoaded(true);
+                });
             }}
             className="shrink-0 text-[11px] font-semibold px-2.5 py-1 rounded-lg border border-[#ed87a5] text-[#ed87a5]"
           >
@@ -843,7 +860,7 @@ export default function ReplyWizard({
             <div>
               <label className="block text-[11px] text-[#bfb0b9] mb-1.5">{currentStep.discounts}</label>
               <div className="flex flex-wrap gap-1.5 mb-2">
-                {currentStep.discountPresets.map((preset) => (
+                {(currentStep.discountPresets || []).map((preset) => (
                   <button
                     key={preset}
                     type="button"
@@ -926,7 +943,7 @@ export default function ReplyWizard({
             <div>
               <label className="block text-[11px] text-[#bfb0b9] mb-1.5">{currentStep.arrival}</label>
               <div className="flex flex-col gap-1.5 mb-2">
-                {currentStep.arrivalPresets.map((preset) => (
+                {(currentStep.arrivalPresets || []).map((preset) => (
                   <button
                     key={preset}
                     type="button"
@@ -1020,7 +1037,7 @@ export default function ReplyWizard({
             <div>
               <label className="block text-[11px] text-[#bfb0b9] mb-1.5">{currentStep.boundariesLabel}</label>
               <div className="flex flex-wrap gap-1.5 mb-2">
-                {currentStep.boundaryPresets.map((preset) => (
+                {(currentStep.boundaryPresets || []).map((preset) => (
                   <button
                     key={preset}
                     type="button"
@@ -1054,7 +1071,7 @@ export default function ReplyWizard({
         {step === 3 && (
           <div className="space-y-3">
             <div className="space-y-2">
-              {currentStep.styles.map((st) => (
+              {(currentStep.styles || []).map((st) => (
                 <button
                   key={st.id}
                   type="button"
@@ -1074,7 +1091,7 @@ export default function ReplyWizard({
             <div>
               <label className="block text-[11px] text-[#bfb0b9] mb-1.5">{currentStep.signoffLabel}</label>
               <div className="flex flex-wrap gap-1.5 mb-2">
-                {currentStep.signoffPresets.map((preset) => (
+                {(currentStep.signoffPresets || []).map((preset) => (
                   <button
                     key={preset}
                     type="button"
