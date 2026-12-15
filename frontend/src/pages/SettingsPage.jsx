@@ -905,11 +905,15 @@ export default function SettingsPage({ onOpenChats = () => {} }) {
 
       {isMasterAdmin && panel === 'roster' && (
         <PanelShell title="Client roster">
-          <div className="rounded-2xl border border-[#49303d] bg-[#1c131c]/90 p-4 space-y-3">
-            <div className="flex items-center justify-between">
-              <h3 className="hc-serif font-semibold text-base text-[#fff5f7]">
-                Membership history
-              </h3>
+          <div className="space-y-2">
+            <div className="flex items-center gap-2">
+              <input
+                type="text"
+                value={searchTerm}
+                onChange={(e) => setSearchTerm(e.target.value)}
+                placeholder="Search name, email, or line"
+                className="min-w-0 flex-1 bg-[#161016] border border-[#49303d] rounded-lg px-2.5 py-1.5 text-[12px] text-[#fff5f7] placeholder-[#8f7d87] focus:outline-none focus:border-[#ed87a5]"
+              />
               <button
                 type="button"
                 onClick={() => {
@@ -931,153 +935,142 @@ export default function SettingsPage({ onOpenChats = () => {} }) {
                   a.download = `HablaChat_Client_History_${new Date().toISOString().slice(0, 10)}.csv`;
                   a.click();
                 }}
-                className="bg-[#351e2b] hover:border-[#ed87a5] text-[#f5a9bf] border border-[#a75b75] text-[11px] font-bold px-2.5 py-1 rounded-lg transition active:scale-95 flex items-center gap-1"
+                className="shrink-0 text-[11px] font-semibold px-2.5 py-1.5 rounded-lg border border-[#49303d] text-[#bfb0b9]"
               >
-                📥 Export CSV
+                CSV
               </button>
             </div>
 
-            {/* Real-time Search Bar */}
-            <input
-              type="text"
-              value={searchTerm}
-              onChange={(e) => setSearchTerm(e.target.value)}
-              placeholder="🔍 Search clients by name, email, or WhatsApp/SIM line..."
-              className="w-full bg-[#100a0e]/70 border border-[#49303d] rounded-xl px-3 py-2 text-xs text-[#fff5f7] placeholder-[#bfb0b9]/60 focus:outline-none focus:border-[#ed87a5]"
-            />
+            {visibleClients.length === 0 ? (
+              <div className="rounded-xl border border-[#49303d] bg-[#161016] px-3 py-4 text-center">
+                <p className="text-[12px] font-medium text-[#fff5f7]">No members yet</p>
+                <p className="text-[11px] text-[#8f7d87] mt-0.5">New signups appear here.</p>
+              </div>
+            ) : (
+              <div className="rounded-xl border border-[#49303d] bg-[#161016] divide-y divide-[#49303d]/70">
+                {visibleClients.map((c) => {
+                  const status = (c.status || 'active').toLowerCase();
+                  const joined = (() => {
+                    const iso = c.created_at || c.onboarded_at;
+                    if (!iso) return '';
+                    const d = new Date(iso);
+                    return Number.isNaN(d.getTime())
+                      ? ''
+                      : d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });
+                  })();
+                  const multi = (c.girls || []).length > 1 || c.plan_type === 'agency_monthly';
+                  const runAction = (action) => {
+                    if (action === 'setup') openSetup(c, (c.girls || [])[0]?.id || '');
+                    if (action === 'chats') onOpenChats(c);
+                    if (action === 'pin') handleUpdatePasscode(c.id, c.passcode);
+                    if (action === 'line') handleReassignPhone(c.id, c.phone_number);
+                  };
+                  const setStatus = async (next) => {
+                    if (!next || next === status) return;
+                    try {
+                      await updateClientStatus(c.id, next);
+                      fetchClients();
+                    } catch (err) {
+                      alert('Error updating status: ' + err.message);
+                    }
+                  };
 
-            {/* CRM roster */}
-            <div className="max-h-[40rem] overflow-y-auto no-scrollbar">
-              {visibleClients.length === 0 ? (
-                  <div className="p-4 bg-[#100a0e]/60 rounded-xl border border-[#49303d] text-center space-y-1">
-                    <p className="text-xs font-semibold text-[#fff5f7]">No registered member accounts yet</p>
-                    <p className="text-[11px] text-[#bfb0b9]">New model signups and active subscriptions will appear here in real time.</p>
-                  </div>
-                ) : (
-                  <div className="overflow-x-auto">
-                    <div className="min-w-[760px]">
-                      <div className="grid grid-cols-[6.5rem_minmax(0,1.5fr)_minmax(0,1fr)_10.5rem_7rem_8.25rem] gap-2 px-2.5 pb-1 text-[10px] uppercase tracking-wide text-[#8f7d87]">
-                        <span>Joined</span>
-                        <span>Name</span>
-                        <span>Mobile</span>
-                        <span>Type</span>
-                        <span>Status</span>
-                        <span>Actions</span>
+                  return (
+                    <div key={c.id} className="px-2.5 py-2 space-y-1.5">
+                      <div className="flex items-start gap-2">
+                        <div className="min-w-0 flex-1">
+                          <div className="flex items-center gap-1.5 min-w-0">
+                            <p className="truncate text-[13px] font-semibold text-[#fff5f7]">
+                              {c.model_name || 'Member'}
+                            </p>
+                            <SetupChips missing={c.missing || []} ready={Boolean(c.ready)} />
+                          </div>
+                          <p className={`mt-0.5 text-[11px] font-mono break-all ${c.phone_number ? 'text-[#c4b3bc]' : 'text-rose-300'}`}>
+                            {c.phone_number || 'No line'}
+                            {joined ? ` · ${joined}` : ''}
+                          </p>
+                        </div>
+                        <select
+                          value={status === 'suspended' || status === 'pending' ? status : 'active'}
+                          onChange={(e) => setStatus(e.target.value)}
+                          className={`shrink-0 max-w-[5.5rem] bg-[#100a0e] border rounded-md px-1.5 py-1 text-[10px] font-semibold ${
+                            status === 'suspended'
+                              ? 'border-rose-800/70 text-rose-300'
+                              : status === 'pending'
+                                ? 'border-[#49303d] text-[#f5a9bf]'
+                                : 'border-emerald-800/60 text-emerald-300'
+                          }`}
+                        >
+                          {status === 'pending' && <option value="pending">Pending</option>}
+                          <option value="active">Active</option>
+                          <option value="suspended">Suspended</option>
+                        </select>
                       </div>
-                      <div className="space-y-1">
-                        {visibleClients.map((c) => {
-                          const status = (c.status || 'active').toLowerCase();
-                          const joined = (() => {
-                            const iso = c.created_at || c.onboarded_at;
-                            if (!iso) return '—';
-                            const d = new Date(iso);
-                            return isNaN(d.getTime()) ? String(iso) : d.toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' });
-                          })();
-                          const multi = (c.girls || []).length > 1 || c.plan_type === 'agency_monthly';
-                          const runAction = (action) => {
-                            if (action === 'setup') openSetup(c, (c.girls || [])[0]?.id || '');
-                            if (action === 'chats') onOpenChats(c);
-                            if (action === 'pin') handleUpdatePasscode(c.id, c.passcode);
-                            if (action === 'line') handleReassignPhone(c.id, c.phone_number);
-                          };
-                          const setStatus = async (next) => {
-                            if (!next || next === status) return;
-                            try {
-                              await updateClientStatus(c.id, next);
-                              fetchClients();
-                            } catch (err) {
-                              alert('Error updating status: ' + err.message);
-                            }
-                          };
 
-                          return (
-                            <div key={c.id} className="bg-[#100a0e]/70 rounded-lg border border-[#49303d] px-2.5 py-1.5 text-xs">
-                              <div className="grid grid-cols-[6.5rem_minmax(0,1.5fr)_minmax(0,1fr)_10.5rem_7rem_8.25rem] items-center gap-2">
-                                <span className="text-[11px] text-[#c4b3bc] whitespace-nowrap">{joined}</span>
-                                <div className="min-w-0">
-                                  <div className="flex items-center gap-1.5 min-w-0">
-                                    <p className="truncate font-semibold text-[#fff5f7]">{c.model_name || 'Anna Model'}</p>
-                                    <SetupChips missing={c.missing || []} ready={Boolean(c.ready)} />
-                                  </div>
-                                  {c.email && <p className="truncate text-[10px] text-[#8f7d87]">{c.email}</p>}
+                      <div className="flex items-center gap-1.5">
+                        <select
+                          value={c.plan_type || ''}
+                          onChange={(e) => handlePlanChange(c.id, e.target.value)}
+                          className="min-w-0 flex-1 bg-[#100a0e] border border-[#49303d] rounded-md px-1.5 py-1 text-[10px] text-[#fff5f7]"
+                        >
+                          <option value="">Plan</option>
+                          <option value="independent_weekly">Weekly</option>
+                          <option value="independent_monthly">Monthly</option>
+                          <option value="agency_monthly">Agency</option>
+                        </select>
+                        <select
+                          value=""
+                          onChange={(e) => {
+                            const action = e.target.value;
+                            if (action) runAction(action);
+                          }}
+                          className="min-w-0 flex-1 bg-[#100a0e] border border-[#49303d] rounded-md px-1.5 py-1 text-[10px] text-[#fff5f7]"
+                        >
+                          <option value="">More</option>
+                          <option value="setup">Setup</option>
+                          <option value="chats">Chats</option>
+                          <option value="pin">PIN</option>
+                          <option value="line">Line</option>
+                        </select>
+                      </div>
+
+                      {multi && (
+                        <div className="space-y-1 border-t border-[#49303d]/50 pt-1.5">
+                          {(c.girls || []).map((girl) => (
+                            <div key={girl.id} className="flex items-center gap-1.5 pl-1">
+                              <div className="min-w-0 flex-1">
+                                <div className="flex items-center gap-1 min-w-0">
+                                  <p className="truncate text-[11px] text-[#fff5f7]">{girl.model_name || 'Girl'}</p>
+                                  <SetupChips missing={girl.missing || []} ready={Boolean(girl.ready)} />
                                 </div>
-                                <span className={`truncate font-mono text-[11px] ${c.phone_number ? 'text-[#fff5f7]' : 'text-rose-300'}`}>
-                                  {c.phone_number || 'No line'}
-                                </span>
-                                <select
-                                  value={c.plan_type || ''}
-                                  onChange={(e) => handlePlanChange(c.id, e.target.value)}
-                                  className="w-full bg-[#1c131c] border border-[#49303d] rounded-lg px-2 py-1 text-[11px] text-[#fff5f7]"
-                                >
-                                  <option value="">Plan not set</option>
-                                  {PLAN_OPTIONS.map((plan) => (
-                                    <option key={plan.id} value={plan.id}>{plan.label}</option>
-                                  ))}
-                                </select>
-                                <select
-                                  value={status === 'suspended' || status === 'pending' ? status : 'active'}
-                                  onChange={(e) => setStatus(e.target.value)}
-                                  className={`w-full bg-[#1c131c] border rounded-lg px-2 py-1 text-[11px] font-semibold ${
-                                    status === 'suspended'
-                                      ? 'border-rose-800/70 text-rose-300'
-                                      : status === 'pending'
-                                        ? 'border-[#49303d] text-[#f5a9bf]'
-                                        : 'border-emerald-800/60 text-emerald-300'
-                                  }`}
-                                >
-                                  {status === 'pending' && <option value="pending">Pending</option>}
-                                  <option value="active">Active</option>
-                                  <option value="suspended">Suspended</option>
-                                </select>
-                                <select
-                                  value=""
-                                  onChange={(e) => runAction(e.target.value)}
-                                  className="w-full bg-[#1c131c] border border-[#49303d] rounded-lg px-2 py-1 text-[11px] text-[#fff5f7]"
-                                >
-                                  <option value="">Actions</option>
-                                  <option value="setup">Open setup</option>
-                                  <option value="chats">Open chats</option>
-                                  <option value="pin">Change PIN</option>
-                                  <option value="line">Reassign line</option>
-                                </select>
+                                <p className="text-[10px] font-mono text-[#8f7d87] break-all">
+                                  {girl.line_number || 'No line'}
+                                </p>
                               </div>
-                              {multi && (
-                                <div className="mt-1.5 space-y-1 border-t border-[#49303d]/60 pt-1.5">
-                                  {(c.girls || []).map((girl) => (
-                                    <div key={girl.id} className="grid grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)_auto_8.25rem] items-center gap-2 pl-[6.5rem]">
-                                      <div className="min-w-0 flex items-center gap-1.5">
-                                        <p className="truncate text-[11px] text-[#fff5f7]">{girl.model_name || 'Girl'}</p>
-                                        <SetupChips missing={girl.missing || []} ready={Boolean(girl.ready)} />
-                                      </div>
-                                      <span className="truncate font-mono text-[11px] text-[#bfb0b9]">{girl.line_number || 'No line'}</span>
-                                      <span />
-                                      <select
-                                        value=""
-                                        onChange={(e) => {
-                                          const action = e.target.value;
-                                          if (action === 'setup') openSetup(c, girl.id);
-                                          if (action === 'line') handleGirlLine(c.id, girl);
-                                          if (action === 'remove') handleRemoveGirl(c.id, girl);
-                                        }}
-                                        className="w-full bg-[#1c131c] border border-[#49303d] rounded-lg px-2 py-1 text-[11px] text-[#fff5f7]"
-                                      >
-                                        <option value="">Actions</option>
-                                        <option value="setup">Edit setup</option>
-                                        <option value="line">Set line</option>
-                                        {(c.girls || []).length > 1 && <option value="remove">Remove</option>}
-                                      </select>
-                                    </div>
-                                  ))}
-                                </div>
-                              )}
+                              <select
+                                value=""
+                                onChange={(e) => {
+                                  const action = e.target.value;
+                                  if (action === 'setup') openSetup(c, girl.id);
+                                  if (action === 'line') handleGirlLine(c.id, girl);
+                                  if (action === 'remove') handleRemoveGirl(c.id, girl);
+                                }}
+                                className="shrink-0 w-[4.75rem] bg-[#100a0e] border border-[#49303d] rounded-md px-1 py-1 text-[10px] text-[#fff5f7]"
+                              >
+                                <option value="">More</option>
+                                <option value="setup">Setup</option>
+                                <option value="line">Line</option>
+                                {(c.girls || []).length > 1 && <option value="remove">Remove</option>}
+                              </select>
                             </div>
-                          );
-                        })}
-                      </div>
+                          ))}
+                        </div>
+                      )}
                     </div>
-                  </div>
-                )}
-            </div>
+                  );
+                })}
+              </div>
+            )}
           </div>
         </PanelShell>
       )}
