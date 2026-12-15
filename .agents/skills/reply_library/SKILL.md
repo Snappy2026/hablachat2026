@@ -35,29 +35,24 @@ This skill manages a structured repository of client inquiry simulations and the
 ### 3. Services & Pricing (Mode: Auto)
 - **Triggers:** `how much`, `rates`, `pricing`, `services`, `price list`, `price`, `cost`, `rate`
 - **Preferred Reply:**
-  `Here are my services and prices babe:`
-  `• 60 mins (£130), 30 mins (£80)`
-  `• Full Body Relaxation & Stretch`
-  `• Aromatherapy & Sensual Care`
-  `Let me know what time you are thinking to book and how long you would like!`
-  `thanks babe x`
+  `30 £80 / 1hr £130 babe — how long you thinking?`
+  (Use saved setup rates when available. Keep to one short line — no menu dump.)
 
 ### 4. Booking Request (Mode: Auto)
 - **Triggers:** `book`, `appointment`, `reserve`, `schedule`, `tomorrow`, `slot`
 - **Preferred Reply:**
-  `I can do [date] at [time] babe — does that work, and how long would you like?`
-  `thanks babe x`
+  `Yeah [time] works babe x`
+  (If duration missing: `Yeah [time] works — 30 or 1hr?`)
 
 ### 5. Reschedule / Change Time (Mode: Auto)
 - **Triggers:** `reschedule`, `change time`, `move appointment`, `move my booking`, `different time`
 - **Preferred Reply:**
-  `I can change or move your booking babe — what new time works for you?`
-  `thanks babe x`
+  `No worries babe — what time instead?`
 
 ### 6. Cancellation (Mode: Review ⚠️)
 - **Triggers:** `cancel`, `cancel my booking`, `dont want to come`, `not coming`, `different time`
 - **Preferred Reply:**
-  `No worries babe we can do another time`
+  `No worries babe x`
 
 ### 7. Discount / Deals / Negotiation (Mode: Review ⚠️)
 - **Triggers:** `discount`, `cheap`, `deal`, `negotiate`, `price match`, `is it free`, `for free`
@@ -67,7 +62,7 @@ This skill manages a structured repository of client inquiry simulations and the
 ### 8. Complaint / Refund (Mode: Review ⚠️)
 - **Triggers:** `unhappy`, `bad`, `terrible`, `complain`, `refund`, `horrible`, `disappointed`
 - **Preferred Reply:**
-  `Sorry to hear this babe x`
+  `Aww sorry babe x`
 
 ### 9. Location / Address / Postcode (Mode: Auto)
 - **Triggers:** `whereareyou`, `address`, `postcode`, `location`, `directions`, `howtogetthere`
@@ -141,18 +136,7 @@ This skill manages a structured repository of client inquiry simulations and the
 ### 22. Full Service List & Rates (Mode: Auto)
 - **Triggers:** `What are your services`, `prices`, `located`, `based`
 - **Preferred Reply:**
-  `Babe here my services and prices,`
-  `15min - £50, 30min £80, 1hr £130`
-  `My services:`
-  `Different positions.`
-  `•Best BJ.`
-  `•Erotic tantric massage.`
-  `•Kissing Foreplay.`
-  `•Erotic show.`
-  `•Hand job.`
-  `•Striptease.`
-  `•Boobjob.`
-  `Let me know how long you would like and what time pls`
+  `30 £80 / 1hr £130 babe — how long you thinking?`
 
 ### 23. Incall vs Outcall (Mode: Auto)
 - **Triggers:** `outcall`, `hotel`, `visit me`, `come to my place`, `do you visit`

@@ -74,28 +74,28 @@ def seed_demo_data():
                 ReplyPattern(
                     category="Services & Pricing",
                     keywords="how much, rates, pricing, services, price list, price, cost, rate",
-                    preferred_reply="Here are my services and prices babe:\n• 60 mins (£130), 30 mins (£80)\n• Full Body Relaxation & Stretch\n• Aromatherapy & Sensual Care\nLet me know what time you are thinking to book and how long you would like!\nthanks babe x",
+                    preferred_reply="30 £80 / 1hr £130 babe — how long you thinking?",
                     auto_send=True,
                     confidence_score=0.96
                 ),
                 ReplyPattern(
                     category="Booking Request",
                     keywords="book, appointment, reserve, schedule, tomorrow, slot",
-                    preferred_reply="I can do [date] at [time] babe — does that work, and how long would you like?\nthanks babe x",
+                    preferred_reply="Yeah [time] works babe x",
                     auto_send=True,
                     confidence_score=0.95
                 ),
                 ReplyPattern(
                     category="Reschedule / Change Time",
                     keywords="reschedule, change time, move appointment, move my booking, different time",
-                    preferred_reply="I can change or move your booking babe — what new time works for you?\nthanks babe x",
+                    preferred_reply="No worries babe — what time instead?",
                     auto_send=True,
                     confidence_score=0.94
                 ),
                 ReplyPattern(
                     category="Cancellation",
                     keywords="cancel, cancel my booking, dont want to come, not coming, different time",
-                    preferred_reply="No worries babe we can do another time",
+                    preferred_reply="No worries babe x",
                     auto_send=False,
                     confidence_score=0.88
                 ),
@@ -109,7 +109,7 @@ def seed_demo_data():
                 ReplyPattern(
                     category="Complaint / Refund",
                     keywords="unhappy, bad, terrible, complain, refund, horrible, disappointed",
-                    preferred_reply="Sorry to hear this babe x",
+                    preferred_reply="Aww sorry babe x",
                     auto_send=False,
                     confidence_score=0.80
                 ),
@@ -207,7 +207,7 @@ def seed_demo_data():
                 ReplyPattern(
                     category="Full Service List & Rates",
                     keywords="What are your services, prices, located, based",
-                    preferred_reply="Babe here my services and prices,\n15min - £50, 30min £80, 1hr £130\n\nMy services:\nDifferent positions.\n•Best BJ.\n•Erotic tantric massage.\n•Kissing Foreplay.\n•Erotic show.\n•Hand job.\n•Striptease.\n•Boobjob.\n\nLet me know how long you would like and what time pls",
+                    preferred_reply="30 £80 / 1hr £130 babe — how long you thinking?",
                     auto_send=True,
                     confidence_score=0.96
                 ),

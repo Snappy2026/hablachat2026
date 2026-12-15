@@ -583,7 +583,7 @@ MY DETAILS & RULES:
 - **Name:** {name}
 {f'- **Nationality:** {nationality}' if nationality else ''}
 {f'- **General Details (Age, Look, Languages, Hours):** {general_details}' if general_details else ''}
-- **Rates:** {rates_line}
+- **Rates:** {rates_line}. When he asks price/rates, answer in one short line (e.g. "30 £80 / 1hr £130 babe — how long you thinking?") — never dump a long menu.
 - **Discounts:** {discounts}
 - **Location you may send (exact postcode and street name only):** {location_line}. Do not add a building number, another street, or the door.
 - **Door number (MODEL ONLY — never you):** {door}. {arrival}

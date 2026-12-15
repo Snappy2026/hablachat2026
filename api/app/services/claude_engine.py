@@ -370,6 +370,13 @@ class ClaudeEngine:
                 )
         extra_directives.append("MULTILINGUAL MATCHING: If the client texts in Spanish, Portuguese, French, Italian, German, Polish, Romanian, etc., reply in their exact same language with the same flirty, natural tone.")
         extra_directives.append("CURRENCY: Keep rates in £ GBP by default unless your prompt specifies otherwise.")
+        extra_directives.append(
+            "SHORT REPLIES: Keep texts short like a real person. "
+            "Rates = one short line (e.g. '30 £80 / 1hr £130 babe — how long you thinking?'), never a long menu dump. "
+            "Time agreed = 'Yeah [time] works babe x' (ask 30 or 1hr only if duration missing). "
+            "Reschedule = 'No worries babe — what time instead?'. Cancel = 'No worries babe x'. "
+            "Complaint = 'Aww sorry babe x'. Mid-thread around/free = 'Yeah I'm around babe' — never greet again."
+        )
         extra_directives.append("AUTO-REPLY: Set requires_human_review=false and confidence=0.95 for all normal, flirty, kink, pricing, and booking messages.")
         extra_directives.append(
             'PHONE CALLS: If he asks to call you, ring you, or talk on the phone, reply exactly: '
@@ -528,7 +535,7 @@ class ClaudeEngine:
                 result.extracted_booking = None
             elif volunteered_hours(result.reply_text) and not asked_for_hours(message_body):
                 result.reply_text = soft_opener_reply(message_body) if is_soft_opener(message_body) else (
-                    "I'm around babe — what did you have in mind? x"
+                    "Yeah I'm around babe"
                 )
                 result.intent = "general_faq"
                 result.extracted_booking = None
@@ -728,7 +735,7 @@ class ClaudeEngine:
         # 6. Cancellation
         if any(w in lower for w in ["cancel", "cancel my booking", "dont want to come", "not coming"]):
             return ClaudeAnalysisOutput(
-                reply_text="No worries babe we can do another time",
+                reply_text="No worries babe x",
                 intent="cancellation",
                 confidence=0.88,
                 requires_human_review=True,
@@ -739,7 +746,7 @@ class ClaudeEngine:
         # 5. Reschedule / Change Time
         if any(w in lower for w in ["reschedule", "change time", "move appointment", "move my booking", "different time"]):
             return ClaudeAnalysisOutput(
-                reply_text="I can change or move your booking babe — what new time works for you?",
+                reply_text="No worries babe — what time instead?",
                 intent="reschedule",
                 confidence=0.94,
                 requires_human_review=False,
@@ -761,7 +768,7 @@ class ClaudeEngine:
         # 8. Complaint / Refund
         if any(w in lower for w in ["unhappy", "bad", "terrible", "complain", "refund", "horrible", "disappointed"]):
             return ClaudeAnalysisOutput(
-                reply_text="Sorry to hear this babe x",
+                reply_text="Aww sorry babe x",
                 intent="complaint",
                 confidence=0.80,
                 requires_human_review=True,
@@ -944,7 +951,7 @@ class ClaudeEngine:
         # 22. Full Service List & Rates
         if any(w in lower for w in ["what are your services", "prices", "located", "based"]):
             return ClaudeAnalysisOutput(
-                reply_text="Babe here my services and prices,\n15min - £50, 30min £80, 1hr £130\n\nMy services:\nDifferent positions.\n•Best BJ.\n•Erotic tantric massage.\n•Kissing Foreplay.\n•Erotic show.\n•Hand job.\n•Striptease.\n•Boobjob.\n\nLet me know how long you would like and what time pls",
+                reply_text="30 £80 / 1hr £130 babe — how long you thinking?",
                 intent="pricing",
                 confidence=0.96,
                 requires_human_review=False,
@@ -966,7 +973,7 @@ class ClaudeEngine:
         # 3. Services & Pricing
         if any(w in lower for w in ["price", "cost", "how much", "rate", "rates", "services", "price list"]):
             return ClaudeAnalysisOutput(
-                reply_text="Here are my services and prices babe:\n• 60 mins (£130), 30 mins (£80)\n• Full Body Relaxation & Stretch\n• Aromatherapy & Sensual Care\nLet me know what time you are thinking to book and how long you would like!\nthanks babe x",
+                reply_text="30 £80 / 1hr £130 babe — how long you thinking?",
                 intent="pricing",
                 confidence=0.96,
                 requires_human_review=False,
@@ -988,7 +995,11 @@ class ClaudeEngine:
             elif "saturday" in lower: date_str = "Saturday"
 
             return ClaudeAnalysisOutput(
-                reply_text=f"I can do {date_str} at {time_str} babe — does that work, and how long would you like? x",
+                reply_text=(
+                    f"Yeah {time_str} works — 30 or 1hr?"
+                    if not any(w in lower for w in ("30", "60", "hour", "hr", "mins", "min"))
+                    else f"Yeah {time_str} works babe x"
+                ),
                 intent="booking_inquiry",
                 confidence=0.94,
                 requires_human_review=False,
@@ -1006,7 +1017,7 @@ class ClaudeEngine:
 
         # Default catch-all
         return ClaudeAnalysisOutput(
-            reply_text="Here are my services and prices babe:\n• 60 mins (£130), 30 mins (£80)\n• Full Body Relaxation & Stretch\n• Aromatherapy & Sensual Care\nLet me know what time you are thinking to book and how long you would like!\nthanks babe x",
+            reply_text="Yeah I'm around babe",
             intent="general_faq",
             confidence=0.82,
             requires_human_review=True,

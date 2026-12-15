@@ -208,7 +208,7 @@ def sanitize_hours_reply(reply: str, message: str, work_start: str, work_finish:
     start = parse_saved(work_start)
     finish = parse_saved(work_finish)
     if start is None or finish is None:
-        return "I'm around babe — wanna come see me? x"
+        return "Yeah I'm around babe"
     allowed = {spoken(start).lower(), spoken(finish).lower()}
     # Also accept bare hour forms without minutes when saved is on the hour
     for value in (start, finish):
@@ -220,10 +220,7 @@ def sanitize_hours_reply(reply: str, message: str, work_start: str, work_finish:
     )]
     if clocks and all(re.sub(r"\s+", "", c) in {a.replace(" ", "") for a in allowed} for c in clocks):
         return text
-    return (
-        f"I'm around until {spoken(finish)} — wanna come see me? x"
-        if finish is not None else "I'm around babe — wanna come see me? x"
-    )
+    return "Yeah I'm around babe"
 
 
 def _offered_already(history) -> bool:
