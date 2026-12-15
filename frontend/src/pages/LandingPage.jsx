@@ -1261,7 +1261,18 @@ export default function LandingPage({ onGetStarted, onOpenAdmin = () => {} }) {
             <button type="button" onClick={onOpenAdmin}>{c.login}</button>
             <button type="button" onClick={() => setNotice('privacy')}>{c.privacy}</button>
             <button type="button" onClick={() => setNotice('terms')}>{c.terms}</button>
-            <a href="#top">{c.backTop}</a>
+            <a
+              href="#top"
+              onClick={(e) => {
+                e.preventDefault();
+                window.scrollTo({ top: 0, behavior: 'smooth' });
+                if (window.location.hash) {
+                  window.history.replaceState(null, '', window.location.pathname + window.location.search);
+                }
+              }}
+            >
+              {c.backTop}
+            </a>
           </div>
         </div>
         <div className="container footer-extra">
