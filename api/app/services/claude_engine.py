@@ -350,9 +350,10 @@ class ClaudeEngine:
         )
         extra_directives.append(f"TODAY'S DATE: {datetime.date.today().isoformat()}. NEVER use past years like 2021 or 2023 in extracted_booking.requested_date.")
         extra_directives.append(
-            "BOOKING EXTRACTION: When he names a time or a duration, fill extracted_booking with "
-            "client_name (if known), requested_time, duration_minutes, and notes for anything out of the ordinary "
-            "(extras, kinks, duo, no kissing, special requests). That does not end the chat — keep answering."
+            "BOOKING EXTRACTION: When he names a clock time (e.g. 8pm) or clearly says he is coming now, fill extracted_booking with "
+            "client_name (if known), requested_time as that clock (e.g. '8:00 PM') or 'ASAP' only for come-now, duration_minutes, and notes for anything out of the ordinary "
+            "(extras, kinks, duo, no kissing, special requests). NEVER set requested_time to 'now' just because you said 'I'm available now'. "
+            "If he has not named a visit time, set extracted_booking null. That does not end the chat — keep answering."
         )
         if winding_down:
             if saved and not location_sent:

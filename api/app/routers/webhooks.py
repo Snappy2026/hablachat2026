@@ -89,11 +89,81 @@ _SOFT_CONFIRM = {
     "yes", "yeah", "yep", "ok", "okay", "perfect", "confirmed",
     "sounds good", "yes babe", "ok babe", "yeah babe",
 }
-_UNREAL_TIMES = {"", "unspecified", "tbd", "short notice / in 15-20 mins"}
+_UNREAL_TIMES = {
+    "", "unspecified", "tbd", "short notice / in 15-20 mins",
+    "now", "available now", "soon", "later", "tonight",
+    "flexible", "whenever", "any time", "anytime",
+}
+_CLOCK_AMPM = re.compile(r"\b(\d{1,2})(?::(\d{2}))?\s*(am|pm)\b", re.I)
+_CLOCK_24 = re.compile(r"\b([01]?\d|2[0-3]):([0-5]\d)\b")
+_CARRIER_NOISE = (
+    "giffgaff", "vodafone", "three uk", "ee ltd", "o2 ", "virgin media",
+    "active plan", "premium rate", "picture messages", "verification code",
+    "had trouble making a call", "don't share it with anyone",
+    "we will never contact you", "we'll never contact you",
+)
 
 
 def _time_is_real(value: str) -> bool:
-    return (value or "").strip().lower() not in _UNREAL_TIMES
+    raw = (value or "").strip()
+    if not raw:
+        return False
+    low = raw.lower()
+    if low in _UNREAL_TIMES:
+        return False
+    if _CLOCK_AMPM.search(raw) or _CLOCK_24.search(raw):
+        return True
+    if low == "asap":
+        return True
+    return bool(_TIME_RE.search(low))
+
+
+def _normalize_booking_time(value: str, message: str = "") -> str:
+    """
+    Prefer a real clock the client named (e.g. 8pm → 8:00 PM).
+    Never keep bare 'now' from 'I'm available now' — that is not a booking time.
+    """
+    for source in (message or "", value or ""):
+        match = _CLOCK_AMPM.search(source)
+        if match:
+            hour = int(match.group(1))
+            mins = int(match.group(2) or 0)
+            suffix = match.group(3).upper()
+            if 1 <= hour <= 12 and 0 <= mins <= 59:
+                return f"{hour}:{mins:02d} {suffix}"
+        match24 = _CLOCK_24.search(source)
+        if match24:
+            hour = int(match24.group(1))
+            mins = int(match24.group(2))
+            if 0 <= hour <= 23 and 0 <= mins <= 59:
+                suffix = "AM" if hour < 12 else "PM"
+                hour12 = hour % 12 or 12
+                return f"{hour12}:{mins:02d} {suffix}"
+
+    msg = (message or "").lower()
+    if re.search(r"\b(come now|right now|on my way|heading over|be there (in|now)|asap)\b", msg):
+        return "ASAP"
+
+    low = (value or "").strip().lower()
+    if not low or low in _UNREAL_TIMES or "available now" in low:
+        return "TBD"
+    if _time_is_real(value):
+        return (value or "").strip()
+    return "TBD"
+
+
+def _time_rank(value: str) -> int:
+    """Higher = more specific booking time (clock beats ASAP beats TBD)."""
+    raw = (value or "").strip()
+    if not raw:
+        return 0
+    if _CLOCK_AMPM.search(raw) or _CLOCK_24.search(raw):
+        return 3
+    if raw.lower() == "asap" or _TIME_RE.search(raw):
+        return 2
+    if _time_is_real(raw):
+        return 1
+    return 0
 
 
 def _clean_booking_notes(notes: str) -> str:
@@ -247,6 +317,17 @@ async def process_inbound_message(
             "code": code_match.group(1) if code_match else None,
             "message_id": client_msg.id
         }
+
+    # Carrier / network noise (giffgaff plan tips, etc.) — never reply or invent a booking
+    if is_non_phone_sender or any(k in lower_body for k in _CARRIER_NOISE):
+        client_msg.intent = "carrier_noise"
+        db.commit()
+        await ws_manager.broadcast("MESSAGE_RECEIVED", {
+            "session_id": session_obj.id,
+            "client_message": message_body,
+            "status": "carrier_noise_ignored",
+        })
+        return {"status": "carrier_noise_ignored", "message_id": client_msg.id}
 
     safety_report = (session_obj.safety_report or "").strip()
     if not safety_report:
@@ -655,99 +736,104 @@ async def process_inbound_message(
         if analysis.extracted_booking:
             eb = analysis.extracted_booking
             new_date = eb.requested_date or "Today"
-            new_time = eb.requested_time or "TBD"
+            new_time = _normalize_booking_time(eb.requested_time or "", message_body)
             new_dur = eb.duration_minutes or 60
-
-            existing_booking = (
-                db.query(Booking)
-                .filter(Booking.session_id == session_obj.id, Booking.status == "pending")
-                .order_by(Booking.id.desc())
-                .first()
-            )
-            should_alert = False
-            prior_time_saved = False
-            if existing_booking:
-                prior_time_saved = _time_is_real(existing_booking.booking_time)
-                if eb.client_name:
-                    existing_booking.client_name = eb.client_name
-                if eb.requested_date:
-                    existing_booking.booking_date = new_date
-                if eb.requested_time and eb.requested_time.lower() != "unspecified":
-                    existing_booking.booking_time = new_time
-                if eb.duration_minutes:
-                    existing_booking.duration_minutes = new_dur
-                if eb.notes:
-                    clean_new = _clean_booking_notes(eb.notes)
-                    if clean_new:
-                        prev_clean = _clean_booking_notes(existing_booking.notes or "")
-                        flagged = "model_alerted" in (existing_booking.notes or "")
-                        merged = clean_new if not prev_clean else (
-                            prev_clean if clean_new.lower() in prev_clean.lower() else f"{prev_clean}; {clean_new}"
-                        )
-                        existing_booking.notes = f"{merged} | model_alerted" if flagged else merged
-                db.commit()
-                booking = existing_booking
-            else:
-                booking = Booking(
-                    session_id=session_obj.id,
-                    client_name=eb.client_name or session_obj.client_name or "Valued Guest",
-                    phone_number=session_obj.phone_number,
-                    service_name=eb.service_type or "Massage Session",
-                    booking_date=new_date,
-                    booking_time=new_time,
-                    duration_minutes=new_dur,
-                    party_size=eb.party_size or 1,
-                    status="pending",
-                    notes=_clean_booking_notes(eb.notes or "") or eb.notes,
+            # Ignore phantom bookings with no real clock/ASAP (e.g. LLM copied "available now")
+            has_substance = _time_rank(new_time) >= 2 or bool(_clean_booking_notes(eb.notes or ""))
+            if has_substance:
+                existing_booking = (
+                    db.query(Booking)
+                    .filter(Booking.session_id == session_obj.id, Booking.status == "pending")
+                    .order_by(Booking.id.desc())
+                    .first()
                 )
-                db.add(booking)
-                db.commit()
-                db.refresh(booking)
-
-            already_alerted = "model_alerted" in (booking.notes or "")
-            should_alert = (
-                _time_is_real(booking.booking_time)
-                and _client_confirmed_time(message_body, prior_time_saved)
-                and not already_alerted
-            )
-            if should_alert:
-                booking.notes = f"{(booking.notes or '').strip()} | model_alerted".strip(" |")
-                db.commit()
-
-            summary_lines = _booking_summary_lines(
-                booking,
-                phone=session_obj.phone_number,
-                channel=session_obj.channel or channel,
-                girl_name=matched_girl_name or "",
-            )
-            await ws_manager.broadcast("BOOKING_CREATED", {
-                "booking_id": booking.id,
-                "session_id": session_obj.id,
-                "client_name": booking.client_name,
-                "phone_number": session_obj.phone_number,
-                "service_name": booking.service_name,
-                "booking_date": booking.booking_date,
-                "booking_time": booking.booking_time,
-                "duration_minutes": booking.duration_minutes,
-                "notes": _clean_booking_notes(booking.notes or ""),
-                "summary": "\n".join(summary_lines),
-            })
-
-            # Text the model's own phone only after he confirms the time.
-            # This never stops replies to the client; the chat stays open.
-            alert_phone = (profile_alert_phone or "").strip()
-            if active_accounts <= 1:
-                alert_phone = (alert_phone or get_setting(db, "alert_phone", "") or os.getenv("ALERT_PHONE_NUMBER", "")).strip()
-            if should_alert and alert_phone and alert_phone.replace(" ", "") != session_obj.phone_number.replace(" ", ""):
-                alert_text = "\n".join(summary_lines)
-                try:
-                    dispatch_sms(
-                        to_number=alert_phone,
-                        body=alert_text,
-                        from_number=from_sim_number
+                should_alert = False
+                prior_time_saved = False
+                if existing_booking:
+                    prior_time_saved = _time_is_real(existing_booking.booking_time)
+                    if eb.client_name and not str(eb.client_name).lower().startswith("valued"):
+                        existing_booking.client_name = eb.client_name
+                    if eb.requested_date:
+                        existing_booking.booking_date = new_date
+                    # Never replace a real clock (8:00 PM) with "now" / TBD
+                    if _time_rank(new_time) > _time_rank(existing_booking.booking_time):
+                        existing_booking.booking_time = new_time
+                    elif _time_rank(new_time) == _time_rank(existing_booking.booking_time) and _time_rank(new_time) >= 2:
+                        existing_booking.booking_time = new_time
+                    if eb.duration_minutes:
+                        existing_booking.duration_minutes = new_dur
+                    if eb.notes:
+                        clean_new = _clean_booking_notes(eb.notes)
+                        if clean_new:
+                            prev_clean = _clean_booking_notes(existing_booking.notes or "")
+                            flagged = "model_alerted" in (existing_booking.notes or "")
+                            merged = clean_new if not prev_clean else (
+                                prev_clean if clean_new.lower() in prev_clean.lower() else f"{prev_clean}; {clean_new}"
+                            )
+                            existing_booking.notes = f"{merged} | model_alerted" if flagged else merged
+                    db.commit()
+                    booking = existing_booking
+                else:
+                    booking = Booking(
+                        session_id=session_obj.id,
+                        client_name=eb.client_name or session_obj.client_name or "Valued Guest",
+                        phone_number=session_obj.phone_number,
+                        service_name=eb.service_type or "Massage Session",
+                        booking_date=new_date,
+                        booking_time=new_time,
+                        duration_minutes=new_dur,
+                        party_size=eb.party_size or 1,
+                        status="pending",
+                        notes=_clean_booking_notes(eb.notes or "") or eb.notes,
                     )
-                except Exception as alert_err:
-                    logger.warning(f"Booking alert SMS failed: {alert_err}")
+                    db.add(booking)
+                    db.commit()
+                    db.refresh(booking)
+
+                already_alerted = "model_alerted" in (booking.notes or "")
+                should_alert = (
+                    _time_is_real(booking.booking_time)
+                    and _client_confirmed_time(message_body, prior_time_saved)
+                    and not already_alerted
+                )
+                if should_alert:
+                    booking.notes = f"{(booking.notes or '').strip()} | model_alerted".strip(" |")
+                    db.commit()
+
+                summary_lines = _booking_summary_lines(
+                    booking,
+                    phone=session_obj.phone_number,
+                    channel=session_obj.channel or channel,
+                    girl_name=matched_girl_name or "",
+                )
+                await ws_manager.broadcast("BOOKING_CREATED", {
+                    "booking_id": booking.id,
+                    "session_id": session_obj.id,
+                    "client_name": booking.client_name,
+                    "phone_number": session_obj.phone_number,
+                    "service_name": booking.service_name,
+                    "booking_date": booking.booking_date,
+                    "booking_time": booking.booking_time,
+                    "duration_minutes": booking.duration_minutes,
+                    "notes": _clean_booking_notes(booking.notes or ""),
+                    "summary": "\n".join(summary_lines),
+                })
+
+                # Text the model's own phone only after he confirms the time.
+                # This never stops replies to the client; the chat stays open.
+                alert_phone = (profile_alert_phone or "").strip()
+                if active_accounts <= 1:
+                    alert_phone = (alert_phone or get_setting(db, "alert_phone", "") or os.getenv("ALERT_PHONE_NUMBER", "")).strip()
+                if should_alert and alert_phone and alert_phone.replace(" ", "") != session_obj.phone_number.replace(" ", ""):
+                    alert_text = "\n".join(summary_lines)
+                    try:
+                        dispatch_sms(
+                            to_number=alert_phone,
+                            body=alert_text,
+                            from_number=from_sim_number
+                        )
+                    except Exception as alert_err:
+                        logger.warning(f"Booking alert SMS failed: {alert_err}")
 
         # Broadcast message to PWA
         await ws_manager.broadcast("MESSAGE_RECEIVED", {
