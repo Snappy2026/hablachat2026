@@ -13,6 +13,7 @@ from app.services.httpsms_service import (
     dispatch_sms,
     is_failed_sms_id,
     outbound_status_for_sid,
+    reconcile_queued_sms,
 )
 from app.services.whatsapp_service import whatsapp_service
 from app.services.websocket_mgr import ws_manager
@@ -102,6 +103,10 @@ def get_session_messages(
         .all()
     )
     rows.reverse()
+    # Catch missed httpSMS sent/failed webhooks so "Waiting on SIM" doesn't stick
+    queued = [m for m in rows if (m.sender or "") == "bot" and (m.status or "") == "queued" and m.twilio_sid]
+    if queued:
+        reconcile_queued_sms(db, queued[-8:])
     return rows
 
 @router.get("/{session_id}/street-actions")

@@ -96,6 +96,56 @@ class HttpSmsService:
 httpsms_service = HttpSmsService()
 
 
+def fetch_httpsms_status(message_id: str) -> str:
+    """Return provider status for one outbound SMS id, or '' if unknown."""
+    sid = (message_id or "").strip()
+    if not sid or is_failed_sms_id(sid) or sid.upper().startswith(("WA_", "ZERNIO_", "HTTPSMS_MOCK")):
+        return ""
+    if not httpsms_service.is_configured():
+        return ""
+    try:
+        res = requests.get(
+            f"{httpsms_service.base_url}/messages/{sid}",
+            headers={"x-api-key": httpsms_service._get_api_key(), "Accept": "application/json"},
+            timeout=6,
+        )
+        if res.status_code != 200:
+            return ""
+        data = res.json().get("data") or res.json()
+        return str(data.get("status") or "").lower()
+    except Exception as e:
+        logger.warning("httpSMS status fetch failed for %s: %s", sid, e)
+        return ""
+
+
+def reconcile_queued_sms(db, messages) -> int:
+    """
+    If webhooks were missed, catch queued bot SMS up with httpSMS truth.
+    Safe to call while loading a chat — updates at most a few recent rows.
+    """
+    updated = 0
+    for msg in messages or []:
+        if getattr(msg, "sender", None) != "bot":
+            continue
+        if (getattr(msg, "status", None) or "").lower() != "queued":
+            continue
+        sid = getattr(msg, "twilio_sid", None) or ""
+        provider = fetch_httpsms_status(sid)
+        if provider in ("sent", "delivered"):
+            msg.status = "sent"
+            updated += 1
+        elif provider in ("failed", "expired", "undeliverable"):
+            msg.status = "failed"
+            updated += 1
+    if updated:
+        try:
+            db.commit()
+        except Exception:
+            db.rollback()
+            return 0
+    return updated
+
+
 def dispatch_sms(to_number: str, body: str, from_number: str = None, attachments: list = None) -> str:
     """Send SMS/MMS via httpSMS (central SIM hub) if configured, otherwise Zernio."""
     if httpsms_service.is_configured():

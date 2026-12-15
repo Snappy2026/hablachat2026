@@ -1138,9 +1138,9 @@ async def httpsms_webhook(
         data = await request.json()
         event_type = (data.get("type") or "").strip()
         payload = data.get("data") if isinstance(data.get("data"), dict) else {}
-        ext_id = (
-            data.get("id")
-            or payload.get("id")
+        # Prefer the SMS message id inside data — data.id at the top is only the CloudEvent id
+        message_id = (
+            payload.get("id")
             or payload.get("message_id")
             or None
         )
@@ -1149,16 +1149,15 @@ async def httpsms_webhook(
         outbound_events = (
             "message.phone.sent",
             "message.phone.delivered",
-            "message.phone.failed",
-            "message.phone.expired",
-            "message.api.sent",
-            "message.api.failed",
+            "message.send.failed",
+            "message.send.expired",
         )
         if event_type in outbound_events or (
-            event_type.startswith("message.") and any(x in event_type for x in ("sent", "deliver", "fail", "expir"))
+            event_type.startswith("message.")
+            and any(x in event_type for x in ("sent", "deliver", "fail", "expir"))
             and "received" not in event_type
         ):
-            result = _apply_httpsms_outbound_status(ext_id, event_type, payload or {})
+            result = _apply_httpsms_outbound_status(message_id, event_type, payload or {})
             return result
 
         if event_type and event_type != "message.phone.received":
@@ -1173,7 +1172,7 @@ async def httpsms_webhook(
                 _process_httpsms_inbound,
                 from_num,
                 text_body,
-                ext_id,
+                message_id,
                 owner_sim,
             )
             return {"status": "accepted"}
