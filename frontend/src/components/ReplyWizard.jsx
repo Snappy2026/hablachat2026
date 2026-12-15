@@ -65,8 +65,10 @@ const WIZARD_COPY = {
         ],
         signoffLabel: 'Sign-off',
         signoffPresets: ['thanks babe x', 'x', 'xx', 'babe x'],
-        nationalityLabel: 'Nationality',
-        nationalityPlaceholder: 'e.g. Brazilian, Spanish, British…',
+        nationalityLabel: 'Nationality (important for her voice)',
+        nationalityPlaceholder: 'e.g. Brazilian, Colombian, Spanish…',
+        nationalityHint: 'Non-UK girls can say “sorry my English is not perfect” when he asks.',
+        nationalityPresets: ['Brazilian', 'Colombian', 'Spanish', 'Venezuelan', 'Romanian', 'British'],
         generalDetailsLabel: 'General details (Age, Look, Languages, Hours)',
         generalDetailsPlaceholder: 'e.g. 24yo, 5\'6", brunette, size 8, English & Spanish, 10am–11pm',
         aboutLabel: 'About me & my vibe (AI knowledge base)',
@@ -142,8 +144,10 @@ const WIZARD_COPY = {
         ],
         signoffLabel: 'Despedida',
         signoffPresets: ['gracias amor x', 'besos x', 'x', 'besitos x'],
-        nationalityLabel: 'Nacionalidad',
-        nationalityPlaceholder: 'ej. Brasileña, Española, Británica…',
+        nationalityLabel: 'Nacionalidad (importante para su voz)',
+        nationalityPlaceholder: 'ej. Brasileña, Colombiana, Española…',
+        nationalityHint: 'Si no es nativa de inglés, puede decir que su inglés no es perfecto.',
+        nationalityPresets: ['Brasileña', 'Colombiana', 'Española', 'Venezolana', 'Rumana', 'Británica'],
         generalDetailsLabel: 'Detalles generales (Edad, Físico, Idiomas, Horario)',
         generalDetailsPlaceholder: 'ej. 24 años, 1.68m, morena, español e inglés, 10am–11pm',
         aboutLabel: 'Sobre mí y mi estilo (base de conocimiento IA)',
@@ -219,8 +223,10 @@ const WIZARD_COPY = {
         ],
         signoffLabel: 'Assinatura',
         signoffPresets: ['obrigada amor x', 'beijos x', 'x', 'bjs x'],
-        nationalityLabel: 'Nacionalidade',
-        nationalityPlaceholder: 'ex. Brasileira, Espanhola, Britânica…',
+        nationalityLabel: 'Nacionalidade (importante para a voz dela)',
+        nationalityPlaceholder: 'ex. Brasileira, Colombiana, Espanhola…',
+        nationalityHint: 'Se não for nativa de inglês, pode dizer que o inglês não é perfeito.',
+        nationalityPresets: ['Brasileira', 'Colombiana', 'Espanhola', 'Venezuelana', 'Romena', 'Britânica'],
         generalDetailsLabel: 'Detalhes gerais (Idade, Aparência, Idiomas, Horário)',
         generalDetailsPlaceholder: 'ex. 24 anos, 1,68m, morena, português e inglês, 10h–23h',
         aboutLabel: 'Sobre mim e meu estilo (base de conhecimento IA)',
@@ -1256,9 +1262,28 @@ export default function ReplyWizard({
               />
             </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+            <div className="space-y-2">
               <div>
                 <label className="block text-[11px] text-[#bfb0b9] mb-1.5">{currentStep.nationalityLabel}</label>
+                {currentStep.nationalityHint ? (
+                  <p className="text-[10px] text-[#8f7a86] mb-1.5">{currentStep.nationalityHint}</p>
+                ) : null}
+                <div className="flex flex-wrap gap-1.5 mb-2">
+                  {(currentStep.nationalityPresets || []).map((preset) => (
+                    <button
+                      key={preset}
+                      type="button"
+                      onClick={() => setForm({ ...form, nationality: preset })}
+                      className={`px-2.5 py-1 rounded-full text-[11px] border transition ${
+                        (form.nationality || '').toLowerCase() === preset.toLowerCase()
+                          ? 'bg-[#351e2b] border-[#ed87a5] text-[#fff5f7]'
+                          : 'bg-[#241722] border-[#49303d] text-[#bfb0b9]'
+                      }`}
+                    >
+                      {preset}
+                    </button>
+                  ))}
+                </div>
                 <input
                   value={form.nationality || ''}
                   onChange={(e) => setForm({ ...form, nationality: e.target.value })}

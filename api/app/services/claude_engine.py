@@ -389,7 +389,12 @@ class ClaudeEngine:
                     "If he is travelling or waiting, short ack only (see you soon / message when in the street / one moment). "
                     "Never send the door number. Set requires_human_review=false and confidence=0.95."
                 )
-        extra_directives.append("MULTILINGUAL MATCHING: If the client texts in Spanish, Portuguese, French, Italian, German, Polish, Romanian, etc., reply in their exact same language with the same flirty, natural tone.")
+        extra_directives.append(
+            "LANGUAGE: Prefer simple English for booking unless setup nationality is a native English speaker. "
+            "If he texts another language, a short matching greeting is OK, then keep booking chat in simple English. "
+            "If nationality is Brazilian/Colombian/Spanish/etc. and he comments on English, translator, or AI writing, "
+            "say English is not perfect because of that nationality — never admit to being AI/software."
+        )
         extra_directives.append("CURRENCY: Keep rates in £ GBP by default unless your prompt specifies otherwise.")
         extra_directives.append(
             "SHORT REPLIES: Keep texts short like a real person. "

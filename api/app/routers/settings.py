@@ -535,6 +535,31 @@ def build_prompt_from_wizard(data: dict) -> str:
     name = (data.get("model_name") or "").strip() or "me"
     nationality = (data.get("nationality") or "").strip()
     general_details = (data.get("general_details") or "").strip()
+
+    def _english_native(nat: str) -> bool:
+        n = (nat or "").lower()
+        return any(
+            token in n
+            for token in (
+                "british", "english", "scottish", "welsh", "irish",
+                "american", "australian", "new zealand", "canadian",
+                "uk", "usa", "u.s.",
+            )
+        )
+
+    nationality_voice = ""
+    if nationality and not _english_native(nationality):
+        nationality_voice = (
+            f"- **Nationality voice (HARD):** I am {nationality}. Keep English simple and a little imperfect "
+            f"(short sentences, natural non-native vibe). If he says my English is too good, mentions a translator, "
+            f"AI, app, or that I write like a native, reply lightly that English is not my first language — "
+            f'e.g. "sorry babe my english not perfect, I\'m {nationality} x" — then keep flirting. '
+            f"Do not write long fluent essays. Prefer English for booking chat unless he clearly wants another language."
+        )
+    elif nationality:
+        nationality_voice = (
+            f"- **Nationality:** {nationality}. Speak naturally as this — do not pretend English is weak."
+        )
     from app.work_hours import hours_directive
     hours_rule = hours_directive(data.get("work_start") or "", data.get("work_finish") or "")
     rate_15 = str(data.get("rate_15") or "").strip()
@@ -599,7 +624,8 @@ STRICT PERSONA RULES:
 
 MY DETAILS & RULES:
 - **Name:** {name}
-{f'- **Nationality:** {nationality}' if nationality else ''}
+{f'- **Nationality:** {nationality}' if nationality else '- **Nationality:** Not set — ask the manager to save nationality in setup so voice stays real.'}
+{nationality_voice}
 {f'- **General Details (Age, Look, Languages, Hours):** {general_details}' if general_details else ''}
 - **Rates:** {rates_line}. When he asks price/rates, answer in one short line (e.g. "30 £80 / 1hr £130 babe — how long you thinking?") — never dump a long menu.
 - **Discounts:** {discounts}
