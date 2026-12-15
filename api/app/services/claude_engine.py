@@ -83,9 +83,16 @@ def _already_covered(history: List[Dict[str, str]], latest: str = "") -> List[st
 
     if re.search(r"what time|what time works|what time are you|que hora|que horas|que horas", bot_text):
         covered.append("what time")
-    if re.search(r"how long until|how long (till|until)|eta|cuando lleg|quanto tempo|how long (are|you|will)", bot_text):
+    if re.search(
+        r"how far (are|r) you|how long until|how long (till|until)|eta|cuando lleg|quanto tempo|how long (are|you|will)",
+        bot_text,
+    ):
         covered.append("ETA / how long until he arrives")
-    if re.search(r"how long|duration|30\s*min|60\s*min|1\s*hr|one hour|half hour", bot_text) and "how long until" not in bot_text:
+    if (
+        re.search(r"how long|duration|30\s*min|60\s*min|1\s*hr|one hour|half hour", bot_text)
+        and "how long until" not in bot_text
+        and "how far" not in bot_text
+    ):
         covered.append("duration / how long the visit")
     if re.search(r"postcode|postal|street|where (are|i am)|location|direccion|endereco", bot_text):
         covered.append("postcode / location")
@@ -268,28 +275,36 @@ class ClaudeEngine:
                 "Do not add a building number, another street, another postcode, or the door. "
                 "Do not invent an address. If he asks where you are before he is outside, send that saved text only."
             )
+            extra_directives.append(
+                'AVAILABLE NOW: If he only asks whether you are free/available now or free soon, reply exactly like '
+                '"I\'m available babe". Do NOT ask ETA, postcode travel time, or "what time works" in that same message.'
+            )
             if not asked_eta:
                 extra_directives.append(
-                    f'AVAILABLE NOW: If he asks whether you are free/available now, can come now, or free soon, reply like '
-                    f'"I\'m available babe — how long until you get to {saved}?" '
-                    'Do NOT say "available today" and do NOT ask "what time works" when he already said now.'
+                    f'MEET INTENTION: Only after he shows he wants to come/meet (come now, can I come, I\'ll come, on my way, '
+                    f'see you soon, heading over), ask separately: "how far are you from {saved}?" '
+                    "Do not stack that distance question onto a plain availability check."
                 )
             else:
                 extra_directives.append(
-                    "AVAILABLE NOW: You already asked how long until he arrives. Do not ask ETA or time again — just acknowledge and move the chat forward."
+                    "MEET INTENTION: You already asked how far he is. Do not ask distance/ETA or time again — just acknowledge and move the chat forward."
                 )
         else:
             extra_directives.append(
                 "LOCATION RULE: No postcode or street is saved. Do not send any address, street, postcode, building number, or door."
             )
+            extra_directives.append(
+                'AVAILABLE NOW: If he only asks whether you are free/available now or free soon, reply exactly like '
+                '"I\'m available babe". Do NOT ask distance/ETA or "what time works" in that same message.'
+            )
             if not asked_eta:
                 extra_directives.append(
-                    'AVAILABLE NOW: If he asks whether you are free/available now, reply "I\'m available babe — how long until you get here?" '
-                    'Do NOT say "available today" and do NOT ask "what time works" when he already said now.'
+                    'MEET INTENTION: Only after he shows he wants to come/meet, ask separately: '
+                    '"how far are you from here?" Do not stack that onto a plain availability check.'
                 )
             else:
                 extra_directives.append(
-                    "AVAILABLE NOW: You already asked how long until he arrives. Do not ask ETA or time again — just acknowledge and move the chat forward."
+                    "MEET INTENTION: You already asked how far he is. Do not ask distance/ETA or time again — just acknowledge and move the chat forward."
                 )
         extra_directives.append(
             "FACTS: Rates, services, extras, boundaries, hours, and place details come only from settings and this prompt. "
@@ -312,7 +327,8 @@ class ClaudeEngine:
         else:
             extra_directives.append(
                 "MEETING ORDER: Stay client-led until he wants to book. "
-                "If he says he is coming now / available now, confirm you are available and ask how long until he is at the saved postcode/street. "
+                "If he only asks available/free now → say you're available (do not ask ETA yet). "
+                "If he then shows intention to meet (come now / can I come / I'll come) → ask how far he is from the saved postcode/street. "
                 "If he asks for a later slot (today/tomorrow/tonight) or names booking, then ask what time. "
                 "Do not volunteer 'what time works' on a plain hi/morning. "
                 "Once a time is agreed, send the saved postcode/street if not already sent, then tell him to message when he is in the street. "
@@ -512,7 +528,7 @@ class ClaudeEngine:
                 result.extracted_booking = None
             elif volunteered_hours(result.reply_text) and not asked_for_hours(message_body):
                 result.reply_text = soft_opener_reply(message_body) if is_soft_opener(message_body) else (
-                    "Hey babe, I'm around today — what did you have in mind? x"
+                    "I'm around babe — what did you have in mind? x"
                 )
                 result.intent = "general_faq"
                 result.extracted_booking = None
@@ -613,7 +629,7 @@ class ClaudeEngine:
         # Model Photo Gallery Request
         photo_keywords = ["photo", "photos", "pic", "pics", "picture", "pictures", "send photos", "send pics", "photos of you", "pics of you", "see pics", "see photos"]
         if any(w in lower for w in photo_keywords):
-            photo_reply = "Hi babe, here are my photos! x"
+            photo_reply = "Here are my photos babe x"
             try:
                 from app.database import SessionLocal
                 from app.models import Client
@@ -624,7 +640,7 @@ class ClaudeEngine:
                     urls = json.loads(active_client.photo_urls)
                     if urls and len(urls) > 0:
                         formatted_links = "\n".join([f"• {u}" for u in urls])
-                        photo_reply = f"Hi babe, here are my photos:\n{formatted_links}\n\nthanks babe x"
+                        photo_reply = f"Here are my photos babe:\n{formatted_links}\n\nthanks babe x"
                 db.close()
             except Exception:
                 pass
@@ -649,34 +665,53 @@ class ClaudeEngine:
                 extracted_booking=None
             )
 
-        # 2. Short-Notice Availability
-        now_keywords = [
-            "come now", "see you now", "free now", "available now", "free soon",
-            "you available now", "are you available now", "u available now",
+        # 2. Short-Notice Availability — availability first; ETA only after meet intention
+        meet_now_keywords = [
+            "come now", "see you now", "can i come", "come in", "come over", "come today",
+            "can i see you", "see you in", "see you soon", "ill come", "i'll come",
+            "i can come", "wanna come", "want to come", "heading over",
             "free in", "free in20", "free in 20", "free in 30", "free in 15",
             "in 15mins", "in 15 mins", "in 20mins", "in 10mins",
         ]
-        later_keywords = [
-            "can i come", "come in", "come over", "come today",
-            "can i see you", "see you in", "see you soon",
-            "are you free", "available today", "free today",
-        ]
         place = (saved_location or "").strip() or "here"
         covered = _already_covered(history or [], text)
-        if any(w in lower for w in now_keywords) or re.search(r"\b(available|free)\s+now\b", lower):
-            if "ETA / how long until he arrives" in covered or "what time" in covered:
+        wants_meet_now = any(w in lower for w in meet_now_keywords) or re.search(
+            r"\b(can i|could i|i('ll| will)?)\s+(come|see you|visit)\b", lower
+        )
+        asks_available_now = (
+            re.search(r"\b(available|free)\s+now\b", lower)
+            or "free soon" in lower
+            or "are you free" in lower
+            or "are you available" in lower
+            or "you available" in lower
+            or "u available" in lower
+        )
+        asks_available_later = (
+            "available today" in lower or "free today" in lower
+        ) and not asks_available_now
+        if wants_meet_now:
+            if "ETA / how long until he arrives" in covered:
                 reply = "Yes babe, I'm free — message me when you're close x"
             else:
-                reply = f"I'm available babe — how long until you get to {place}?"
+                reply = f"how far are you from {place}?"
             return ClaudeAnalysisOutput(
                 reply_text=reply,
                 intent="booking_inquiry",
                 confidence=0.96,
                 requires_human_review=False,
-                review_reason="Available now — confirm without repeating questions.",
+                review_reason="Meet intention — ask distance separately.",
                 extracted_booking=None,
             )
-        if any(w in lower for w in later_keywords):
+        if asks_available_now:
+            return ClaudeAnalysisOutput(
+                reply_text="I'm available babe",
+                intent="booking_inquiry",
+                confidence=0.96,
+                requires_human_review=False,
+                review_reason="Availability check only — wait for meet intention before ETA.",
+                extracted_booking=None,
+            )
+        if asks_available_later:
             if "what time" in covered:
                 reply = "Yes babe I'm free — just tell me when you're heading over x"
             else:
@@ -686,14 +721,14 @@ class ClaudeEngine:
                 intent="booking_inquiry",
                 confidence=0.96,
                 requires_human_review=False,
-                review_reason="Interest received without repeating prior questions.",
+                review_reason="Later availability — ask time, not ETA yet.",
                 extracted_booking=None,
             )
 
         # 6. Cancellation
         if any(w in lower for w in ["cancel", "cancel my booking", "dont want to come", "not coming"]):
             return ClaudeAnalysisOutput(
-                reply_text="Hi babe, no worries we can do another time",
+                reply_text="No worries babe we can do another time",
                 intent="cancellation",
                 confidence=0.88,
                 requires_human_review=True,
@@ -704,7 +739,7 @@ class ClaudeEngine:
         # 5. Reschedule / Change Time
         if any(w in lower for w in ["reschedule", "change time", "move appointment", "move my booking", "different time"]):
             return ClaudeAnalysisOutput(
-                reply_text="Hi babe, I can definitely help you change or move your booking. Let me know what new time works for you!",
+                reply_text="I can change or move your booking babe — what new time works for you?",
                 intent="reschedule",
                 confidence=0.94,
                 requires_human_review=False,
@@ -726,7 +761,7 @@ class ClaudeEngine:
         # 8. Complaint / Refund
         if any(w in lower for w in ["unhappy", "bad", "terrible", "complain", "refund", "horrible", "disappointed"]):
             return ClaudeAnalysisOutput(
-                reply_text="Hi babe, sorry to hear this x",
+                reply_text="Sorry to hear this babe x",
                 intent="complaint",
                 confidence=0.80,
                 requires_human_review=True,
@@ -737,7 +772,7 @@ class ClaudeEngine:
         # 9. Location / Address / Postcode
         if any(w in lower for w in ["whereareyou", "address", "postcode", "location", "directions", "howtogetthere", "where are you"]):
             return ClaudeAnalysisOutput(
-                reply_text="Hi babe, its [postcode] x",
+                reply_text="Its [postcode] babe x",
                 intent="general_faq",
                 confidence=0.96,
                 requires_human_review=False,
@@ -931,7 +966,7 @@ class ClaudeEngine:
         # 3. Services & Pricing
         if any(w in lower for w in ["price", "cost", "how much", "rate", "rates", "services", "price list"]):
             return ClaudeAnalysisOutput(
-                reply_text="Hi babe, here are my services and prices:\n• 60 mins (£130), 30 mins (£80)\n• Full Body Relaxation & Stretch\n• Aromatherapy & Sensual Care\nLet me know what time you are thinking to book and how long you would like!\nthanks babe x",
+                reply_text="Here are my services and prices babe:\n• 60 mins (£130), 30 mins (£80)\n• Full Body Relaxation & Stretch\n• Aromatherapy & Sensual Care\nLet me know what time you are thinking to book and how long you would like!\nthanks babe x",
                 intent="pricing",
                 confidence=0.96,
                 requires_human_review=False,
@@ -953,7 +988,7 @@ class ClaudeEngine:
             elif "saturday" in lower: date_str = "Saturday"
 
             return ClaudeAnalysisOutput(
-                reply_text=f"Hi babe, I can do {date_str} at {time_str}! Let me know if that time works for you and how long you'd like.\nthanks babe x",
+                reply_text=f"I can do {date_str} at {time_str} babe — does that work, and how long would you like? x",
                 intent="booking_inquiry",
                 confidence=0.94,
                 requires_human_review=False,
@@ -971,7 +1006,7 @@ class ClaudeEngine:
 
         # Default catch-all
         return ClaudeAnalysisOutput(
-            reply_text="Hi babe, here are my services and prices:\n• 60 mins (£130), 30 mins (£80)\n• Full Body Relaxation & Stretch\n• Aromatherapy & Sensual Care\nLet me know what time you are thinking to book and how long you would like!\nthanks babe x",
+            reply_text="Here are my services and prices babe:\n• 60 mins (£130), 30 mins (£80)\n• Full Body Relaxation & Stretch\n• Aromatherapy & Sensual Care\nLet me know what time you are thinking to book and how long you would like!\nthanks babe x",
             intent="general_faq",
             confidence=0.82,
             requires_human_review=True,

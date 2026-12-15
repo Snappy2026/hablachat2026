@@ -23,16 +23,19 @@ This skill manages a structured repository of client inquiry simulations and the
 - **Note:** Never auto-send door/floor/buzz. Owner sends door from the app.
 
 ### 2. Short-Notice Availability (Mode: Auto)
-- **Triggers:** `can i come`, `come in`, `come over`, `come now`, `come today`, `can i see you`, `see you in`, `see you now`, `free in`, `free now`, `are you free`, `free soon`, `available now`, `available today`, `in 15mins`, `in 20mins`
-- **Preferred Reply (available now / come now):**
-  `I'm available babe — how long until you get to [postcode]?`
-- **Preferred Reply (available today / later):**
+- **Triggers (availability only):** `free now`, `are you free`, `free soon`, `available now`, `available today`
+- **Preferred Reply (availability only):**
+  `I'm available babe`
+- **Triggers (meet intention — separate follow-up):** `can i come`, `come in`, `come over`, `come now`, `come today`, `can i see you`, `see you in`, `see you now`, `ill come`, `heading over`, `in 15mins`, `in 20mins`
+- **Preferred Reply (after he shows he wants to meet):**
+  `how far are you from [postcode]?`
+- **Preferred Reply (available today / later, no meet-now intent):**
   `I'm available babe — what time are you thinking?`
 
 ### 3. Services & Pricing (Mode: Auto)
 - **Triggers:** `how much`, `rates`, `pricing`, `services`, `price list`, `price`, `cost`, `rate`
 - **Preferred Reply:**
-  `Hi babe, here are my services and prices:`
+  `Here are my services and prices babe:`
   `• 60 mins (£130), 30 mins (£80)`
   `• Full Body Relaxation & Stretch`
   `• Aromatherapy & Sensual Care`
@@ -42,19 +45,19 @@ This skill manages a structured repository of client inquiry simulations and the
 ### 4. Booking Request (Mode: Auto)
 - **Triggers:** `book`, `appointment`, `reserve`, `schedule`, `tomorrow`, `slot`
 - **Preferred Reply:**
-  `Hi babe, I can do [date] at [time]! Let me know if that time works for you and how long you'd like.`
+  `I can do [date] at [time] babe — does that work, and how long would you like?`
   `thanks babe x`
 
 ### 5. Reschedule / Change Time (Mode: Auto)
 - **Triggers:** `reschedule`, `change time`, `move appointment`, `move my booking`, `different time`
 - **Preferred Reply:**
-  `Hi babe, I can definitely help you change or move your booking. Let me know what new time works for you!`
+  `I can change or move your booking babe — what new time works for you?`
   `thanks babe x`
 
 ### 6. Cancellation (Mode: Review ⚠️)
 - **Triggers:** `cancel`, `cancel my booking`, `dont want to come`, `not coming`, `different time`
 - **Preferred Reply:**
-  `Hi babe, no worries we can do another time`
+  `No worries babe we can do another time`
 
 ### 7. Discount / Deals / Negotiation (Mode: Review ⚠️)
 - **Triggers:** `discount`, `cheap`, `deal`, `negotiate`, `price match`, `is it free`, `for free`
@@ -64,12 +67,12 @@ This skill manages a structured repository of client inquiry simulations and the
 ### 8. Complaint / Refund (Mode: Review ⚠️)
 - **Triggers:** `unhappy`, `bad`, `terrible`, `complain`, `refund`, `horrible`, `disappointed`
 - **Preferred Reply:**
-  `Hi babe, sorry to hear this x`
+  `Sorry to hear this babe x`
 
 ### 9. Location / Address / Postcode (Mode: Auto)
 - **Triggers:** `whereareyou`, `address`, `postcode`, `location`, `directions`, `howtogetthere`
 - **Preferred Reply:**
-  `Hi babe, its [postcode] x`
+  `Its [postcode] babe x`
 
 ### 10. Opening Hours / Working Days (Mode: Auto)
 - **Triggers:** `whattimedoyouopen`, `openinghours`, `what days`, `whenareyouopen`, `hours`, `working hours`, `closed`, `what time are you working until`
@@ -88,11 +91,12 @@ This skill manages a structured repository of client inquiry simulations and the
 - **Preferred Reply:**
   `There is parking in the street and all around, check the postcode babe and let me know x`
 
-### 13. General Greeting / Hello (Mode: Auto)
+### 13. General Greeting / Hello (Mode: Auto — first reply of thread only)
 - **Triggers:** `hi`, `hello`, `hey`, `hiya`, `goodmorning`, `good afternoon`, `goodevening`
-- **Preferred Reply:**
-  `Hey babe, I'm around today x`
-  (Morning: `Morning babe, I'm available today x` — no start/finish times unless he asks)
+- **Preferred Reply (first message only):**
+  `Hey babe, how are you? x`
+  (Morning: `Morning babe, how are you? x` — no start/finish times unless he asks.
+  Never open later replies with Hi/Hey babe.)
 
 ### 14. Thank You / Goodbye (Mode: Auto)
 - **Triggers:** `thankyou`, `thanks`, `cheers`, `bye`, `seeyoulater`, `seeyousoon`, `ta`
@@ -153,7 +157,7 @@ This skill manages a structured repository of client inquiry simulations and the
 ### 23. Incall vs Outcall (Mode: Auto)
 - **Triggers:** `outcall`, `hotel`, `visit me`, `come to my place`, `do you visit`
 - **Preferred Reply:**
-  `Hi babe, I only do incalls at my place, let me know when you want to come over x`
+  `I only do incalls at my place babe — let me know when you want to come over x`
 
 ### 24. Phone Call Request (Mode: Auto)
 - **Triggers:** `can i call`, `can i call you`, `call you`, `want to call`, `phone call`, `ring you`, `ring me`, `talk on the phone`

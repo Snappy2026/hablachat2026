@@ -19,7 +19,7 @@ def seed_demo_data():
         from app.models import ReplyPattern
         availability = db.query(ReplyPattern).filter(ReplyPattern.category == "Short-Notice Availability").first()
         if availability:
-            availability.preferred_reply = "I'm available babe — how long until you get to [postcode]?"
+            availability.preferred_reply = "I'm available babe"
 
         street = db.query(ReplyPattern).filter(ReplyPattern.category == "Street Arrival & Door Number").first()
         if street:
@@ -66,36 +66,36 @@ def seed_demo_data():
                 ),
                 ReplyPattern(
                     category="Short-Notice Availability",
-                    keywords="can i come, come in, come over, come now, come today, can i see you, see you in, see you now, free in, free now, are you free, free soon, available now, available today, in 15mins, in 20mins",
-                    preferred_reply="I'm available babe — how long until you get to [postcode]?",
+                    keywords="free now, are you free, free soon, available now, available today",
+                    preferred_reply="I'm available babe",
                     auto_send=True,
                     confidence_score=0.96
                 ),
                 ReplyPattern(
                     category="Services & Pricing",
                     keywords="how much, rates, pricing, services, price list, price, cost, rate",
-                    preferred_reply="Hi babe, here are my services and prices:\n• 60 mins (£130), 30 mins (£80)\n• Full Body Relaxation & Stretch\n• Aromatherapy & Sensual Care\nLet me know what time you are thinking to book and how long you would like!\nthanks babe x",
+                    preferred_reply="Here are my services and prices babe:\n• 60 mins (£130), 30 mins (£80)\n• Full Body Relaxation & Stretch\n• Aromatherapy & Sensual Care\nLet me know what time you are thinking to book and how long you would like!\nthanks babe x",
                     auto_send=True,
                     confidence_score=0.96
                 ),
                 ReplyPattern(
                     category="Booking Request",
                     keywords="book, appointment, reserve, schedule, tomorrow, slot",
-                    preferred_reply="Hi babe, I can do [date] at [time]! Let me know if that time works for you and how long you'd like.\nthanks babe x",
+                    preferred_reply="I can do [date] at [time] babe — does that work, and how long would you like?\nthanks babe x",
                     auto_send=True,
                     confidence_score=0.95
                 ),
                 ReplyPattern(
                     category="Reschedule / Change Time",
                     keywords="reschedule, change time, move appointment, move my booking, different time",
-                    preferred_reply="Hi babe, I can definitely help you change or move your booking. Let me know what new time works for you!\nthanks babe x",
+                    preferred_reply="I can change or move your booking babe — what new time works for you?\nthanks babe x",
                     auto_send=True,
                     confidence_score=0.94
                 ),
                 ReplyPattern(
                     category="Cancellation",
                     keywords="cancel, cancel my booking, dont want to come, not coming, different time",
-                    preferred_reply="Hi babe, no worries we can do another time",
+                    preferred_reply="No worries babe we can do another time",
                     auto_send=False,
                     confidence_score=0.88
                 ),
@@ -109,14 +109,14 @@ def seed_demo_data():
                 ReplyPattern(
                     category="Complaint / Refund",
                     keywords="unhappy, bad, terrible, complain, refund, horrible, disappointed",
-                    preferred_reply="Hi babe, sorry to hear this x",
+                    preferred_reply="Sorry to hear this babe x",
                     auto_send=False,
                     confidence_score=0.80
                 ),
                 ReplyPattern(
                     category="Location / Address / Postcode",
                     keywords="whereareyou, address, postcode, location, directions, howtogetthere",
-                    preferred_reply="Hi babe, its [postcode] x",
+                    preferred_reply="Its [postcode] babe x",
                     auto_send=True,
                     confidence_score=0.96
                 ),

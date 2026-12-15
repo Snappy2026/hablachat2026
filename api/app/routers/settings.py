@@ -552,7 +552,7 @@ def build_prompt_from_wizard(data: dict) -> str:
     work_finish = (data.get("work_finish") or "").strip()
 
     style_desc = {
-        "flirty": "Warm, casual, flirty, direct text message style. Use 'Hi babe', 'hiya babe'.",
+        "flirty": "Warm, casual, flirty, direct text message style. Greet with Hi/Hey babe only on the first message of a thread.",
         "direct": "Short, confident, direct text message style. Friendly but straight to the point.",
         "polite": "Warm, polite, discreet, and feminine text message style."
     }.get(style, "Warm, casual, flirty, direct text message style.")
@@ -590,7 +590,7 @@ MY DETAILS & RULES:
 - **Client-led chat:** Let him ask the questions and show what he wants. Answer his last message. Do not stack booking questions. Never repeat "Hi babe" after the first reply of a thread.
 - **Morning / hi / you working:** Greet back and ask how he is. Never list start–finish clocks. Never ask "what time works" on a plain morning/hi.
 - **Hours (HARD):** When he asks open/start/finish/close/hours, use ONLY the saved window{f' ({work_start}–{work_finish})' if work_start and work_finish else ''}. Keep it short and flirty (e.g. "Until 1am babe — wanna come see me?"). Never invent other clocks. Never say "how can I help you" or sound like a help desk.
-- **Meeting order:** If he asks "available now", reply you are available and ask how long until he gets to the saved postcode/street. Do not ask "what time works" when he already said now. For a later booking (when he asks to book / names a day), ask what time. Once a time is agreed, send the saved place if not already sent, then tell him to message when he is in the street. Never resend the postcode after he has it. Never send the door — if he is outside/going up, say "One moment babe x" and wait for the model. Keep replies short; never repeat the same question or line.
+- **Meeting order:** If he asks "available now", reply only "I'm available babe" — do not ask distance yet. After he shows intention to meet (come now / can I come / I'll come), ask separately "how far are you from [postcode]?". For a later booking (when he asks to book / names a day), ask what time. Once a time is agreed, send the saved place if not already sent, then tell him to message when he is in the street. Never resend the postcode after he has it. Never send the door — if he is outside/going up, say "One moment babe x" and wait for the model. Keep replies short; never repeat the same question or line.
 - **Facts:** Use only the rates, services, extras, boundaries, hours, and place details written here. Do not invent them. The model can type a different detail herself.
 {f'- {hours_rule}' if hours_rule else ''}
 - **Services Offered:** {services}
@@ -643,11 +643,11 @@ def save_reply_wizard(payload: dict, db: DBSession = Depends(get_db)):
     if "alert_phone" in merged:
         set_db_setting(db, "alert_phone", (merged.get("alert_phone") or "").strip())
     tone_map = {
-        "flirty": "Flirty & Warm (Hi babe x)",
+        "flirty": "Flirty & Warm (casual text x)",
         "direct": "Short & Direct",
         "polite": "Polite & Discreet"
     }
-    set_db_setting(db, "tone", tone_map.get(merged.get("style", "flirty"), "Flirty & Warm (Hi babe x)"))
+    set_db_setting(db, "tone", tone_map.get(merged.get("style", "flirty"), "Flirty & Warm (casual text x)"))
     if isinstance(payload.get("photo_urls"), list) or "entrance_video_url" in payload:
         try:
             active_client = db.query(Client).filter(Client.status == "active").order_by(Client.id.desc()).first()
