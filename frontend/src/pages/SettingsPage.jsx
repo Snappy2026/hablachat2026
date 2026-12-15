@@ -26,6 +26,59 @@ function SetupChips({ missing = [], ready = false }) {
   );
 }
 
+/** Stable component types — defining these inside SettingsPage remounted children on every poll/re-render and reset wizard step. */
+function MenuRow({ id, title, meta, emphasize = false, onSelect }) {
+  return (
+    <button
+      type="button"
+      onClick={() => onSelect?.(id)}
+      className={`w-full flex items-center gap-2 border-b border-[#49303d]/70 px-1 py-2.5 text-left last:border-b-0 hover:bg-[#241722]/50 transition ${
+        emphasize ? 'py-3' : ''
+      }`}
+    >
+      <span className="min-w-0 flex-1">
+        <span className={`block truncate ${emphasize ? 'text-[15px] font-semibold text-[#fff5f7]' : 'text-[13px] font-medium text-[#fff5f7]'}`}>
+          {title}
+        </span>
+      </span>
+      {meta}
+      <ChevronRight className="w-3.5 h-3.5 text-[#6f5f68] shrink-0" />
+    </button>
+  );
+}
+
+function Section({ label, children }) {
+  return (
+    <section className="space-y-1">
+      {label ? (
+        <p className="px-1 text-[10px] font-semibold uppercase tracking-[0.14em] text-[#8f7d87]">{label}</p>
+      ) : null}
+      <div className="rounded-xl border border-[#49303d] bg-[#161016] px-2.5">
+        {children}
+      </div>
+    </section>
+  );
+}
+
+function PanelShell({ title, children, onBack }) {
+  return (
+    <div className="space-y-3">
+      <div className="flex items-center gap-2">
+        <button
+          type="button"
+          onClick={onBack}
+          className="inline-flex items-center gap-1.5 rounded-xl border border-[#49303d] bg-[#241722] px-2.5 py-1.5 text-[11px] font-bold text-[#fff5f7]"
+        >
+          <ArrowLeft className="w-3.5 h-3.5" />
+          Back
+        </button>
+        <h2 className="hc-serif text-base font-semibold text-[#fff5f7]">{title}</h2>
+      </div>
+      {children}
+    </div>
+  );
+}
+
 export default function SettingsPage({ onOpenChats = () => {} }) {
   const { t } = useLanguage();
   const [settingsData, setSettingsData] = useState(null);
@@ -117,6 +170,8 @@ export default function SettingsPage({ onOpenChats = () => {} }) {
 
   useEffect(() => {
     if (!isMasterAdmin) return undefined;
+    // Don't poll while editing a girl — parent re-renders were remounting the wizard
+    if (panel === 'girl-setup' || panel === 'bot-setup') return undefined;
     let stop = false;
     const pull = () => {
       getVivastreetStatus()
@@ -145,7 +200,7 @@ export default function SettingsPage({ onOpenChats = () => {} }) {
       stop = true;
       clearInterval(timer);
     };
-  }, [isMasterAdmin]);
+  }, [isMasterAdmin, panel]);
 
   const fetchClients = async () => {
     try {
@@ -177,59 +232,15 @@ export default function SettingsPage({ onOpenChats = () => {} }) {
 
   const vivaOk = Boolean(viva.connected && !viva.warning);
 
-  const MenuRow = ({ id, title, meta, emphasize = false }) => (
-    <button
-      type="button"
-      onClick={() => setPanel(id)}
-      className={`w-full flex items-center gap-2 border-b border-[#49303d]/70 px-1 py-2.5 text-left last:border-b-0 hover:bg-[#241722]/50 transition ${
-        emphasize ? 'py-3' : ''
-      }`}
-    >
-      <span className="min-w-0 flex-1">
-        <span className={`block truncate ${emphasize ? 'text-[15px] font-semibold text-[#fff5f7]' : 'text-[13px] font-medium text-[#fff5f7]'}`}>
-          {title}
-        </span>
-      </span>
-      {meta}
-      <ChevronRight className="w-3.5 h-3.5 text-[#6f5f68] shrink-0" />
-    </button>
-  );
-
-  const Section = ({ label, children }) => (
-    <section className="space-y-1">
-      {label ? (
-        <p className="px-1 text-[10px] font-semibold uppercase tracking-[0.14em] text-[#8f7d87]">{label}</p>
-      ) : null}
-      <div className="rounded-xl border border-[#49303d] bg-[#161016] px-2.5">
-        {children}
-      </div>
-    </section>
-  );
-
-  const PanelShell = ({ title, children }) => (
-    <div className="space-y-3">
-      <div className="flex items-center gap-2">
-        <button
-          type="button"
-          onClick={() => {
-            if (panel === 'girl-setup') {
-              setEditingClient(null);
-              setEditingProfileId('');
-              setPanel('roster');
-              return;
-            }
-            setPanel('menu');
-          }}
-          className="inline-flex items-center gap-1.5 rounded-xl border border-[#49303d] bg-[#241722] px-2.5 py-1.5 text-[11px] font-bold text-[#fff5f7]"
-        >
-          <ArrowLeft className="w-3.5 h-3.5" />
-          Back
-        </button>
-        <h2 className="hc-serif text-base font-semibold text-[#fff5f7]">{title}</h2>
-      </div>
-      {children}
-    </div>
-  );
+  const handlePanelBack = () => {
+    if (panel === 'girl-setup') {
+      setEditingClient(null);
+      setEditingProfileId('');
+      setPanel('roster');
+      return;
+    }
+    setPanel('menu');
+  };
 
   const handlePlanChange = async (clientId, planType) => {
     try {
@@ -433,22 +444,22 @@ export default function SettingsPage({ onOpenChats = () => {} }) {
       </div>
 
       <Section>
-        <MenuRow id="roster" title="Client roster" emphasize />
-        <MenuRow id="verifications" title="Client Verifications" meta={vivaMeta} />
+        <MenuRow onSelect={setPanel} id="roster" title="Client roster" emphasize />
+        <MenuRow onSelect={setPanel} id="verifications" title="Client Verifications" meta={vivaMeta} />
       </Section>
 
       <Section label="Payments">
-        <MenuRow id="payments" title="Received & refunds" />
+        <MenuRow onSelect={setPanel} id="payments" title="Received & refunds" />
       </Section>
 
       <Section label="Master setup">
-        <MenuRow id="prices" title="Subscription prices" />
-        <MenuRow id="trial" title="24-hour trial link" />
-        <MenuRow id="affiliates" title="Affiliate links" />
-        <MenuRow id="passcode" title="Master passcode" />
-        <MenuRow id="prompt" title="Master system prompt" />
-        <MenuRow id="replies" title="Simulation reply library" />
-        <MenuRow id="signoff" title="Message sign-off" />
+        <MenuRow onSelect={setPanel} id="prices" title="Subscription prices" />
+        <MenuRow onSelect={setPanel} id="trial" title="24-hour trial link" />
+        <MenuRow onSelect={setPanel} id="affiliates" title="Affiliate links" />
+        <MenuRow onSelect={setPanel} id="passcode" title="Master passcode" />
+        <MenuRow onSelect={setPanel} id="prompt" title="Master system prompt" />
+        <MenuRow onSelect={setPanel} id="replies" title="Simulation reply library" />
+        <MenuRow onSelect={setPanel} id="signoff" title="Message sign-off" />
       </Section>
     </div>
   );
@@ -473,8 +484,8 @@ export default function SettingsPage({ onOpenChats = () => {} }) {
         )}
       </div>
       <Section>
-        <MenuRow id="bot-setup" title="Bot setup" emphasize />
-        <MenuRow id="signoff" title="Message sign-off" />
+        <MenuRow onSelect={setPanel} id="bot-setup" title="Bot setup" emphasize />
+        <MenuRow onSelect={setPanel} id="signoff" title="Message sign-off" />
       </Section>
     </div>
   );
@@ -484,7 +495,7 @@ export default function SettingsPage({ onOpenChats = () => {} }) {
       {panel === 'menu' && (isMasterAdmin ? masterMenu : memberMenu)}
 
       {panel === 'girl-setup' && isMasterAdmin && editingClient && (
-        <PanelShell title={editingClient.model_name || 'Girl setup'}>
+        <PanelShell onBack={handlePanelBack} title={editingClient.model_name || 'Girl setup'}>
           <ReplyWizard
             key={`client-${editingClient.id}-p-${editingProfileId || 'main'}`}
             clientId={editingClient.id}
@@ -510,7 +521,7 @@ export default function SettingsPage({ onOpenChats = () => {} }) {
       )}
 
       {panel === 'bot-setup' && !isMasterAdmin && (
-        <PanelShell title="Bot setup">
+        <PanelShell onBack={handlePanelBack} title="Bot setup">
           {typeof window !== 'undefined' && localStorage.getItem('hc_need_setup') === '1' ? (
             <div className="rounded-xl border border-[#49303d] bg-[#161016] px-3 py-2 mb-2 text-[11px] text-[#bfb0b9]">
               You&apos;re paid — finish rates and your line so replies go out correctly.
@@ -533,7 +544,7 @@ export default function SettingsPage({ onOpenChats = () => {} }) {
       )}
 
       {isMasterAdmin && panel === 'passcode' && (
-        <PanelShell title="Master passcode">
+        <PanelShell onBack={handlePanelBack} title="Master passcode">
           <div className="rounded-2xl border border-rose-800/60 bg-rose-950/20 p-3 space-y-2">
             <div className="flex gap-2">
               <input
@@ -566,7 +577,7 @@ export default function SettingsPage({ onOpenChats = () => {} }) {
       )}
 
       {isMasterAdmin && panel === 'verifications' && (
-        <PanelShell title="Client Verifications">
+        <PanelShell onBack={handlePanelBack} title="Client Verifications">
           <div className={`rounded-2xl border bg-[#1c131c]/90 p-3 space-y-2 ${viva.warning || !viva.connected ? 'border-rose-500/50' : 'border-[#49303d]'}`}>
             <div className="flex items-center gap-2">
               <img src="/client-verifications.png" alt="" className="h-9 w-auto" />
@@ -615,7 +626,7 @@ export default function SettingsPage({ onOpenChats = () => {} }) {
 
       {/* 👑 MASTER ADMIN EXCLUSIVE CONTROLS */}
       {isMasterAdmin && panel === 'prices' && (
-        <PanelShell title="Subscription prices">
+        <PanelShell onBack={handlePanelBack} title="Subscription prices">
           <div className="w-fit max-w-full rounded-2xl border border-[#49303d] bg-[#1c131c]/90 p-2.5">
             <div className="flex flex-wrap items-end gap-2">
                 <h3 className="hc-serif mb-1 font-semibold text-sm text-[#fff5f7]">
@@ -695,7 +706,7 @@ export default function SettingsPage({ onOpenChats = () => {} }) {
       )}
 
       {isMasterAdmin && panel === 'trial' && (
-        <PanelShell title="24-hour trial link">
+        <PanelShell onBack={handlePanelBack} title="24-hour trial link">
           <div className="rounded-2xl border border-[#49303d] bg-[#1c131c]/90 p-3.5 space-y-2.5">
             <h3 className="hc-serif font-semibold text-sm text-[#fff5f7]">Trial URL</h3>
             <p className="text-[11px] text-[#bfb0b9]">Give this out for 24 hours on 07562859247. A new link turns the previous one off.</p>
@@ -743,7 +754,7 @@ export default function SettingsPage({ onOpenChats = () => {} }) {
       )}
 
       {isMasterAdmin && panel === 'payments' && (
-        <PanelShell title="Payments">
+        <PanelShell onBack={handlePanelBack} title="Payments">
           <div className="space-y-3">
             <div className="grid grid-cols-2 gap-2">
               <div className="rounded-xl border border-[#49303d] bg-[#161016] px-3 py-2.5">
@@ -842,7 +853,7 @@ export default function SettingsPage({ onOpenChats = () => {} }) {
       )}
 
       {isMasterAdmin && panel === 'affiliates' && (
-        <PanelShell title="Affiliate links">
+        <PanelShell onBack={handlePanelBack} title="Affiliate links">
           <div className="rounded-2xl border border-[#49303d] bg-[#1c131c]/90 p-3.5 space-y-3">
             <div>
               <p className="text-[11px] text-[#bfb0b9]">Each person gets their own link. You see visits, signups, trials, and payments.</p>
@@ -934,7 +945,7 @@ export default function SettingsPage({ onOpenChats = () => {} }) {
       )}
 
       {isMasterAdmin && panel === 'roster' && (
-        <PanelShell title="Client roster">
+        <PanelShell onBack={handlePanelBack} title="Client roster">
           <div className="space-y-2">
             <div className="flex items-center gap-2">
               <input
@@ -1111,7 +1122,7 @@ export default function SettingsPage({ onOpenChats = () => {} }) {
       )}
 
       {isMasterAdmin && panel === 'prompt' && (
-        <PanelShell title="Master system prompt">
+        <PanelShell onBack={handlePanelBack} title="Master system prompt">
           <div className="glass-card p-4 rounded-2xl border border-slate-800 space-y-2">
             <p className="text-[11px] text-slate-400">Services, pricing, cancellation policies, and studio rules</p>
             <textarea
@@ -1135,7 +1146,7 @@ export default function SettingsPage({ onOpenChats = () => {} }) {
       )}
 
       {isMasterAdmin && panel === 'replies' && (
-        <PanelShell title="Simulation reply library">
+        <PanelShell onBack={handlePanelBack} title="Simulation reply library">
           <div className="glass-card p-4 rounded-2xl border border-slate-800 space-y-3">
             <div className="flex items-center justify-between">
               <p className="text-[11px] text-slate-400">Triggers and preferred responses</p>
@@ -1167,7 +1178,7 @@ export default function SettingsPage({ onOpenChats = () => {} }) {
       )}
 
       {panel === 'signoff' && (
-        <PanelShell title="Message sign-off">
+        <PanelShell onBack={handlePanelBack} title="Message sign-off">
           <form onSubmit={handleSave} className="rounded-xl border border-[#49303d] bg-[#161016] p-3 space-y-3">
             <div>
               <label className="block text-[11px] text-[#bfb0b9] mb-1">Reply language</label>
