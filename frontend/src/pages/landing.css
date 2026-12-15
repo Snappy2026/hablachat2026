@@ -4,7 +4,7 @@
 @font-face{font-family:'HC Playfair';src:url('/site/fonts/PlayfairDisplay_700Bold_Italic.ttf') format('truetype');font-weight:700;font-style:italic;font-display:swap}
 .hc-site{--bg:#10090e;--panel:#21131c;--panel-2:#2c1825;--pink:#f58db8;--pink-light:#ffd2e3;--ink:#fff7fa;--muted:#d1bfc9;--line:#543243;--dark:#240f1a;--serif:'HC Playfair',Georgia,serif;--sans:'HC Inter',Arial,sans-serif}
 .hc-site, .hc-site *{box-sizing:border-box}
-.hc-site{scroll-behavior:smooth;scroll-padding-top:20px}
+.hc-site{scroll-behavior:smooth;scroll-padding-top:84px}
 .hc-site{margin:0;min-height:100svh;color:var(--ink);background:var(--bg);font:400 16px/1.5 var(--sans);overflow-x:hidden}
 .hc-site, .hc-site button, .hc-site input, .hc-site select{font-family:var(--sans)}
 .hc-site button, .hc-site input, .hc-site select{font-size:inherit}
@@ -28,7 +28,7 @@
 .hc-site button[hidden], .hc-site div[hidden]{display:none!important}
 .hc-site .sr-only, .hc-site .skip-link:not(:focus){position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap}
 .hc-site .skip-link:focus{position:fixed;z-index:20;top:8px;left:8px;background:var(--ink);color:var(--dark);padding:8px 12px}
-.hc-site .nav-shell{background:#170c13;border-bottom:1px solid #422331;position:relative;z-index:3}
+.hc-site .nav-shell{background:#170c13;border-bottom:1px solid #422331;position:sticky;top:0;z-index:40}
 .hc-site .nav{display:flex;align-items:center;justify-content:space-between;gap:28px;min-height:76px}
 .hc-site .brand{width:225px;display:flex;align-items:center;flex-shrink:0}
 .hc-site .brand img{width:100%;height:auto}

@@ -828,12 +828,23 @@ export default function LandingPage({ onGetStarted, onOpenAdmin = () => {} }) {
   };
 
   return (
-    <div className="hc-site">
+    <div className="hc-site" id="top">
       <Sprite />
       <a href="#main" className="skip-link">{c.skip}</a>
       <header className="nav-shell">
         <div className="container nav">
-          <a className="brand" href="#top" aria-label="HablaChat home">
+          <a
+            className="brand"
+            href="#top"
+            aria-label="HablaChat home"
+            onClick={(e) => {
+              e.preventDefault();
+              window.scrollTo({ top: 0, behavior: 'smooth' });
+              if (window.location.hash) {
+                window.history.replaceState(null, '', window.location.pathname + window.location.search);
+              }
+            }}
+          >
             <img src="/site/full/logo-rose-gold.png" alt="HablaChat" width="2172" height="724" />
           </a>
           <nav className="desktop-nav" aria-label="Main navigation">
@@ -852,7 +863,7 @@ export default function LandingPage({ onGetStarted, onOpenAdmin = () => {} }) {
       </header>
 
       <main id="main">
-        <section className="hero" id="top">
+        <section className="hero">
           <picture className="hero-picture">
             <source srcSet="/site/web/hero.webp" type="image/webp" />
             <img src="/site/full/hero.png" alt={c.photoHero} width="1672" height="941" />
@@ -1232,7 +1243,17 @@ export default function LandingPage({ onGetStarted, onOpenAdmin = () => {} }) {
 
       <footer>
         <div className="container footer-grid">
-          <a className="brand footer-brand" href="#top">
+          <a
+            className="brand footer-brand"
+            href="#top"
+            onClick={(e) => {
+              e.preventDefault();
+              window.scrollTo({ top: 0, behavior: 'smooth' });
+              if (window.location.hash) {
+                window.history.replaceState(null, '', window.location.pathname + window.location.search);
+              }
+            }}
+          >
             <img src="/site/full/logo-rose-gold.png" alt="HablaChat" width="2172" height="724" />
           </a>
           <span>© {new Date().getFullYear()} HablaChat</span>
