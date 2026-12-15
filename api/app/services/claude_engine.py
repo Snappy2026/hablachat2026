@@ -180,7 +180,13 @@ class ClaudeEngine:
                 extracted_booking=None,
             )
 
-        from app.work_hours import is_soft_opener, soft_opener_reply, volunteered_hours
+        from app.work_hours import (
+            asked_for_hours,
+            hours_answer,
+            is_soft_opener,
+            soft_opener_reply,
+            volunteered_hours,
+        )
         if is_soft_opener(message_body):
             return ClaudeAnalysisOutput(
                 reply_text=soft_opener_reply(message_body),
@@ -188,6 +194,15 @@ class ClaudeEngine:
                 confidence=0.99,
                 requires_human_review=False,
                 review_reason="Soft greeting/check-in — no hours, no booking push.",
+                extracted_booking=None,
+            )
+        if asked_for_hours(message_body) and (work_start or "").strip() and (work_finish or "").strip():
+            return ClaudeAnalysisOutput(
+                reply_text=hours_answer(work_start, work_finish, message_body),
+                intent="general_faq",
+                confidence=0.99,
+                requires_human_review=False,
+                review_reason="Hours from setup only — casual invite, no robotic help desk tone.",
                 extracted_booking=None,
             )
 
@@ -761,7 +776,7 @@ class ClaudeEngine:
             ]
         ) or re.search(r"\b(hours|closed)\b", lower):
             return ClaudeAnalysisOutput(
-                reply_text=hours_answer(work_start, work_finish),
+                reply_text=hours_answer(work_start, work_finish, text),
                 intent="general_faq",
                 confidence=0.95,
                 requires_human_review=False,

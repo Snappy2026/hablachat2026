@@ -72,9 +72,11 @@ This skill manages a structured repository of client inquiry simulations and the
   `Hi babe, its [postcode] x`
 
 ### 10. Opening Hours / Working Days (Mode: Auto)
-- **Triggers:** `whattimedoyouopen`, `openinghours`, `what days`, `whenareyouopen`, `hours`, `working hours`, `closed`
-- **Preferred Reply:**
-  `Babe, im flexible just confirm when you want to come so we can make a booking`
+- **Triggers:** `whattimedoyouopen`, `openinghours`, `what days`, `whenareyouopen`, `hours`, `working hours`, `closed`, `what time are you working until`
+- **Preferred Reply (until / finish):**
+  `Until [finish] babe — wanna come see me? x`
+- **Preferred Reply (open hours window):**
+  `From [start] till [finish] babe — wanna come see me? x`
 
 ### 11. Payment Methods (Mode: Auto)
 - **Triggers:** `howtopay`, `cash`, `card`, `payment`, `banktransfer`, `doyoutakecard`

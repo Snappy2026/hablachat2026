@@ -187,27 +187,28 @@ def hours_answer(work_start: str, work_finish: str, message: str = "") -> str:
     start = parse_saved(work_start)
     finish = parse_saved(work_finish)
     if start is None or finish is None:
-        return "Babe, im flexible just confirm when you want to come so we can make a booking"
+        return "Babe im flexible — wanna come see me? x"
     low = (message or "").lower()
     # "what time are you working until" → finish only, from saved setup
     if any(w in low for w in ("until", "till", "til", "finish", "close", "how late")) and "start" not in low and "from" not in low:
-        return f"I'm working until {spoken(finish)} babe x"
-    return f"Babe I'm on from {spoken(start)} till {spoken(finish)} — what time were you thinking?"
+        return f"Until {spoken(finish)} babe — wanna come see me? x"
+    return f"From {spoken(start)} till {spoken(finish)} babe — wanna come see me? x"
 
 
 def sanitize_hours_reply(reply: str, message: str, work_start: str, work_finish: str) -> str:
     """
-    If the model invents clocks (9:28pm etc), replace with saved setup hours.
+    If he asked hours, always use our casual template (never keep robotic LLM endings).
+    If the model invents clocks, replace with saved setup hours.
     """
     text = reply or ""
+    if asked_for_hours(message):
+        return hours_answer(work_start, work_finish, message)
     if not volunteered_hours(text):
         return text
     start = parse_saved(work_start)
     finish = parse_saved(work_finish)
     if start is None or finish is None:
-        if asked_for_hours(message):
-            return hours_answer(work_start, work_finish, message)
-        return "Hey babe, I'm around today — what did you have in mind? x"
+        return "Hey babe, I'm around — wanna come see me? x"
     allowed = {spoken(start).lower(), spoken(finish).lower()}
     # Also accept bare hour forms without minutes when saved is on the hour
     for value in (start, finish):
@@ -219,9 +220,9 @@ def sanitize_hours_reply(reply: str, message: str, work_start: str, work_finish:
     )]
     if clocks and all(re.sub(r"\s+", "", c) in {a.replace(" ", "") for a in allowed} for c in clocks):
         return text
-    return hours_answer(work_start, work_finish, message) if asked_for_hours(message) else (
-        f"Hey babe, I'm around until {spoken(finish)} — what did you have in mind? x"
-        if finish is not None else "Hey babe, I'm around today — what did you have in mind? x"
+    return (
+        f"Hey babe, I'm around until {spoken(finish)} — wanna come see me? x"
+        if finish is not None else "Hey babe, I'm around — wanna come see me? x"
     )
 
 
