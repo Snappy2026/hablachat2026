@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { Sliders, Sparkles, Key, CheckCircle, AlertCircle, Save, MessageSquare, Tag, Smartphone } from 'lucide-react';
+import { Sparkles, Key, AlertCircle, Save, MessageSquare, Tag, ChevronRight, Users, Link2, Shield, ArrowLeft, SlidersHorizontal } from 'lucide-react';
 import { getSettings, updateSettings, getReplyPatterns, createReplyPattern, deleteReplyPattern, getOnboardingStatus, getAllClients, updateClientStatus, updateClientPhone, updateClientPasscode, updateClientPlan, updateClientGirlLine, deleteClientProfile, getWeeklyCharge, updateWeeklyCharge, getTrialLink, rotateTrialLink, getAffiliates, createAffiliate, deleteAffiliate, getVivastreetStatus, connectVivastreet } from '../services/api';
 
 import { useLanguage } from '../context/LanguageContext';
@@ -64,6 +64,7 @@ export default function SettingsPage({ onOpenChats = () => {} }) {
   const [affiliateName, setAffiliateName] = useState('');
   const [copiedRef, setCopiedRef] = useState('');
   const [viva, setViva] = useState({ connected: false, detail: 'Not signed in', warning: '' });
+  const [panel, setPanel] = useState('menu');
 
   useEffect(() => {
     fetchSettings();
@@ -134,8 +135,57 @@ export default function SettingsPage({ onOpenChats = () => {} }) {
   const openSetup = (client, profileId = '') => {
     setEditingClient(client);
     setEditingProfileId(profileId || '');
+    setPanel('girl-setup');
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
+
+  const goMenu = () => {
+    setPanel('menu');
+    setEditingClient(null);
+    setEditingProfileId('');
+  };
+
+  const MenuRow = ({ id, title, subtitle, icon: Icon }) => (
+    <button
+      type="button"
+      onClick={() => setPanel(id)}
+      className="w-full flex items-center gap-3 rounded-2xl border border-[#49303d] bg-[#1c131c]/90 px-3.5 py-3.5 text-left hover:border-[#ed87a5]/60 transition"
+    >
+      <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#351e2b] border border-[#a75b75]/40 text-[#ed87a5] shrink-0">
+        <Icon className="w-4 h-4" />
+      </span>
+      <span className="min-w-0 flex-1">
+        <span className="block text-sm font-semibold text-[#fff5f7]">{title}</span>
+        {subtitle ? <span className="block text-[11px] text-[#bfb0b9] mt-0.5 leading-snug">{subtitle}</span> : null}
+      </span>
+      <ChevronRight className="w-4 h-4 text-[#8f7d87] shrink-0" />
+    </button>
+  );
+
+  const PanelShell = ({ title, children }) => (
+    <div className="space-y-3">
+      <div className="flex items-center gap-2">
+        <button
+          type="button"
+          onClick={() => {
+            if (panel === 'girl-setup') {
+              setEditingClient(null);
+              setEditingProfileId('');
+              setPanel('roster');
+              return;
+            }
+            setPanel('menu');
+          }}
+          className="inline-flex items-center gap-1.5 rounded-xl border border-[#49303d] bg-[#241722] px-2.5 py-1.5 text-[11px] font-bold text-[#fff5f7]"
+        >
+          <ArrowLeft className="w-3.5 h-3.5" />
+          Back
+        </button>
+        <h2 className="hc-serif text-base font-semibold text-[#fff5f7]">{title}</h2>
+      </div>
+      {children}
+    </div>
+  );
 
   const handlePlanChange = async (clientId, planType) => {
     try {
@@ -305,34 +355,100 @@ export default function SettingsPage({ onOpenChats = () => {} }) {
       || (c.phone_number || '').toLowerCase().includes(query);
   });
 
+  const masterMenu = (
+    <div className="space-y-3">
+      <div className="flex items-start justify-between gap-2">
+        <div>
+          <h2 className="hc-serif text-xl font-semibold text-[#fff5f7]">Settings</h2>
+          <p className="text-[12px] text-[#bfb0b9] mt-1">Open one section at a time</p>
+        </div>
+        {canAccessMasterAdmin && (
+          <button
+            type="button"
+            onClick={() => {
+              setIsMasterAdmin(false);
+              setPanel('menu');
+            }}
+            className="px-2.5 py-1 rounded-lg text-[11px] font-extrabold border flex-shrink-0 bg-amber-500/20 text-amber-300 border-amber-500/40"
+          >
+            Member View
+          </button>
+        )}
+      </div>
+      <div className="space-y-2">
+        <MenuRow id="roster" title="Client roster" subtitle="Profiles, plans, lines, and chats" icon={Users} />
+        <MenuRow id="verifications" title="Client Verifications" subtitle={viva.detail || 'ClientEye status'} icon={Shield} />
+        <MenuRow id="prices" title="Subscription prices" subtitle="Weekly, monthly, agency" icon={Tag} />
+        <MenuRow id="trial" title="24-hour trial link" subtitle="Share or rotate the trial URL" icon={Link2} />
+        <MenuRow id="affiliates" title="Affiliate links" subtitle="Referrers, visits, and payouts" icon={Link2} />
+        <MenuRow id="passcode" title="Master passcode" subtitle="Change the admin passcode" icon={Key} />
+        <MenuRow id="prompt" title="Master system prompt" subtitle="Global Claude rules" icon={Sparkles} />
+        <MenuRow id="replies" title="Simulation reply library" subtitle="Triggers and preferred replies" icon={MessageSquare} />
+        <MenuRow id="signoff" title="Message sign-off" subtitle="Optional reply signature" icon={SlidersHorizontal} />
+      </div>
+    </div>
+  );
+
+  const memberMenu = (
+    <div className="space-y-3">
+      <div className="flex items-start justify-between gap-2">
+        <div>
+          <h2 className="hc-serif text-xl font-semibold text-[#fff5f7]">Settings</h2>
+          <p className="text-[12px] text-[#bfb0b9] mt-1">Open one section at a time</p>
+        </div>
+        {canAccessMasterAdmin && (
+          <button
+            type="button"
+            onClick={() => {
+              setIsMasterAdmin(true);
+              setPanel('menu');
+            }}
+            className="px-2.5 py-1.5 rounded-xl text-xs font-extrabold border bg-slate-800 text-slate-300 border-slate-700"
+          >
+            Master Admin
+          </button>
+        )}
+      </div>
+      <div className="space-y-2">
+        <MenuRow id="bot-setup" title="Bot setup" subtitle="Rates, hours, location, extras" icon={SlidersHorizontal} />
+        <MenuRow id="signoff" title="Message sign-off" subtitle="Optional reply signature" icon={Sparkles} />
+      </div>
+    </div>
+  );
+
   return (
     <div className="space-y-4 pb-20">
-      {isMasterAdmin && (
-        <div className="grid grid-cols-1 items-stretch gap-3 lg:grid-cols-3">
-          <div className="glass-panel rounded-2xl border border-slate-800 p-3 space-y-2">
-            <div className="flex items-start justify-between gap-2">
-              <h2 className="font-bold text-sm text-white">👑 Master Agency Admin Portal</h2>
-              {canAccessMasterAdmin && (
-                <button
-                  type="button"
-                  onClick={() => setIsMasterAdmin(false)}
-                  className="px-2.5 py-1 rounded-lg text-[11px] font-extrabold border flex-shrink-0 bg-amber-500/20 text-amber-300 border-amber-500/40"
-                >
-                  Member View
-                </button>
-              )}
-            </div>
-            <p className="text-[11px] text-slate-400">Open a profile below to edit her setup, plan, line, and chats</p>
-            <p className="text-[11px] text-amber-200">
-              Master Passcode <span className="font-mono text-white font-extrabold tracking-wider bg-amber-900/60 px-1.5 py-0.5 rounded">••••••••</span>
-            </p>
-          </div>
+      {panel === 'menu' && (isMasterAdmin ? masterMenu : memberMenu)}
 
+      {panel === 'girl-setup' && isMasterAdmin && editingClient && (
+        <PanelShell title={editingClient.model_name || 'Girl setup'}>
+          <ReplyWizard
+            key={`${editingClient.id}:${editingProfileId || 'first'}`}
+            clientId={editingClient.id}
+            initialProfileId={editingProfileId}
+            modelName={editingClient.model_name || ''}
+            multiGirl={editingClient.plan_type === 'agency_monthly' || Boolean(editingClient.multi_girl)}
+            onSaved={() => fetchClients()}
+          />
+        </PanelShell>
+      )}
+
+      {panel === 'bot-setup' && !isMasterAdmin && (
+        <PanelShell title="Bot setup">
+          <ReplyWizard
+            modelName={typeof window !== 'undefined' ? (localStorage.getItem('onboarding_model_name') || '') : ''}
+            multiGirl={typeof window !== 'undefined' && localStorage.getItem('onboarding_plan') === 'agency_monthly'}
+            onSaved={(res) => {
+              if (res?.system_prompt) setSystemPrompt(res.system_prompt);
+              if (res?.wizard?.signoff) setSignature(res.wizard.signoff);
+            }}
+          />
+        </PanelShell>
+      )}
+
+      {isMasterAdmin && panel === 'passcode' && (
+        <PanelShell title="Master passcode">
           <div className="rounded-2xl border border-rose-800/60 bg-rose-950/20 p-3 space-y-2">
-            <h3 className="font-bold text-sm text-rose-300 flex items-center gap-1.5">
-              <Key className="w-4 h-4 text-rose-400" />
-              <span>Master Admin Passcode</span>
-            </h3>
             <div className="flex gap-2">
               <input
                 type="text"
@@ -360,11 +476,15 @@ export default function SettingsPage({ onOpenChats = () => {} }) {
               <p className="text-[11px] text-emerald-400 font-bold">Passcode saved</p>
             )}
           </div>
+        </PanelShell>
+      )}
 
+      {isMasterAdmin && panel === 'verifications' && (
+        <PanelShell title="Client Verifications">
           <div className={`rounded-2xl border bg-[#1c131c]/90 p-3 space-y-2 ${viva.warning || !viva.connected ? 'border-rose-500/50' : 'border-[#49303d]'}`}>
             <div className="flex items-center gap-2">
               <img src="/client-verifications.png" alt="" className="h-9 w-auto" />
-              <h3 className="hc-serif font-semibold text-sm text-[#fff5f7]">Client Verifications</h3>
+              <h3 className="hc-serif font-semibold text-sm text-[#fff5f7]">ClientEye</h3>
             </div>
             <div className="flex items-center justify-between gap-2">
               <p className={`text-[11px] font-semibold ${viva.connected && !viva.warning ? 'text-emerald-300' : 'text-[#f5a9bf]'}`}>
@@ -404,56 +524,12 @@ export default function SettingsPage({ onOpenChats = () => {} }) {
               </div>
             )}
           </div>
-        </div>
-      )}
-
-      {isMasterAdmin && editingClient && (
-        <ReplyWizard
-          key={`${editingClient.id}:${editingProfileId || 'first'}`}
-          clientId={editingClient.id}
-          initialProfileId={editingProfileId}
-          modelName={editingClient.model_name || ''}
-          multiGirl={editingClient.plan_type === 'agency_monthly' || Boolean(editingClient.multi_girl)}
-          headerExtra={(
-            <button
-              type="button"
-              onClick={() => {
-                setEditingClient(null);
-                setEditingProfileId('');
-              }}
-              className="px-3 py-1.5 rounded-xl text-xs font-bold border border-[#49303d] text-[#fff5f7] bg-[#241722] flex-shrink-0"
-            >
-              Back to roster
-            </button>
-          )}
-          onSaved={() => fetchClients()}
-        />
-      )}
-
-      {!isMasterAdmin && (
-        <ReplyWizard
-          modelName={typeof window !== 'undefined' ? (localStorage.getItem('onboarding_model_name') || '') : ''}
-          multiGirl={typeof window !== 'undefined' && localStorage.getItem('onboarding_plan') === 'agency_monthly'}
-          headerExtra={canAccessMasterAdmin ? (
-            <button
-              type="button"
-              onClick={() => setIsMasterAdmin(true)}
-              className="px-3 py-1.5 rounded-xl text-xs font-extrabold border transition active:scale-95 flex-shrink-0 bg-slate-800 text-slate-300 border-slate-700"
-            >
-              👑 Master Admin Mode
-            </button>
-          ) : null}
-          onSaved={(res) => {
-            if (res?.system_prompt) setSystemPrompt(res.system_prompt);
-            if (res?.wizard?.signoff) setSignature(res.wizard.signoff);
-          }}
-        />
+        </PanelShell>
       )}
 
       {/* 👑 MASTER ADMIN EXCLUSIVE CONTROLS */}
-      {isMasterAdmin && (
-        <div className="space-y-4">
-          {/* Master Subscription Price Control */}
+      {isMasterAdmin && panel === 'prices' && (
+        <PanelShell title="Subscription prices">
           <div className="w-fit max-w-full rounded-2xl border border-[#49303d] bg-[#1c131c]/90 p-2.5">
             <div className="flex flex-wrap items-end gap-2">
               <h3 className="hc-serif mb-1 font-semibold text-sm text-[#fff5f7] flex items-center gap-1.5">
@@ -530,10 +606,13 @@ export default function SettingsPage({ onOpenChats = () => {} }) {
               </p>
             )}
           </div>
+        </PanelShell>
+      )}
 
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-3 items-start">
+      {isMasterAdmin && panel === 'trial' && (
+        <PanelShell title="24-hour trial link">
           <div className="rounded-2xl border border-[#49303d] bg-[#1c131c]/90 p-3.5 space-y-2.5">
-            <h3 className="hc-serif font-semibold text-sm text-[#fff5f7]">24-hour trial link</h3>
+            <h3 className="hc-serif font-semibold text-sm text-[#fff5f7]">Trial URL</h3>
             <p className="text-[11px] text-[#bfb0b9]">Give this out for 24 hours on 07562859247. A new link turns the previous one off.</p>
             <div className="flex flex-wrap gap-2">
               <input
@@ -575,11 +654,14 @@ export default function SettingsPage({ onOpenChats = () => {} }) {
               </button>
             </div>
           </div>
+        </PanelShell>
+      )}
 
+      {isMasterAdmin && panel === 'affiliates' && (
+        <PanelShell title="Affiliate links">
           <div className="rounded-2xl border border-[#49303d] bg-[#1c131c]/90 p-3.5 space-y-3">
             <div>
-              <h3 className="hc-serif font-semibold text-sm text-[#fff5f7]">Affiliate links</h3>
-              <p className="mt-1 text-[11px] text-[#bfb0b9]">Each person gets their own link. You see visits, signups, trials, and payments.</p>
+              <p className="text-[11px] text-[#bfb0b9]">Each person gets their own link. You see visits, signups, trials, and payments.</p>
             </div>
             <div className="flex flex-wrap gap-2">
               <input
@@ -664,14 +746,16 @@ export default function SettingsPage({ onOpenChats = () => {} }) {
               </div>
             ))}
           </div>
-          </div>
+        </PanelShell>
+      )}
 
-          {/* Registered Agency Members Roster */}
+      {isMasterAdmin && panel === 'roster' && (
+        <PanelShell title="Client roster">
           <div className="rounded-2xl border border-[#49303d] bg-[#1c131c]/90 p-4 space-y-3">
             <div className="flex items-center justify-between">
               <h3 className="hc-serif font-semibold text-base text-[#fff5f7] flex items-center gap-2">
                 <Key className="w-4 h-4 text-[#ed87a5]" />
-                <span>Client Roster &amp; Membership History</span>
+                <span>Membership history</span>
               </h3>
               <button
                 type="button"
@@ -842,40 +926,48 @@ export default function SettingsPage({ onOpenChats = () => {} }) {
                 )}
             </div>
           </div>
+        </PanelShell>
+      )}
 
-          {/* Master Claude Prompt & Engine Customization */}
+      {isMasterAdmin && panel === 'prompt' && (
+        <PanelShell title="Master system prompt">
           <div className="glass-card p-4 rounded-2xl border border-slate-800 space-y-2">
-            <h3 className="font-bold text-sm text-white flex items-center gap-1.5">
-              <Sparkles className="w-4 h-4 text-emerald-400" />
-              <span>Claude Master System Prompt</span>
-            </h3>
             <p className="text-[11px] text-slate-400">Services, pricing, cancellation policies, and studio rules</p>
             <textarea
               value={systemPrompt}
               onChange={(e) => setSystemPrompt(e.target.value)}
-              rows={6}
+              rows={10}
               className="w-full bg-slate-950 border border-slate-800 rounded-xl p-3 text-xs text-slate-200 font-mono focus:outline-none focus:ring-1 focus:ring-emerald-500"
             />
+            <button
+              type="button"
+              onClick={handleSave}
+              disabled={loading}
+              className="w-full bg-red-600 hover:bg-red-500 text-white font-bold text-sm py-3 rounded-xl flex items-center justify-center gap-2"
+            >
+              <Save className="w-4 h-4" />
+              {loading ? 'Saving…' : 'Save prompt'}
+            </button>
+            {savedMsg && <p className="text-center text-xs text-emerald-400 font-semibold">Saved</p>}
           </div>
+        </PanelShell>
+      )}
 
-          {/* Simulation Reply Library */}
+      {isMasterAdmin && panel === 'replies' && (
+        <PanelShell title="Simulation reply library">
           <div className="glass-card p-4 rounded-2xl border border-slate-800 space-y-3">
             <div className="flex items-center justify-between">
-              <h3 className="font-bold text-sm text-white flex items-center gap-1.5">
-                <MessageSquare className="w-4 h-4 text-teal-400" />
-                <span>Simulation Reply Library</span>
-              </h3>
+              <p className="text-[11px] text-slate-400">Triggers and preferred responses</p>
               <a
                 href="/thinking-sheet.html"
                 target="_blank"
                 rel="noopener noreferrer"
-                className="text-[11px] text-teal-300 hover:text-white font-semibold bg-teal-950/80 hover:bg-teal-900 px-2.5 py-1 rounded-lg border border-teal-700/60 transition flex items-center gap-1"
+                className="text-[11px] text-teal-300 hover:text-white font-semibold bg-teal-950/80 hover:bg-teal-900 px-2.5 py-1 rounded-lg border border-teal-700/60 transition"
               >
-                🧠 Print Thinking Sheet
+                Thinking sheet
               </a>
             </div>
-            <p className="text-[11px] text-slate-400">Define specific client inquiry triggers and your exact preferred responses.</p>
-            <div className="space-y-2 max-h-60 overflow-y-auto no-scrollbar">
+            <div className="space-y-2 max-h-[28rem] overflow-y-auto no-scrollbar">
               {replyPatterns.map((p) => (
                 <div key={p.id} className="p-3 bg-slate-950 rounded-xl border border-slate-800/90 flex items-start justify-between gap-2">
                   <div className="space-y-1">
@@ -890,42 +982,33 @@ export default function SettingsPage({ onOpenChats = () => {} }) {
               ))}
             </div>
           </div>
-        </div>
+        </PanelShell>
       )}
 
-      {!(isMasterAdmin && editingClient) && (
-      <form onSubmit={handleSave} className="space-y-4">
-        {/* Custom Message Signature */}
-        <div className="glass-card p-4 rounded-2xl border border-slate-800 space-y-2">
-          <h3 className="font-bold text-sm text-white flex items-center gap-1.5">
-            <Sparkles className="w-4 h-4 text-emerald-400" />
-            <span>Custom Message Sign-off</span>
-          </h3>
-          <p className="text-[11px] text-slate-400">This signature is added to the end of your automated client replies</p>
-          <input
-            type="text"
-            value={signature}
-            onChange={(e) => setSignature(e.target.value)}
-            placeholder="e.g. thanks babe x"
-            className="w-full bg-slate-950 border border-slate-800 rounded-xl px-3.5 py-2.5 text-xs text-white focus:outline-none focus:ring-1 focus:ring-emerald-500 font-medium"
-          />
-        </div>
-
-        <button
-          type="submit"
-          disabled={loading}
-          className="w-full bg-red-600 hover:bg-red-500 text-white font-bold text-sm py-3.5 rounded-xl shadow-lg flex items-center justify-center gap-2 transition active:scale-95"
-        >
-          <Save className="w-4 h-4" />
-          <span>{loading ? 'Saving Setup...' : 'Save Setup Settings'}</span>
-        </button>
-
-        {savedMsg && (
-          <p className="text-center text-xs text-emerald-400 font-semibold animate-fade-in">
-            ✅ Language, Tone & Settings updated successfully!
-          </p>
-        )}
-      </form>
+      {panel === 'signoff' && (
+        <PanelShell title="Message sign-off">
+          <form onSubmit={handleSave} className="glass-card p-4 rounded-2xl border border-slate-800 space-y-3">
+            <p className="text-[11px] text-slate-400">Added to the end of automated client replies when used</p>
+            <input
+              type="text"
+              value={signature}
+              onChange={(e) => setSignature(e.target.value)}
+              placeholder="e.g. thanks babe x"
+              className="w-full bg-slate-950 border border-slate-800 rounded-xl px-3.5 py-2.5 text-xs text-white focus:outline-none focus:ring-1 focus:ring-emerald-500 font-medium"
+            />
+            <button
+              type="submit"
+              disabled={loading}
+              className="w-full bg-red-600 hover:bg-red-500 text-white font-bold text-sm py-3 rounded-xl shadow-lg flex items-center justify-center gap-2 transition active:scale-95"
+            >
+              <Save className="w-4 h-4" />
+              <span>{loading ? 'Saving…' : 'Save sign-off'}</span>
+            </button>
+            {savedMsg && (
+              <p className="text-center text-xs text-emerald-400 font-semibold">Saved</p>
+            )}
+          </form>
+        </PanelShell>
       )}
     </div>
   );
