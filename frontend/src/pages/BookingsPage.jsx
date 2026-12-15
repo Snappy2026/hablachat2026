@@ -107,26 +107,29 @@ export default function BookingsPage({ onOpenChat }) {
   const [openMenuId, setOpenMenuId] = useState(null);
 
   useEffect(() => {
-    fetchBookings();
+    fetchBookings({ quiet: false });
     fetchReportsCount();
   }, []);
 
   useEffect(() => {
     const unsubscribe = wsService.subscribe((msg) => {
       if (msg.event === 'SAFETY_REPORT') fetchReportsCount();
+      if (msg.event === 'BOOKING_CREATED' || msg.event === 'BOOKING_UPDATED') {
+        fetchBookings({ quiet: true });
+      }
     });
     return () => {
       if (typeof unsubscribe === 'function') unsubscribe();
     };
   }, []);
 
-  const fetchBookings = async () => {
+  const fetchBookings = async ({ quiet = false } = {}) => {
     try {
       const data = await getBookings();
       setBookings(Array.isArray(data) ? data : []);
     } catch (err) {
       console.error('Error fetching bookings:', err);
-      setBookings([]);
+      if (!quiet) setBookings([]);
     } finally {
       setLoading(false);
     }

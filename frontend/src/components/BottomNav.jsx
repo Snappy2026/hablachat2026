@@ -2,7 +2,7 @@ import React from 'react';
 import { MessageCircle, CalendarCheck, Settings } from 'lucide-react';
 import { useLanguage } from '../context/LanguageContext';
 
-export default function BottomNav({ activeTab, setActiveTab, pendingReviewCount }) {
+export default function BottomNav({ activeTab, setActiveTab, pendingReviewCount, onPrefetchTab }) {
   const { t } = useLanguage();
 
   const tabs = [
@@ -32,8 +32,11 @@ export default function BottomNav({ activeTab, setActiveTab, pendingReviewCount 
           return (
             <button
               key={tab.id}
+              type="button"
               onClick={() => setActiveTab(tab.id)}
-              className={`relative flex flex-col items-center justify-center py-1.5 px-1 rounded-xl transition ${
+              onPointerEnter={() => onPrefetchTab?.(tab.id)}
+              onFocus={() => onPrefetchTab?.(tab.id)}
+              className={`relative flex flex-col items-center justify-center py-1.5 px-1 rounded-xl transition-colors ${
                 isActive
                   ? 'text-[#ed87a5] bg-[#351e2b] border border-[#a75b75]/50 font-semibold'
                   : 'text-[#bfb0b9] hover:text-[#fff5f7] hover:bg-[#241722]'

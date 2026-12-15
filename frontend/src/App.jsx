@@ -1,23 +1,24 @@
-import React, { useState, useEffect, Suspense, lazy } from 'react';
+import React, { useState, useEffect, useTransition, Suspense, lazy } from 'react';
 import { Eye, EyeOff } from 'lucide-react';
 import Navbar from './components/Navbar';
 import BrandLogo from './components/BrandLogo';
 import BottomNav from './components/BottomNav';
 import LandingPage from './pages/LandingPage';
+import MessagesPage from './pages/MessagesPage';
+import BookingsPage from './pages/BookingsPage';
 import { getPendingReviews, approveReview, rejectReview, getWeeklyCharge, loginAccount, verifyStripeSession, recordAffiliateClick } from './services/api';
 import { wsService } from './services/websocket';
 
-import { LanguageProvider } from './context/LanguageContext';
 import { getInitialAppView } from './appView';
 
 const SimulatorModal = lazy(() => import('./components/SimulatorModal'));
 const InstallPrompt = lazy(() => import('./components/InstallPrompt'));
 const QueuePage = lazy(() => import('./pages/QueuePage'));
-const MessagesPage = lazy(() => import('./pages/MessagesPage'));
-const BookingsPage = lazy(() => import('./pages/BookingsPage'));
 const SettingsPage = lazy(() => import('./pages/SettingsPage'));
 const OnboardingFlow = lazy(() => import('./pages/OnboardingFlow'));
 const PublicChatPage = lazy(() => import('./pages/PublicChatPage'));
+
+const preloadSettings = () => import('./pages/SettingsPage');
 
 export default function App() {
   // App view: 'landing' | 'onboarding' | 'dashboard' | 'public_chat'
@@ -26,6 +27,7 @@ export default function App() {
   const [weeklyCharge, setWeeklyCharge] = useState(0.30);
 
   const [activeTab, setActiveTab] = useState('messages');
+  const [isTabPending, startTabTransition] = useTransition();
   const [chatSessionId, setChatSessionId] = useState(null);
   const [messageFilter, setMessageFilter] = useState(null);
   const [reviews, setReviews] = useState([]);
@@ -33,6 +35,12 @@ export default function App() {
   const [isSimulatorOpen, setIsSimulatorOpen] = useState(false);
   const [isInstallOpen, setIsInstallOpen] = useState(false);
   const [toastMessage, setToastMessage] = useState(null);
+  const [tabsReady, setTabsReady] = useState(false);
+
+  const switchTab = (tab) => {
+    if (tab === 'settings') preloadSettings();
+    startTabTransition(() => setActiveTab(tab));
+  };
 
   // Admin / Member Login Modal state
   const [isPinModalOpen, setIsPinModalOpen] = useState(false);
@@ -118,12 +126,21 @@ export default function App() {
     }
   };
 
+  // Keep Messages + Bookings mounted once so tab switches stay instant
+  useEffect(() => {
+    if (appView === 'dashboard') setTabsReady(true);
+  }, [appView]);
+
   // Manage dashboard WebSocket & visibility-aware polling cleanly (no leaked intervals)
   useEffect(() => {
     if (appView !== 'dashboard') return;
 
     fetchReviews();
     wsService.connect();
+    // Warm settings chunk in the background for seamless later open
+    const idle = window.requestIdleCallback
+      ? window.requestIdleCallback(() => preloadSettings(), { timeout: 2500 })
+      : setTimeout(preloadSettings, 1200);
 
     const unsubscribe = wsService.subscribe((msg) => {
       if (msg.event === 'CONNECTED') {
@@ -162,6 +179,8 @@ export default function App() {
       clearInterval(interval);
       document.removeEventListener('visibilitychange', onVisibility);
       if (typeof unsubscribe === 'function') unsubscribe();
+      if (window.cancelIdleCallback && typeof idle === 'number') window.cancelIdleCallback(idle);
+      else clearTimeout(idle);
     };
   }, [appView]);
 
@@ -439,8 +458,29 @@ export default function App() {
         </div>
       )}
 
-      {/* Main Page Content */}
-      <main className="flex-1 p-4 overflow-y-auto">
+      {/* Main Page Content — keep core tabs mounted so Messages ↔ Bookings feels instant */}
+      <main className={`flex-1 p-4 overflow-y-auto ${isTabPending ? 'opacity-95' : ''}`}>
+        {tabsReady && (
+          <>
+            <div className={activeTab === 'messages' ? 'block' : 'hidden'} aria-hidden={activeTab !== 'messages'}>
+              <MessagesPage
+                focusSessionId={chatSessionId}
+                onFocusHandled={() => setChatSessionId(null)}
+                filterClientId={messageFilter?.id || null}
+                filterClientName={messageFilter?.name || ''}
+                onClearFilter={() => setMessageFilter(null)}
+              />
+            </div>
+            <div className={activeTab === 'bookings' ? 'block' : 'hidden'} aria-hidden={activeTab !== 'bookings'}>
+              <BookingsPage
+                onOpenChat={(sessionId) => {
+                  setChatSessionId(sessionId);
+                  switchTab('messages');
+                }}
+              />
+            </div>
+          </>
+        )}
         <Suspense fallback={routeFallback}>
           {activeTab === 'queue' && (
             <QueuePage
@@ -450,28 +490,11 @@ export default function App() {
               onOpenSimulator={() => setIsSimulatorOpen(true)}
             />
           )}
-          {activeTab === 'messages' && (
-            <MessagesPage
-              focusSessionId={chatSessionId}
-              onFocusHandled={() => setChatSessionId(null)}
-              filterClientId={messageFilter?.id || null}
-              filterClientName={messageFilter?.name || ''}
-              onClearFilter={() => setMessageFilter(null)}
-            />
-          )}
-          {activeTab === 'bookings' && (
-            <BookingsPage
-              onOpenChat={(sessionId) => {
-                setChatSessionId(sessionId);
-                setActiveTab('messages');
-              }}
-            />
-          )}
           {activeTab === 'settings' && (
             <SettingsPage
               onOpenChats={(client) => {
                 setMessageFilter({ id: client.id, name: client.model_name || 'Account' });
-                setActiveTab('messages');
+                switchTab('messages');
               }}
             />
           )}
@@ -481,8 +504,11 @@ export default function App() {
       {/* Mobile Bottom Navigation Bar */}
       <BottomNav
         activeTab={activeTab}
-        setActiveTab={setActiveTab}
+        setActiveTab={switchTab}
         pendingReviewCount={reviews.length}
+        onPrefetchTab={(tab) => {
+          if (tab === 'settings') preloadSettings();
+        }}
       />
 
       {/* Interactive Simulator Modal */}
