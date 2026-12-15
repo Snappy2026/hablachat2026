@@ -16,17 +16,30 @@ _SOFT_OPENER = re.compile(
     re.I,
 )
 _ASKED_HOURS = re.compile(
-    r"\b("
-    r"what\s*time\s*(do\s*you\s*)?(open|start|finish|close)|"
-    r"when\s*(do\s*you\s*)?(open|start|finish|close|work)|"
-    r"working\s*hours|opening\s*hours|what\s*hours|hours\s*today|"
-    r"until\s*what\s*time|till\s*what\s*time|"
-    r"a\s*qu[eé]\s*hora|que\s*horas|hor[aá]rio"
-    r")\b",
+    r"("
+    r"what\s*time\s*(are\s*you\s*|do\s*you\s*)?(open|start|finish|close|work)|"
+    r"what\s*time\s*.{0,20}\b(until|till|til)\b|"
+    r"when\s*(do\s*you\s*|are\s*you\s*)?(open|start|finish|close|work)|"
+    r"working\s*(hours|until|till|til)|"
+    r"work(?:ing)?\s*(until|till|til)|"
+    r"opening\s*hours|what\s*hours|hours\s*today|"
+    r"until\s*what\s*time|till\s*what\s*time|how\s*late|"
+    r"until\s*when|till\s*when|"
+    r"a\s*qu[eé]\s*hora|que\s*horas|hor[aá]rio|"
+    r"what\s*time\s*pls|what\s*time\s*please"
+    r")",
     re.I,
 )
 _VOLUNTEERED_WINDOW = re.compile(
-    r"\b(from|desde|das?)\s+\d{1,2}(:\d{2})?\s*(am|pm)?\s*(to|till|until|–|-|a|às|as)\s+\d{1,2}",
+    r"("
+    r"\b(from|desde|das?)\s+\d{1,2}([:.]?\d{2})?\s*(am|pm)?\s*(to|till|until|–|-|a|às|as)\s+\d{1,2}"
+    r"|"
+    r"\b(until|till|til)\s+\d{1,2}([:.]?\d{2})?\s*(am|pm)?"
+    r"|"
+    r"\b(start|starts|finish|finishes|working)\s+(at|until|till|til)\s+\d{1,2}"
+    r"|"
+    r"\b\d{1,2}([:.]\d{2})?\s*(am|pm)\b"
+    r")",
     re.I,
 )
 
@@ -170,12 +183,46 @@ def steer_reply(work_start: str, work_finish: str, message: str) -> str:
     return f"I finish at {finish} babe. Tomorrow from {start} is better. What time works?"
 
 
-def hours_answer(work_start: str, work_finish: str) -> str:
+def hours_answer(work_start: str, work_finish: str, message: str = "") -> str:
     start = parse_saved(work_start)
     finish = parse_saved(work_finish)
     if start is None or finish is None:
         return "Babe, im flexible just confirm when you want to come so we can make a booking"
+    low = (message or "").lower()
+    # "what time are you working until" → finish only, from saved setup
+    if any(w in low for w in ("until", "till", "til", "finish", "close", "how late")) and "start" not in low and "from" not in low:
+        return f"I'm working until {spoken(finish)} babe x"
     return f"Babe I'm on from {spoken(start)} till {spoken(finish)} — what time were you thinking?"
+
+
+def sanitize_hours_reply(reply: str, message: str, work_start: str, work_finish: str) -> str:
+    """
+    If the model invents clocks (9:28pm etc), replace with saved setup hours.
+    """
+    text = reply or ""
+    if not volunteered_hours(text):
+        return text
+    start = parse_saved(work_start)
+    finish = parse_saved(work_finish)
+    if start is None or finish is None:
+        if asked_for_hours(message):
+            return hours_answer(work_start, work_finish, message)
+        return "Hey babe, I'm around today — what did you have in mind? x"
+    allowed = {spoken(start).lower(), spoken(finish).lower()}
+    # Also accept bare hour forms without minutes when saved is on the hour
+    for value in (start, finish):
+        hour, mins = divmod(int(value), 60)
+        if mins == 0:
+            allowed.add(spoken(value).lower())
+    clocks = [m.group(0).lower().replace(" ", "") for m in re.finditer(
+        r"\b\d{1,2}([:.]\d{2})?\s*(am|pm)\b", text, re.I
+    )]
+    if clocks and all(re.sub(r"\s+", "", c) in {a.replace(" ", "") for a in allowed} for c in clocks):
+        return text
+    return hours_answer(work_start, work_finish, message) if asked_for_hours(message) else (
+        f"Hey babe, I'm around until {spoken(finish)} — what did you have in mind? x"
+        if finish is not None else "Hey babe, I'm around today — what did you have in mind? x"
+    )
 
 
 def _offered_already(history) -> bool:

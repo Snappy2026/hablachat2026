@@ -481,19 +481,26 @@ class ClaudeEngine:
             work_finish=work_finish,
             saved_location=saved_location,
         )
-        from app.work_hours import asked_for_hours, hours_answer
+        from app.work_hours import asked_for_hours, hours_answer, sanitize_hours_reply
         if asked_for_hours(message_body) and (work_start or "").strip() and (work_finish or "").strip():
             # Always answer hours from setup — never trust model-invented clocks.
-            result.reply_text = hours_answer(work_start, work_finish)
+            result.reply_text = hours_answer(work_start, work_finish, message_body)
             result.intent = "general_faq"
             result.extracted_booking = None
-        elif volunteered_hours(result.reply_text) and not asked_for_hours(message_body):
-            # Model sometimes invents clocks (e.g. 7:28am–9:28pm) — never allow unless he asked hours.
-            result.reply_text = soft_opener_reply(message_body) if is_soft_opener(message_body) else (
-                "Hey babe, I'm around today — what did you have in mind? x"
+        else:
+            cleaned = sanitize_hours_reply(
+                result.reply_text, message_body, work_start, work_finish
             )
-            result.intent = "general_faq"
-            result.extracted_booking = None
+            if cleaned != (result.reply_text or ""):
+                result.reply_text = cleaned
+                result.intent = "general_faq"
+                result.extracted_booking = None
+            elif volunteered_hours(result.reply_text) and not asked_for_hours(message_body):
+                result.reply_text = soft_opener_reply(message_body) if is_soft_opener(message_body) else (
+                    "Hey babe, I'm around today — what did you have in mind? x"
+                )
+                result.intent = "general_faq"
+                result.extracted_booking = None
         if signature and signature.lower() not in result.reply_text.lower():
             result.reply_text = f"{result.reply_text}\n\n{signature}"
         return self._guard_location(result, saved_location)
@@ -895,18 +902,14 @@ class ClaudeEngine:
                 extracted_booking=None
             )
 
-        # 13. General Greeting / Hello — soft available, no hours, client-led
+        # 13. General Greeting / Hello — soft check-in only (hours come from setup when asked)
         if any(w in lower for w in ["hi", "hello", "hey", "hiya", "goodmorning", "good afternoon", "goodevening", "good morning"]):
-            if any(w in lower for w in ["good morning", "goodmorning", "morning"]):
-                greet = "Morning babe, I'm available today x"
-            else:
-                greet = "Hey babe, I'm around today x"
             return ClaudeAnalysisOutput(
-                reply_text=greet,
+                reply_text=soft_opener_reply(text),
                 intent="general_faq",
                 confidence=0.98,
                 requires_human_review=False,
-                review_reason="Soft greeting — available, no hours volunteered.",
+                review_reason="Soft greeting — no hours volunteered.",
                 extracted_booking=None
             )
 
