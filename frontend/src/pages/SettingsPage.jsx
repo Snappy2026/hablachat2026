@@ -479,10 +479,23 @@ export default function SettingsPage({ onOpenChats = () => {} }) {
       {panel === 'girl-setup' && isMasterAdmin && editingClient && (
         <PanelShell title={editingClient.model_name || 'Girl setup'}>
           <ReplyWizard
-            key={`${editingClient.id}:${editingProfileId || 'first'}`}
+            key={`client-${editingClient.id}`}
             clientId={editingClient.id}
             initialProfileId={editingProfileId}
             modelName={editingClient.model_name || ''}
+            initialLine={
+              ((editingClient.girls || []).find((g) => g.id === editingProfileId)
+                || (editingClient.girls || [])[0]
+                || {}).line_number
+              || editingClient.phone_number
+              || ''
+            }
+            initialWhatsapp={
+              ((editingClient.girls || []).find((g) => g.id === editingProfileId)
+                || (editingClient.girls || [])[0]
+                || {}).whatsapp_instance
+              || ''
+            }
             multiGirl={editingClient.plan_type === 'agency_monthly' || Boolean(editingClient.multi_girl)}
             onSaved={() => fetchClients()}
           />

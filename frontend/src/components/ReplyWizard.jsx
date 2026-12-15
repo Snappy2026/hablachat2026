@@ -272,7 +272,17 @@ const EMPTY_FORM = {
   photo_urls: [],
 };
 
-export default function ReplyWizard({ modelName = '', onSaved = () => {}, compact = false, multiGirl = false, headerExtra = null, clientId = null, initialProfileId = '' }) {
+export default function ReplyWizard({
+  modelName = '',
+  onSaved = () => {},
+  compact = false,
+  multiGirl = false,
+  headerExtra = null,
+  clientId = null,
+  initialProfileId = '',
+  initialLine = '',
+  initialWhatsapp = '',
+}) {
   const { language } = useLanguage();
   const langKey = WIZARD_COPY[language] ? language : 'en';
   const c = WIZARD_COPY[langKey];
@@ -291,14 +301,15 @@ export default function ReplyWizard({ modelName = '', onSaved = () => {}, compac
 
   // Agency 2-5 Girl Profiles state
   const [profiles, setProfiles] = useState([]);
-  const [activeProfileId, setActiveProfileId] = useState('girl-1');
-  const [lineNumber, setLineNumber] = useState('');
-  const [whatsappInstance, setWhatsappInstance] = useState('');
+  const [activeProfileId, setActiveProfileId] = useState(initialProfileId || 'girl-1');
+  const [lineNumber, setLineNumber] = useState(initialLine || '');
+  const [whatsappInstance, setWhatsappInstance] = useState(initialWhatsapp || '');
   const [showGirls, setShowGirls] = useState(multiGirl);
   const [profileLoaded, setProfileLoaded] = useState(false);
   const [loadError, setLoadError] = useState('');
   const [form, setForm] = useState({ ...EMPTY_FORM, model_name: modelName || '' });
   const stepCardRef = useRef(null);
+  const loadGenRef = useRef(0);
 
   const loadProfileIntoForm = (prof, accountPhone = '') => {
     if (!prof) return;
@@ -331,34 +342,51 @@ export default function ReplyWizard({ modelName = '', onSaved = () => {}, compac
   };
 
   useEffect(() => {
-    let cancelled = false;
-    setProfileLoaded(false);
+    const gen = ++loadGenRef.current;
     setLoadError('');
-    const request = clientId ? getClientProfiles(clientId) : getAgencyProfiles();
+    // Keep existing fields visible — only mark unloaded on first paint for this client.
+    if (!profileLoaded) {
+      // keep spinner subtle; do not wipe line/whatsapp/form
+    }
+    const request = clientId
+      ? getClientProfiles(clientId)
+      : getAgencyProfiles();
+    const timer = setTimeout(() => {
+      if (loadGenRef.current === gen && !profileLoaded) {
+        setLoadError('Still loading saved setup…');
+      }
+    }, 8000);
     request
       .then((res) => {
-        if (cancelled) return;
+        if (loadGenRef.current !== gen) return;
         setShowGirls(Boolean(res?.multi_girl) || multiGirl);
-        const accountPhone = (res?.phone_number || '').trim();
+        const accountPhone = (res?.phone_number || '').trim() || (initialLine || '').trim();
         const list = Array.isArray(res?.profiles) ? res.profiles : [];
         if (list.length > 0) {
           setProfiles(list);
-          const picked = list.find((p) => p.id === initialProfileId) || list[0];
+          const picked = (
+            (initialProfileId && list.find((p) => p.id === initialProfileId))
+            || list[0]
+          );
           loadProfileIntoForm(picked, accountPhone);
         } else if (accountPhone) {
-          setLineNumber(accountPhone);
+          setLineNumber((prev) => prev || accountPhone);
+        }
+        if (initialWhatsapp && !whatsappInstance) {
+          setWhatsappInstance(initialWhatsapp);
         }
       })
       .catch((err) => {
-        if (!cancelled) {
-          setLoadError(err?.response?.data?.detail || err?.message || 'Could not load saved setup');
-        }
+        if (loadGenRef.current !== gen) return;
+        setLoadError(err?.response?.data?.detail || err?.message || 'Could not load saved setup');
+        if (initialLine) setLineNumber((prev) => prev || initialLine);
+        if (initialWhatsapp) setWhatsappInstance((prev) => prev || initialWhatsapp);
       })
       .finally(() => {
-        if (!cancelled) setProfileLoaded(true);
+        if (loadGenRef.current === gen) setProfileLoaded(true);
       });
     return () => {
-      cancelled = true;
+      clearTimeout(timer);
     };
   }, [clientId, initialProfileId]);
 
@@ -624,13 +652,11 @@ export default function ReplyWizard({ modelName = '', onSaved = () => {}, compac
         </div>
       )}
 
-      {!profileLoaded && (
-        <div className="rounded-xl border border-[#49303d] bg-[#100a0e]/60 px-3 py-4 text-center text-[12px] text-[#bfb0b9]">
-          Loading saved setup…
-        </div>
-      )}
+      {!profileLoaded ? (
+        <p className="text-[11px] text-[#8f7d87] px-0.5">Loading saved rates…</p>
+      ) : null}
       {loadError ? (
-        <div className="rounded-xl border border-rose-500/40 bg-rose-500/10 px-3 py-2 text-[12px] text-rose-200">
+        <div className="rounded-xl border border-[#49303d] bg-[#161016] px-3 py-2 text-[11px] text-[#bfb0b9]">
           {loadError}
         </div>
       ) : null}

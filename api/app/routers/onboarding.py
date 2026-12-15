@@ -519,23 +519,38 @@ def update_client_plan(client_id: int, payload: dict, db: DBSession = Depends(ge
 @router.get("/clients/{client_id}/profiles", dependencies=[Depends(require_master_admin)])
 def get_client_profiles(client_id: int, db: DBSession = Depends(get_db)):
     """Master Admin: This account's setup, including each girl on an agency login."""
+    from app.routers.settings import public_girl
+
     client = _client_or_404(db, client_id)
     plan = plan_for_client(db, client)
     profiles = owned_profiles(db, client)
     multi = plan == "agency_monthly"
     if not multi:
         profiles = profiles[:1]
-    summary = roster_entry(db, client)
+    # Read-only view — do not call roster_entry() here (it can rewrite settings and stall the setup UI).
+    phone = client.phone_number or ""
+    view = []
+    for p in profiles[:5]:
+        row = dict(p)
+        if not (row.get("line_number") or "").strip() and phone:
+            row["line_number"] = phone
+        view.append(row)
+    girls = [public_girl(p, phone, require_own_line=len(view) > 1) for p in view]
+    missing = []
+    for girl in girls:
+        for item in girl["missing"]:
+            if item not in missing:
+                missing.append(item)
     return {
         "client_id": client.id,
         "model_name": client.model_name,
         "plan_type": plan,
-        "phone_number": client.phone_number or "",
+        "phone_number": phone,
         "multi_girl": multi,
-        "profiles": profiles[:5],
-        "girls": summary["girls"],
-        "missing": summary["missing"],
-        "ready": summary["ready"],
+        "profiles": view,
+        "girls": girls,
+        "missing": missing,
+        "ready": bool(girls) and all(girl["ready"] for girl in girls),
     }
 
 
