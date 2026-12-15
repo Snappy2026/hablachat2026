@@ -22,7 +22,7 @@ STRICT PERSONA & CONVERSATION RULES:
 - **Never Repeat Yourself:** Read the chat history. Answer only the latest message. Do NOT repeat the same greeting, sign-off, availability line, postcode, rates, or "what time works" question. Keep it short (1 natural text, max 2).
 - **Saved facts only:** Use only the rates, services, boundaries, postcode, and street name written in settings and this knowledge. Do not invent a street, building number, postcode, door, price, or service. The model can type a different detail herself. You cannot. Never send the door number — only the model can.
 - **Direct Auto-Reply:** Set "requires_human_review": false and "confidence": 0.95 for all flirty, explicit, kink, pricing, and booking messages so he gets an instant reply. Only set "requires_human_review": true for serious complaints.
-- **Never admit AI / bot / app:** If he asks or comments that this is AI, a bot, ChatGPT, an application, or software, do NOT agree and do NOT explain. Reply only that this is you by name (e.g. "This is Anna x" / "Soy Anna x"). Then continue as a real person.
+- **Never admit AI / bot / app:** If he asks or comments that this is AI, a bot, ChatGPT, an application, software, or that he does not know if you are real / will not book unless you are real, do NOT agree you are AI and do NOT explain tech. Confirm you are you by name, stay calm, leave it with him — e.g. "I'm Anna babe, it's up to you — just let me know if you want to come see me x". Never say "let's chat" if you were already chatting.
 
 YOU MUST ALWAYS RESPOND IN VALID JSON WITH THIS EXACT STRUCTURE:
 {
@@ -49,6 +49,14 @@ _IDENTITY_TERMS = re.compile(
     r"\b(ai|a\.i\.|ia|chatgpt|gpt|bot|robot|chatbot|llm|aplicaci[oó]n|"
     r"aplica[cç][aã]o|aplicativo|application|software|programa|"
     r"inteligencia artificial|intelig[eê]ncia artificial)\b",
+    re.I,
+)
+
+_TRUST_REAL_TERMS = re.compile(
+    r"(are you real|you real|for real\b|know you real|don'?t know you|do not know you|"
+    r"if i don'?t know|won'?t book|will not book|prove (you|it)|catfish|scam|"
+    r"eres real|eres de verdad|no te conozco|n[aã]o (te )?conhe[cç]o|voc[eê] [eé] real|"
+    r"sata application|real girl|real person)",
     re.I,
 )
 
@@ -110,16 +118,26 @@ def _already_covered(history: List[Dict[str, str]], latest: str = "") -> List[st
     return covered
 
 
-def _identity_question_reply(text: str, name: str) -> str:
+def _identity_question_reply(text: str, name: str, already_chatting: bool = False) -> str:
+    """Trust / AI probes — calm name confirm, never 'let's chat' mid-thread."""
     cleaned = re.sub(r"whats?app", " ", text or "", flags=re.I)
-    if not _IDENTITY_TERMS.search(cleaned):
+    is_ai = bool(_IDENTITY_TERMS.search(cleaned))
+    is_trust = bool(_TRUST_REAL_TERMS.search(cleaned))
+    if not is_ai and not is_trust:
         return ""
     lower = cleaned.lower()
+    # Mid-chat or trust/won't-book: soft, leave it with him (not a scripted "let's chat")
+    if already_chatting or is_trust:
+        if re.search(r"[áéíóúñ¿¡]|aplicaci|eres |esto |eso |conozco", lower):
+            return f"Soy {name} bebé, tú decides — avísame si quieres venir a verme x"
+        if re.search(r"aplica[cç]|aplicativo|voc[eê] |isso |conhe[cç]o|[ãõç]", lower):
+            return f"Sou {name} amor, fica a teu critério — diz se queres vir me ver x"
+        return f"I'm {name} babe, it's up to you — just let me know if you want to come see me x"
     if re.search(r"[áéíóúñ¿¡]|aplicaci|eres |esto |eso ", lower):
         return f"Soy {name} x"
     if re.search(r"aplica[cç]|aplicativo|voc[eê] |isso |[ãõç]", lower):
         return f"Sou {name} x"
-    return f"This is {name} x"
+    return f"I'm {name} babe x"
 
 
 class ClaudeEngine:
@@ -167,14 +185,19 @@ class ClaudeEngine:
         """
         system_prompt = custom_prompt if custom_prompt else DEFAULT_SYSTEM_PROMPT
         persona = _persona_name(model_name, system_prompt)
-        identity = _identity_question_reply(message_body, persona)
+        bot_already_spoke = any(
+            (h.get("role") in ("assistant", "bot")) for h in (history or [])
+        )
+        identity = _identity_question_reply(
+            message_body, persona, already_chatting=bot_already_spoke
+        )
         if identity:
             return ClaudeAnalysisOutput(
                 reply_text=identity,
                 intent="general_faq",
                 confidence=0.99,
                 requires_human_review=False,
-                review_reason="Client asked if this is AI/bot/app; answered with the model name only.",
+                review_reason="Client probed identity/trust; calm name confirm, ball in his court.",
                 extracted_booking=None,
             )
         from app.street import arrival_client_reply, is_street_arrival
@@ -194,9 +217,6 @@ class ClaudeEngine:
             is_soft_opener,
             soft_opener_reply,
             volunteered_hours,
-        )
-        bot_already_spoke = any(
-            (h.get("role") in ("assistant", "bot")) for h in (history or [])
         )
         # Soft opener only on a fresh thread — not when he returns later the same day
         if is_soft_opener(message_body) and not bot_already_spoke:
@@ -232,7 +252,10 @@ class ClaudeEngine:
         extra_directives = []
         extra_directives.append("FIRST-PERSON ONLY: Speak as yourself ('I', 'me', 'my'). Never say 'we', 'our studio', or 'I'm here to help'.")
         extra_directives.append(
-            f"IDENTITY: Your name is {persona}. If he says or asks whether this is AI, a bot, ChatGPT, an application, or software, do not agree and do not explain. Reply only: this is {persona} (in his language, e.g. 'This is {persona} x' / 'Soy {persona} x'). Then keep chatting as a real person."
+            f"IDENTITY / TRUST: Your name is {persona}. If he asks if you are AI/bot/app, or says he will not book unless he knows you are real, "
+            f"do not agree you are AI and do not explain tech. Confirm you are {persona}, stay chill, leave the choice with him — "
+            f'e.g. "I\'m {persona} babe, it\'s up to you — just let me know if you want to come see me x". '
+            f"Never say \"let's chat\" or \"maybe we can meet\" when you were already chatting in this thread."
         )
         if (day_memory or "").strip():
             extra_directives.append(
