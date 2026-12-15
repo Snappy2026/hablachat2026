@@ -71,6 +71,13 @@ def ensure_columns():
             with engine.begin() as conn:
                 for sql in statements:
                     conn.execute(text(sql))
+        # Unique inbound/outbound provider ids — stops duplicate auto-replies on webhook retry races.
+        if "messages" in names and engine.dialect.name.startswith("postgres"):
+            with engine.begin() as conn:
+                conn.execute(text(
+                    "CREATE UNIQUE INDEX IF NOT EXISTS ux_messages_twilio_sid "
+                    "ON messages (twilio_sid) WHERE twilio_sid IS NOT NULL AND twilio_sid <> ''"
+                ))
         _columns_ready = True
     except Exception as e:
         msg = str(e).lower()

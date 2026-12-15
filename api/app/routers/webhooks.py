@@ -13,7 +13,7 @@ from app.database import SessionLocal, get_db
 from app.models import Session, Message, ReviewItem, Booking, BotSetting, Client
 from app.schemas import SimulatorRequest
 from app.services.claude_engine import claude_engine
-from app.services.httpsms_service import dispatch_sms
+from app.services.httpsms_service import SmsSendError, dispatch_sms, is_failed_sms_id
 from app.services.whatsapp_service import whatsapp_service
 from app.services.websocket_mgr import ws_manager
 from app.phones import is_open_trial
@@ -161,7 +161,7 @@ async def process_inbound_message(
     # Normalize phone number
     clean_phone = phone_number.replace("whatsapp:", "").strip()
 
-    # Deduplicate webhook retries
+    # Deduplicate webhook retries (claim inbound id early to limit double-replies)
     if external_msg_id:
         existing_msg = db.query(Message).filter(Message.twilio_sid == external_msg_id).first()
         if existing_msg:
@@ -201,8 +201,16 @@ async def process_inbound_message(
         twilio_sid=external_msg_id
     )
     db.add(client_msg)
-    db.commit()
-    db.refresh(client_msg)
+    try:
+        db.commit()
+        db.refresh(client_msg)
+    except Exception as commit_err:
+        db.rollback()
+        if external_msg_id:
+            existing_msg = db.query(Message).filter(Message.twilio_sid == external_msg_id).first()
+            if existing_msg:
+                return {"status": "duplicate_ignored", "message_id": existing_msg.id}
+        raise commit_err
 
     # Our own alerts to the model must not be treated as a client message.
     if message_body.startswith("HablaChat"):
@@ -353,7 +361,7 @@ async def process_inbound_message(
             content=on_site_reply,
             intent="street_arrival",
             confidence=0.99,
-            status="sent",
+            status="pending",
         )
         db.add(bot_msg)
         db.commit()
@@ -364,10 +372,15 @@ async def process_inbound_message(
                 body=on_site_reply,
                 from_number=from_sim_number,
             )
+            if is_failed_sms_id(sid):
+                raise SmsSendError(sid)
             bot_msg.twilio_sid = sid
+            bot_msg.status = "sent"
             db.commit()
         except Exception as send_err:
             logger.warning("Street arrival reply failed: %s", send_err)
+            bot_msg.status = "failed"
+            db.commit()
 
         alert_phone = (profile_alert_phone or "").strip()
         if not profile_unmatched:
@@ -454,6 +467,12 @@ async def process_inbound_message(
             client_msg.intent = "trial_ended"
             client_msg.status = "received"
             db.commit()
+            await ws_manager.broadcast("TRIAL_ENDED", {
+                "session_id": session_obj.id,
+                "client_id": owner_client_id,
+                "phone_number": session_obj.phone_number,
+                "client_message": message_body,
+            })
             return {"status": "trial_ended", "message_id": client_msg.id}
 
     # 4. Venice AI Analysis
@@ -560,7 +579,7 @@ async def process_inbound_message(
             content=analysis.reply_text,
             intent=analysis.intent,
             confidence=analysis.confidence,
-            status="sent"
+            status="pending"
         )
         db.add(bot_msg)
         db.commit()
@@ -593,30 +612,44 @@ async def process_inbound_message(
                 media_type = "video"
 
         # Send via WhatsApp (Evolution API) or SMS (httpSMS / Zernio)
-        if channel == "whatsapp" and whatsapp_service.is_configured():
-            if attachments:
-                twilio_sid = whatsapp_service.send_media(
-                    to_number=session_obj.phone_number,
-                    media_url=attachments[0],
-                    caption=analysis.reply_text,
-                    instance=wa_instance,
-                    mediatype=media_type
-                )
+        try:
+            if channel == "whatsapp" and whatsapp_service.is_configured():
+                if attachments:
+                    twilio_sid = whatsapp_service.send_media(
+                        to_number=session_obj.phone_number,
+                        media_url=attachments[0],
+                        caption=analysis.reply_text,
+                        instance=wa_instance,
+                        mediatype=media_type
+                    )
+                else:
+                    twilio_sid = whatsapp_service.send_text(
+                        to_number=session_obj.phone_number,
+                        body=analysis.reply_text,
+                        instance=wa_instance
+                    )
             else:
-                twilio_sid = whatsapp_service.send_text(
+                twilio_sid = dispatch_sms(
                     to_number=session_obj.phone_number,
                     body=analysis.reply_text,
-                    instance=wa_instance
+                    from_number=from_sim_number,
+                    attachments=attachments
                 )
-        else:
-            twilio_sid = dispatch_sms(
-                to_number=session_obj.phone_number,
-                body=analysis.reply_text,
-                from_number=from_sim_number,
-                attachments=attachments
-            )
-        bot_msg.twilio_sid = twilio_sid
-        db.commit()
+            if is_failed_sms_id(twilio_sid):
+                raise SmsSendError(twilio_sid)
+            bot_msg.twilio_sid = twilio_sid
+            bot_msg.status = "sent"
+            db.commit()
+        except Exception as send_err:
+            logger.error("Auto-reply send failed for session %s: %s", session_obj.id, send_err)
+            bot_msg.status = "failed"
+            db.commit()
+            return {
+                "status": "send_failed",
+                "reply_text": analysis.reply_text,
+                "message_id": bot_msg.id,
+                "error": str(send_err)[:200],
+            }
 
         # Handle Extracted Booking if present (update existing pending booking for this session instead of duplicating)
         if analysis.extracted_booking:
@@ -856,13 +889,38 @@ async def httpsms_webhook(
     return {"status": "ok"}
 
 
+async def _process_whatsapp_inbound(
+    phone_number: str,
+    message_body: str,
+    client_name: Optional[str],
+    external_msg_id: Optional[str],
+    wa_instance: Optional[str],
+) -> None:
+    db = SessionLocal()
+    try:
+        await process_inbound_message(
+            db=db,
+            phone_number=phone_number,
+            message_body=message_body,
+            channel="whatsapp",
+            client_name=client_name,
+            external_msg_id=external_msg_id,
+            wa_instance=wa_instance,
+        )
+    except Exception as e:
+        logger.exception("WhatsApp background process failed: %s", e)
+    finally:
+        db.close()
+
+
 @router.post("/whatsapp")
 async def whatsapp_webhook(
     request: Request,
-    db: DBSession = Depends(get_db)
+    background_tasks: BackgroundTasks,
 ):
     """
     Evolution API v2 WhatsApp Webhook Receiver (messages.upsert / MESSAGES_UPSERT).
+    ACK fast — same cold-start/LLM risk as httpSMS.
     """
     try:
         data = await request.json()
@@ -894,16 +952,15 @@ async def whatsapp_webhook(
         ext_id = key.get("id") or None
 
         if from_num and text_body:
-            res = await process_inbound_message(
-                db=db,
-                phone_number=from_num,
-                message_body=text_body,
-                channel="whatsapp",
-                client_name=push_name,
-                external_msg_id=ext_id,
-                wa_instance=instance_name
+            background_tasks.add_task(
+                _process_whatsapp_inbound,
+                from_num,
+                text_body,
+                push_name,
+                ext_id,
+                instance_name,
             )
-            return {"status": "ok", "result": res}
+            return {"status": "accepted"}
     except Exception as e:
         logger.error(f"WhatsApp webhook parse error: {e}")
     return {"status": "ok"}

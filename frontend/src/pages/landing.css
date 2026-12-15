@@ -358,7 +358,11 @@
  .hc-site .footer-links{justify-content:center}
 }
 @media(max-width:345px){.hc-site .container{width:calc(100% - 24px)}.hc-site .brand{width:125px}.hc-site .nav{gap:6px}.hc-site .nav-actions{gap:5px}.hc-site .button-small{padding:6px 8px}.hc-site .hero-content{padding-top:16px}.hc-site .plan-amount{font-size:28px}.hc-site .phone-tabs button{font-size:10px}}
-@media(prefers-reduced-motion:reduce){.hc-site{scroll-behavior:auto}.hc-site, .hc-site *, .hc-site *::before, .hc-site *::after{transition:none!important;animation:none!important}}
+@media(prefers-reduced-motion:reduce){
+  .hc-site{scroll-behavior:auto}
+  /* Soften page chrome only — do not freeze the phone Messages/Bookings demo. */
+  .hc-site .pulse{animation:none!important}
+}
 
 .hc-site .footer-extra{display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap;padding:4px 0 16px}
 .hc-site .verify-lockup{display:flex;align-items:center;gap:8px;color:#f6f1f3}

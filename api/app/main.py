@@ -77,6 +77,7 @@ app.include_router(payments.router)
 app.include_router(ws.router)
 
 @app.get("/healthcheck", tags=["Health Check"])
+@app.get("/api/health", tags=["Health Check"])
 def healthcheck():
     return {
         "status": "healthy",

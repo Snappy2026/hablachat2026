@@ -18,16 +18,22 @@ router = APIRouter(prefix="/api/sessions", tags=["Customer Conversations"], depe
 
 def _claim_unassigned(db: DBSession):
     """When only one account exists, her older chats stay on that account."""
-    clients = db.query(Client).filter(Client.status != "suspended").all()
-    if len(clients) != 1:
+    active_ids = (
+        db.query(Client.id)
+        .filter(Client.status != "suspended")
+        .limit(2)
+        .all()
+    )
+    if len(active_ids) != 1:
         return
-    owner_id = clients[0].id
-    stale = db.query(Session).filter(Session.owner_client_id.is_(None)).all()
-    if not stale:
-        return
-    for row in stale:
-        row.owner_client_id = owner_id
-    db.commit()
+    owner_id = active_ids[0][0]
+    updated = (
+        db.query(Session)
+        .filter(Session.owner_client_id.is_(None))
+        .update({Session.owner_client_id: owner_id}, synchronize_session=False)
+    )
+    if updated:
+        db.commit()
 
 
 def _visible(db: DBSession, user: dict, session_obj: Session) -> bool:
@@ -37,7 +43,7 @@ def _visible(db: DBSession, user: dict, session_obj: Session) -> bool:
     if not client or not session_obj:
         return False
     if session_obj.owner_client_id is None:
-        return db.query(Client).count() == 1
+        return db.query(Client.id).filter(Client.status != "suspended").limit(2).count() == 1
     return session_obj.owner_client_id == client.id
 
 
@@ -60,25 +66,38 @@ def get_sessions(
         query = query.filter(Session.owner_client_id == client.id)
     elif client_id:
         query = query.filter(Session.owner_client_id == client_id)
-    return query.order_by(Session.last_message_at.desc()).all()
+    return query.order_by(Session.last_message_at.desc()).limit(200).all()
 
 @router.get("/{session_id}/messages", response_model=List[MessageOut])
 def get_session_messages(
     session_id: int,
+    limit: int = 80,
+    mark_read: bool = True,
     db: DBSession = Depends(get_db),
     user: dict = Depends(require_auth),
 ):
     """
-    Get full chat history for a session and mark unread count as zero.
+    Get recent chat history for a session. Default last 80 messages.
+    Pass mark_read=false on background polls so we don't write on every refresh.
     """
     session_obj = db.query(Session).filter(Session.id == session_id).first()
     if not session_obj or not _visible(db, user, session_obj):
         raise HTTPException(status_code=404, detail="Session not found")
 
-    session_obj.unread_count = 0
-    db.commit()
+    if mark_read and session_obj.unread_count:
+        session_obj.unread_count = 0
+        db.commit()
 
-    return db.query(Message).filter(Message.session_id == session_id).order_by(Message.timestamp.asc()).all()
+    cap = max(1, min(int(limit or 80), 300))
+    rows = (
+        db.query(Message)
+        .filter(Message.session_id == session_id)
+        .order_by(Message.timestamp.desc(), Message.id.desc())
+        .limit(cap)
+        .all()
+    )
+    rows.reverse()
+    return rows
 
 @router.get("/{session_id}/street-actions")
 def get_street_actions(

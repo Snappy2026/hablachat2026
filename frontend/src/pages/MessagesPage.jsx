@@ -75,12 +75,14 @@ export default function MessagesPage({ focusSessionId = null, onFocusHandled, fi
     return a[0]?.id === b[0]?.id && a[a.length - 1]?.id === b[b.length - 1]?.id && a[a.length - 1]?.content === b[b.length - 1]?.content;
   };
 
-  const refreshOpenChat = useCallback(async (sessionId) => {
-    const [msgs, actions] = await Promise.all([
-      getSessionMessages(sessionId),
-      getStreetActions(sessionId),
-    ]);
+  const messageCacheRef = useRef(new Map());
+
+  const refreshOpenChat = useCallback(async (sessionId, { markRead = false, street = false } = {}) => {
+    const msgs = await getSessionMessages(sessionId, { limit: 80, markRead });
+    messageCacheRef.current.set(sessionId, msgs);
     setMessages((prev) => (sameThread(prev, msgs) ? prev : msgs));
+    if (!street) return;
+    const actions = await getStreetActions(sessionId);
     setStreetActions((prev) => {
       const nextShow = Boolean(actions?.show);
       const prevShow = Boolean(prev?.show);
@@ -103,7 +105,7 @@ export default function MessagesPage({ focusSessionId = null, onFocusHandled, fi
       try {
         const [sessionResult, messageResult] = await Promise.allSettled([
           getSessions(filterClientId),
-          getSessionMessages(focusSessionId),
+          getSessionMessages(focusSessionId, { limit: 80, markRead: true }),
         ]);
         if (cancelled) return;
 
@@ -143,12 +145,19 @@ export default function MessagesPage({ focusSessionId = null, onFocusHandled, fi
   const handleSelectSession = async (sess) => {
     setSelectedSession(sess);
     setStreetActions(null);
-    setLoading(true);
+    const cached = messageCacheRef.current.get(sess.id);
+    if (cached?.length) {
+      setMessages(cached);
+      setLoading(false);
+    } else {
+      setLoading(true);
+    }
     try {
       const [msgs, actions] = await Promise.all([
-        getSessionMessages(sess.id),
+        getSessionMessages(sess.id, { limit: 80, markRead: true }),
         getStreetActions(sess.id),
       ]);
+      messageCacheRef.current.set(sess.id, msgs);
       setMessages(msgs);
       setStreetActions(actions);
     } catch (err) {
@@ -159,27 +168,28 @@ export default function MessagesPage({ focusSessionId = null, onFocusHandled, fi
   };
 
   useEffect(() => {
-    const loadLive = async () => {
+    const loadLive = async ({ withChat = true, street = false } = {}) => {
       if (document.hidden) return;
       await fetchSessions();
       const openId = selectedIdRef.current;
-      if (!openId) return;
+      if (!openId || !withChat) return;
       try {
-        await refreshOpenChat(openId);
+        await refreshOpenChat(openId, { markRead: false, street });
       } catch (err) {
         console.error('Error refreshing chat:', err);
       }
     };
 
-    const interval = setInterval(loadLive, 2500);
+    // Was 2.5s full history + street actions — that kept the API cold and the UI busy.
+    const interval = setInterval(() => loadLive({ withChat: true, street: false }), 10000);
     const onVisibility = () => {
-      if (!document.hidden) loadLive();
+      if (!document.hidden) loadLive({ withChat: true, street: true });
     };
     document.addEventListener('visibilitychange', onVisibility);
 
     const unsubscribe = wsService.subscribe((msg) => {
       if (msg.event === 'MESSAGE_RECEIVED' || msg.event === 'MESSAGE_SENT' || msg.event === 'STREET_ARRIVAL' || msg.event === 'SAFETY_REPORT') {
-        loadLive();
+        loadLive({ withChat: true, street: msg.event === 'STREET_ARRIVAL' });
       }
     });
 
@@ -200,11 +210,11 @@ export default function MessagesPage({ focusSessionId = null, onFocusHandled, fi
 
     try {
       await sendManualReply(selectedSession.id, content);
-      // Refresh messages
       const [msgs, actions] = await Promise.all([
-        getSessionMessages(selectedSession.id),
+        getSessionMessages(selectedSession.id, { limit: 80, markRead: false }),
         getStreetActions(selectedSession.id),
       ]);
+      messageCacheRef.current.set(selectedSession.id, msgs);
       setMessages(msgs);
       setStreetActions(actions);
     } catch (err) {
@@ -219,9 +229,10 @@ export default function MessagesPage({ focusSessionId = null, onFocusHandled, fi
     try {
       await sendManualReply(selectedSession.id, content);
       const [msgs, actions] = await Promise.all([
-        getSessionMessages(selectedSession.id),
+        getSessionMessages(selectedSession.id, { limit: 80, markRead: false }),
         getStreetActions(selectedSession.id),
       ]);
+      messageCacheRef.current.set(selectedSession.id, msgs);
       setMessages(msgs);
       setStreetActions(actions);
     } catch (err) {

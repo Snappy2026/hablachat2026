@@ -94,8 +94,13 @@ export const getSessions = async (clientId = null) => {
   return response.data;
 };
 
-export const getSessionMessages = async (sessionId) => {
-  const response = await api.get(`/sessions/${sessionId}/messages`);
+export const getSessionMessages = async (sessionId, { limit = 80, markRead = true } = {}) => {
+  const response = await api.get(`/sessions/${sessionId}/messages`, {
+    params: {
+      limit,
+      mark_read: markRead,
+    },
+  });
   return response.data;
 };
 

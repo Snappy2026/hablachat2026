@@ -677,11 +677,13 @@ export default function LandingPage({ onGetStarted, onOpenAdmin = () => {} }) {
     : 0;
   const chat = CHATS[selectedChat];
   const translationTarget = chat.original === lang ? (lang === 'en' ? 'es' : 'en') : lang;
-  const demoPlaying = demoInView && aiOn && !demoManual && !reduceMotion;
+  // Keep the Messages → chat → Bookings story running on mobile even when
+  // prefers-reduced-motion is on (CSS still disables decorative keyframes).
+  const demoPlaying = demoInView && aiOn && !demoManual;
   const activeDemo = DEMO_SCRIPT.steps[demoStep] || DEMO_SCRIPT.steps[0];
-  const demoBubbleCount = reduceMotion ? DEMO_SCRIPT.bubbles.length : activeDemo.bubbles;
+  const demoBubbleCount = activeDemo.bubbles;
   const demoBubbles = DEMO_SCRIPT.bubbles.slice(0, demoBubbleCount);
-  const autoScreen = reduceMotion ? 'bookings' : activeDemo.screen;
+  const autoScreen = activeDemo.screen;
   const demoScreen = demoManual
     ? (manualTab === 'bookings' ? 'bookings' : (chatOpen ? 'chat' : 'messages'))
     : autoScreen;
@@ -692,10 +694,10 @@ export default function LandingPage({ onGetStarted, onOpenAdmin = () => {} }) {
     return item.incoming[lang] || item.incoming.en;
   };
   const showJamieBadge = !demoManual && Boolean(activeDemo.highlight);
-  const showBookingAlert = !demoManual && (reduceMotion || Boolean(activeDemo.alert));
+  const showBookingAlert = !demoManual && Boolean(activeDemo.alert);
   const jamieOnBookings = demoManual
     ? manualTab === 'bookings'
-    : (reduceMotion || Boolean(activeDemo.jamieOnBookings));
+    : Boolean(activeDemo.jamieOnBookings);
   const demoBookings = [
     ...(jamieOnBookings
       ? [{
@@ -769,27 +771,28 @@ export default function LandingPage({ onGetStarted, onOpenAdmin = () => {} }) {
   useEffect(() => {
     const el = demoAreaRef.current;
     if (!el) return undefined;
+    // Mobile: phone frame is tall — a high threshold often never fires, so the
+    // demo stays frozen on the first Messages frame.
     const observer = new IntersectionObserver(
-      ([entry]) => setDemoInView(Boolean(entry?.isIntersecting)),
-      { threshold: 0.35 },
+      ([entry]) => setDemoInView(Boolean(entry?.isIntersecting && entry.intersectionRatio >= 0.08)),
+      { threshold: [0, 0.08, 0.15, 0.25, 0.35], rootMargin: '120px 0px 120px 0px' },
     );
     observer.observe(el);
+    const rect = el.getBoundingClientRect();
+    const vh = window.innerHeight || 0;
+    if (rect.top < vh * 0.95 && rect.bottom > vh * 0.05) setDemoInView(true);
     return () => observer.disconnect();
   }, []);
 
   useEffect(() => {
-    if (reduceMotion) {
-      const bookingsIdx = DEMO_SCRIPT.steps.findIndex((s) => s.screen === 'bookings');
-      setDemoStep(bookingsIdx >= 0 ? bookingsIdx : DEMO_SCRIPT.steps.length - 2);
-      setSelectedChat(DEMO_SCRIPT.contactIndex);
-      return undefined;
-    }
     if (!demoPlaying) return undefined;
     const current = DEMO_SCRIPT.steps[demoStep] || DEMO_SCRIPT.steps[0];
     setSelectedChat(DEMO_SCRIPT.contactIndex);
+    // Slightly slower steps when OS asks for less motion; still animate the story.
+    const delay = reduceMotion ? Math.round(current.delay * 1.25) : current.delay;
     const timer = window.setTimeout(() => {
       setDemoStep((prev) => (prev + 1) % DEMO_SCRIPT.steps.length);
-    }, current.delay);
+    }, delay);
     return () => window.clearTimeout(timer);
   }, [demoPlaying, demoStep, reduceMotion]);
 

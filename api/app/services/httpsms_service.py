@@ -8,6 +8,15 @@ from app.services.zernio_service import zernio_service
 logger = logging.getLogger("httpsms_service")
 
 
+class SmsSendError(RuntimeError):
+    """Outbound SMS could not be delivered to the provider."""
+
+
+def is_failed_sms_id(message_id: str) -> bool:
+    sid = (message_id or "").upper()
+    return sid.startswith(("HTTPSMS_ERR_", "HTTPSMS_NO_SENDER_", "ZERNIO_ERR_", "ZERNIO_NO_SENDER_"))
+
+
 class HttpSmsService:
     def __init__(self):
         self.base_url = "https://api.httpsms.com/v1"
@@ -30,7 +39,7 @@ class HttpSmsService:
         api_key: str = None,
         attachments: list = None
     ) -> str:
-        """Send SMS/MMS via httpSMS (POST /v1/messages/send)."""
+        """Send SMS/MMS via httpSMS (POST /v1/messages/send). Raises SmsSendError on failure."""
         key = api_key or self._get_api_key()
         sender = (from_number or self._get_from_number()).replace(" ", "")
         recipient = to_number.replace(" ", "")
@@ -41,8 +50,7 @@ class HttpSmsService:
             return mock_id
 
         if not sender:
-            logger.error("httpSMS send_message skipped: HTTPSMS_FROM_NUMBER not set")
-            return f"HTTPSMS_NO_SENDER_{uuid.uuid4().hex[:8]}"
+            raise SmsSendError("httpSMS send skipped: no from-number (HTTPSMS_FROM_NUMBER / owner SIM)")
 
         try:
             payload = {"from": sender, "to": recipient, "content": body}
@@ -59,10 +67,11 @@ class HttpSmsService:
                 msg_id = data.get("id") or f"httpsms_{uuid.uuid4().hex[:8]}"
                 logger.info(f"Sent httpSMS {msg_id} from {sender} to {recipient}")
                 return msg_id
-            logger.error(f"httpSMS send error ({res.status_code}): {res.text[:300]}")
+            raise SmsSendError(f"httpSMS send error ({res.status_code}): {res.text[:300]}")
+        except SmsSendError:
+            raise
         except Exception as e:
-            logger.error(f"Exception sending httpSMS: {e}")
-        return f"HTTPSMS_ERR_{uuid.uuid4().hex[:10]}"
+            raise SmsSendError(f"Exception sending httpSMS: {e}") from e
 
 
 httpsms_service = HttpSmsService()
@@ -77,4 +86,7 @@ def dispatch_sms(to_number: str, body: str, from_number: str = None, attachments
             from_number=from_number,
             attachments=attachments
         )
-    return zernio_service.send_message(to_number=to_number, body=body, from_number=from_number)
+    sid = zernio_service.send_message(to_number=to_number, body=body, from_number=from_number)
+    if is_failed_sms_id(sid):
+        raise SmsSendError(f"Zernio send failed: {sid}")
+    return sid
