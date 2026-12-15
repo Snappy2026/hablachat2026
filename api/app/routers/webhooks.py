@@ -5,11 +5,11 @@ import logging
 import os
 import re
 from typing import Optional
-from fastapi import APIRouter, Depends, Form, Request, HTTPException
+from fastapi import APIRouter, BackgroundTasks, Depends, Form, Request, HTTPException
 from sqlalchemy.orm import Session as DBSession
 
 from app.auth import require_auth
-from app.database import get_db
+from app.database import SessionLocal, get_db
 from app.models import Session, Message, ReviewItem, Booking, BotSetting, Client
 from app.schemas import SimulatorRequest
 from app.services.claude_engine import claude_engine
@@ -242,10 +242,9 @@ async def process_inbound_message(
 
     safety_report = (session_obj.safety_report or "").strip()
     if not safety_report:
-        # Await so the first reply can use ClientEye intel when available.
-        safety_report = await _check_caller(session_obj.id, clean_phone)
-        if safety_report:
-            session_obj.safety_report = safety_report
+        # Don't block the customer reply on ClientEye (can take many seconds).
+        # Result lands on the session via WS for the next turn / UI.
+        asyncio.create_task(_check_caller(session_obj.id, clean_phone))
 
     # 3. Fetch Settings
     auto_reply_setting = get_setting(db, "auto_reply_enabled", "true").lower() == "true"
@@ -798,13 +797,38 @@ async def zernio_webhook(
     return {"status": "ok"}
 
 
+async def _process_httpsms_inbound(
+    phone_number: str,
+    message_body: str,
+    external_msg_id: Optional[str],
+    from_sim_number: Optional[str],
+) -> None:
+    """Run inbound SMS handling after the webhook ACK (own DB session)."""
+    db = SessionLocal()
+    try:
+        await process_inbound_message(
+            db=db,
+            phone_number=phone_number,
+            message_body=message_body,
+            channel="sms",
+            external_msg_id=external_msg_id,
+            from_sim_number=from_sim_number,
+        )
+    except Exception as e:
+        logger.exception("httpSMS background process failed: %s", e)
+    finally:
+        db.close()
+
+
 @router.post("/httpsms")
 async def httpsms_webhook(
     request: Request,
-    db: DBSession = Depends(get_db)
+    background_tasks: BackgroundTasks,
 ):
     """
     httpSMS Central SIM Hub Webhook Receiver (message.phone.received).
+
+    ACK immediately — httpSMS times out at 10s; LLM reply often takes longer.
     """
     try:
         data = await request.json()
@@ -819,15 +843,14 @@ async def httpsms_webhook(
         ext_id = data.get("id") or payload.get("message_id") or None
 
         if from_num and text_body:
-            res = await process_inbound_message(
-                db=db,
-                phone_number=from_num,
-                message_body=text_body,
-                channel="sms",
-                external_msg_id=ext_id,
-                from_sim_number=owner_sim
+            background_tasks.add_task(
+                _process_httpsms_inbound,
+                from_num,
+                text_body,
+                ext_id,
+                owner_sim,
             )
-            return {"status": "ok", "result": res}
+            return {"status": "accepted"}
     except Exception as e:
         logger.error(f"httpSMS webhook parse error: {e}")
     return {"status": "ok"}
