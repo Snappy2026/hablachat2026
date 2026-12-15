@@ -947,8 +947,8 @@ export default function SettingsPage({ onOpenChats = () => {} }) {
                 <p className="text-[11px] text-[#8f7d87] mt-0.5">New signups appear here.</p>
               </div>
             ) : (
-              <div className="rounded-xl border border-[#49303d] bg-[#161016] divide-y divide-[#49303d]/70">
-                {visibleClients.map((c) => {
+              <div className="rounded-xl border border-[#49303d] overflow-hidden">
+                {visibleClients.map((c, idx) => {
                   const status = (c.status || 'active').toLowerCase();
                   const joined = (() => {
                     const iso = c.created_at || c.onboarded_at;
@@ -976,7 +976,12 @@ export default function SettingsPage({ onOpenChats = () => {} }) {
                   };
 
                   return (
-                    <div key={c.id} className="px-2.5 py-2 space-y-1.5">
+                    <div
+                      key={c.id}
+                      className={`px-2.5 py-2 space-y-1.5 border-b border-[#49303d]/60 last:border-b-0 ${
+                        idx % 2 === 0 ? 'bg-[#1c131c]' : 'bg-[#100a0e]'
+                      }`}
+                    >
                       <div className="flex items-start gap-2">
                         <div className="min-w-0 flex-1">
                           <div className="flex items-center gap-1.5 min-w-0">
