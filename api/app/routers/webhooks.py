@@ -1086,27 +1086,87 @@ async def _process_httpsms_inbound(
         db.close()
 
 
+def _apply_httpsms_outbound_status(ext_id: Optional[str], event_type: str, payload: dict) -> dict:
+    """Flip HablaChat outbound rows from queued → sent/failed when the SIM phone reports back."""
+    if not ext_id:
+        return {"status": "ignored", "reason": "no_id"}
+    event = (event_type or "").lower()
+    raw_status = str(payload.get("status") or "").lower()
+    if "fail" in event or "expired" in event or raw_status in ("failed", "expired", "undeliverable"):
+        new_status = "failed"
+    elif "sent" in event or "deliver" in event or raw_status in ("sent", "delivered"):
+        new_status = "sent"
+    else:
+        return {"status": "ignored", "event": event_type}
+
+    db = SessionLocal()
+    try:
+        msg = db.query(Message).filter(Message.twilio_sid == ext_id).first()
+        if not msg:
+            return {"status": "not_found", "id": ext_id}
+        if msg.status == new_status:
+            return {"status": "unchanged", "message_id": msg.id}
+        # Don't downgrade a failed/sent row back to queued
+        if msg.status == "failed" and new_status == "sent":
+            pass
+        elif msg.status in ("sent", "failed") and new_status == "sent" and msg.status == "sent":
+            return {"status": "unchanged", "message_id": msg.id}
+        msg.status = new_status
+        db.commit()
+        return {"status": "updated", "message_id": msg.id, "new_status": new_status}
+    except Exception as e:
+        logger.exception("httpSMS outbound status update failed: %s", e)
+        db.rollback()
+        return {"status": "error"}
+    finally:
+        db.close()
+
+
 @router.post("/httpsms")
 async def httpsms_webhook(
     request: Request,
     background_tasks: BackgroundTasks,
 ):
     """
-    httpSMS Central SIM Hub Webhook Receiver (message.phone.received).
+    httpSMS Central SIM Hub Webhook Receiver.
 
+    Inbound: message.phone.received
+    Outbound delivery truth: message.phone.sent / delivered / failed / expired
     ACK immediately — httpSMS times out at 10s; LLM reply often takes longer.
     """
     try:
         data = await request.json()
-        event_type = data.get("type", "")
+        event_type = (data.get("type") or "").strip()
+        payload = data.get("data") if isinstance(data.get("data"), dict) else {}
+        ext_id = (
+            data.get("id")
+            or payload.get("id")
+            or payload.get("message_id")
+            or None
+        )
+
+        # Outbound lifecycle — update queued → sent/failed so UI stops saying Waiting on SIM
+        outbound_events = (
+            "message.phone.sent",
+            "message.phone.delivered",
+            "message.phone.failed",
+            "message.phone.expired",
+            "message.api.sent",
+            "message.api.failed",
+        )
+        if event_type in outbound_events or (
+            event_type.startswith("message.") and any(x in event_type for x in ("sent", "deliver", "fail", "expir"))
+            and "received" not in event_type
+        ):
+            result = _apply_httpsms_outbound_status(ext_id, event_type, payload or {})
+            return result
+
         if event_type and event_type != "message.phone.received":
             return {"status": "ignored", "event": event_type}
 
-        payload = data.get("data", {})
         from_num = payload.get("contact") or payload.get("from", "")
         owner_sim = payload.get("owner") or payload.get("to") or None
         text_body = payload.get("content") or payload.get("message", "")
-        ext_id = data.get("id") or payload.get("message_id") or None
 
         if from_num and text_body:
             background_tasks.add_task(
