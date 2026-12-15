@@ -126,6 +126,26 @@ class Affiliate(Base):
     created_at = Column(DateTime, default=datetime.datetime.utcnow)
 
 
+class Payment(Base):
+    """Stripe Checkout payments received for HablaChat subscriptions."""
+    __tablename__ = "payments"
+
+    id = Column(Integer, primary_key=True, index=True)
+    client_id = Column(Integer, ForeignKey("clients.id"), nullable=True, index=True)
+    email = Column(String(200), nullable=True, index=True)
+    model_name = Column(String(100), nullable=True)
+    plan_type = Column(String(40), nullable=True)
+    amount_pence = Column(Integer, default=0)
+    currency = Column(String(10), default="gbp")
+    status = Column(String(20), default="paid")  # paid | refunded
+    stripe_session_id = Column(String(120), unique=True, nullable=True, index=True)
+    stripe_payment_intent = Column(String(120), nullable=True, index=True)
+    stripe_refund_id = Column(String(120), nullable=True)
+    paid_at = Column(DateTime, default=datetime.datetime.utcnow)
+    refunded_at = Column(DateTime, nullable=True)
+    created_at = Column(DateTime, default=datetime.datetime.utcnow)
+
+
 class MediaFile(Base):
     __tablename__ = "media_files"
 

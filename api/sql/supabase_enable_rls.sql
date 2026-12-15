@@ -14,6 +14,7 @@ ALTER TABLE IF EXISTS public.affiliates ENABLE ROW LEVEL SECURITY;
 ALTER TABLE IF EXISTS public.clients ENABLE ROW LEVEL SECURITY;
 ALTER TABLE IF EXISTS public.sessions ENABLE ROW LEVEL SECURITY;
 ALTER TABLE IF EXISTS public.media_files ENABLE ROW LEVEL SECURITY;
+ALTER TABLE IF EXISTS public.payments ENABLE ROW LEVEL SECURITY;
 
 -- 2) No policies for anon/authenticated = deny-by-default for the Data API.
 --    Keep service_role/postgres unrestricted (bypasses RLS).
@@ -32,7 +33,8 @@ BEGIN
     'affiliates',
     'clients',
     'sessions',
-    'media_files'
+    'media_files',
+    'payments'
   ]
   LOOP
     IF to_regclass('public.' || t) IS NOT NULL THEN

@@ -238,6 +238,16 @@ export const createStripeCheckoutSession = async (paymentData) => {
   return response.data;
 };
 
+export const getReceivedPayments = async () => {
+  const response = await api.get('/payments/received');
+  return response.data;
+};
+
+export const refundPayment = async (paymentId) => {
+  const response = await api.post(`/payments/${paymentId}/refund`);
+  return response.data;
+};
+
 export const getTrialLink = async () => {
   const response = await api.get('/onboarding/trial-link');
   return response.data;

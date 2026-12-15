@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
-import { Sparkles, Key, AlertCircle, Save, MessageSquare, Tag, ChevronRight, Users, Link2, Shield, ArrowLeft, SlidersHorizontal } from 'lucide-react';
-import { getSettings, updateSettings, getReplyPatterns, createReplyPattern, deleteReplyPattern, getOnboardingStatus, getAllClients, updateClientStatus, updateClientPhone, updateClientPasscode, updateClientPlan, updateClientGirlLine, deleteClientProfile, getWeeklyCharge, updateWeeklyCharge, getTrialLink, rotateTrialLink, getAffiliates, createAffiliate, deleteAffiliate, getVivastreetStatus, connectVivastreet } from '../services/api';
+import { AlertCircle, Save, ChevronRight, ArrowLeft } from 'lucide-react';
+import { getSettings, updateSettings, getReplyPatterns, createReplyPattern, deleteReplyPattern, getOnboardingStatus, getAllClients, updateClientStatus, updateClientPhone, updateClientPasscode, updateClientPlan, updateClientGirlLine, deleteClientProfile, getWeeklyCharge, updateWeeklyCharge, getTrialLink, rotateTrialLink, getAffiliates, createAffiliate, deleteAffiliate, getVivastreetStatus, connectVivastreet, getReceivedPayments, refundPayment } from '../services/api';
 
 import { useLanguage } from '../context/LanguageContext';
 import ReplyWizard from '../components/ReplyWizard';
@@ -65,6 +65,10 @@ export default function SettingsPage({ onOpenChats = () => {} }) {
   const [copiedRef, setCopiedRef] = useState('');
   const [viva, setViva] = useState({ connected: false, detail: 'Not signed in', warning: '' });
   const [panel, setPanel] = useState('menu');
+  const [payments, setPayments] = useState([]);
+  const [paymentsSummary, setPaymentsSummary] = useState(null);
+  const [paymentsLoading, setPaymentsLoading] = useState(false);
+  const [refundingId, setRefundingId] = useState(null);
 
   useEffect(() => {
     fetchSettings();
@@ -84,6 +88,25 @@ export default function SettingsPage({ onOpenChats = () => {} }) {
     getTrialLink().then((data) => setTrialUrl(data?.url || '')).catch(() => setTrialUrl(''));
     getAffiliates().then((rows) => setAffiliates(Array.isArray(rows) ? rows : [])).catch(() => setAffiliates([]));
   }, [isMasterAdmin]);
+
+  const loadPayments = async () => {
+    setPaymentsLoading(true);
+    try {
+      const data = await getReceivedPayments();
+      setPayments(Array.isArray(data?.payments) ? data.payments : []);
+      setPaymentsSummary(data?.summary || null);
+    } catch {
+      setPayments([]);
+      setPaymentsSummary(null);
+    } finally {
+      setPaymentsLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    if (!isMasterAdmin || panel !== 'payments') return;
+    loadPayments();
+  }, [isMasterAdmin, panel]);
 
   useEffect(() => {
     if (!isMasterAdmin) return undefined;
@@ -145,21 +168,35 @@ export default function SettingsPage({ onOpenChats = () => {} }) {
     setEditingProfileId('');
   };
 
-  const MenuRow = ({ id, title, subtitle, icon: Icon }) => (
+  const vivaOk = Boolean(viva.connected && !viva.warning);
+
+  const MenuRow = ({ id, title, meta, emphasize = false }) => (
     <button
       type="button"
       onClick={() => setPanel(id)}
-      className="w-full flex items-center gap-3 rounded-2xl border border-[#49303d] bg-[#1c131c]/90 px-3.5 py-3.5 text-left hover:border-[#ed87a5]/60 transition"
+      className={`w-full flex items-center gap-2 border-b border-[#49303d]/70 px-1 py-2.5 text-left last:border-b-0 hover:bg-[#241722]/50 transition ${
+        emphasize ? 'py-3' : ''
+      }`}
     >
-      <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#351e2b] border border-[#a75b75]/40 text-[#ed87a5] shrink-0">
-        <Icon className="w-4 h-4" />
-      </span>
       <span className="min-w-0 flex-1">
-        <span className="block text-sm font-semibold text-[#fff5f7]">{title}</span>
-        {subtitle ? <span className="block text-[11px] text-[#bfb0b9] mt-0.5 leading-snug">{subtitle}</span> : null}
+        <span className={`block truncate ${emphasize ? 'text-[15px] font-semibold text-[#fff5f7]' : 'text-[13px] font-medium text-[#fff5f7]'}`}>
+          {title}
+        </span>
       </span>
-      <ChevronRight className="w-4 h-4 text-[#8f7d87] shrink-0" />
+      {meta}
+      <ChevronRight className="w-3.5 h-3.5 text-[#6f5f68] shrink-0" />
     </button>
+  );
+
+  const Section = ({ label, children }) => (
+    <section className="space-y-1">
+      {label ? (
+        <p className="px-1 text-[10px] font-semibold uppercase tracking-[0.14em] text-[#8f7d87]">{label}</p>
+      ) : null}
+      <div className="rounded-xl border border-[#49303d] bg-[#161016] px-2.5">
+        {children}
+      </div>
+    </section>
   );
 
   const PanelShell = ({ title, children }) => (
@@ -355,12 +392,24 @@ export default function SettingsPage({ onOpenChats = () => {} }) {
       || (c.phone_number || '').toLowerCase().includes(query);
   });
 
+  const vivaMeta = (
+    <span
+      className={`inline-flex items-center gap-1.5 rounded-full px-1.5 py-0.5 text-[10px] font-semibold ${
+        vivaOk
+          ? 'bg-emerald-500/15 text-emerald-300'
+          : 'bg-rose-500/15 text-rose-200'
+      }`}
+    >
+      <span className={`h-1.5 w-1.5 rounded-full ${vivaOk ? 'bg-emerald-400' : 'bg-rose-400'}`} />
+      {vivaOk ? 'Connected' : 'Offline'}
+    </span>
+  );
+
   const masterMenu = (
-    <div className="space-y-3">
-      <div className="flex items-start justify-between gap-2">
+    <div className="space-y-4">
+      <div className="flex items-start justify-between gap-2 px-0.5">
         <div>
           <h2 className="hc-serif text-xl font-semibold text-[#fff5f7]">Settings</h2>
-          <p className="text-[12px] text-[#bfb0b9] mt-1">Open one section at a time</p>
         </div>
         {canAccessMasterAdmin && (
           <button
@@ -369,32 +418,39 @@ export default function SettingsPage({ onOpenChats = () => {} }) {
               setIsMasterAdmin(false);
               setPanel('menu');
             }}
-            className="px-2.5 py-1 rounded-lg text-[11px] font-extrabold border flex-shrink-0 bg-amber-500/20 text-amber-300 border-amber-500/40"
+            className="px-2.5 py-1 rounded-lg text-[11px] font-semibold border flex-shrink-0 bg-amber-500/15 text-amber-300 border-amber-500/35"
           >
             Member View
           </button>
         )}
       </div>
-      <div className="space-y-2">
-        <MenuRow id="roster" title="Client roster" subtitle="Profiles, plans, lines, and chats" icon={Users} />
-        <MenuRow id="verifications" title="Client Verifications" subtitle={viva.detail || 'ClientEye status'} icon={Shield} />
-        <MenuRow id="prices" title="Subscription prices" subtitle="Weekly, monthly, agency" icon={Tag} />
-        <MenuRow id="trial" title="24-hour trial link" subtitle="Share or rotate the trial URL" icon={Link2} />
-        <MenuRow id="affiliates" title="Affiliate links" subtitle="Referrers, visits, and payouts" icon={Link2} />
-        <MenuRow id="passcode" title="Master passcode" subtitle="Change the admin passcode" icon={Key} />
-        <MenuRow id="prompt" title="Master system prompt" subtitle="Global Claude rules" icon={Sparkles} />
-        <MenuRow id="replies" title="Simulation reply library" subtitle="Triggers and preferred replies" icon={MessageSquare} />
-        <MenuRow id="signoff" title="Message sign-off" subtitle="Optional reply signature" icon={SlidersHorizontal} />
-      </div>
+
+      <Section>
+        <MenuRow id="roster" title="Client roster" emphasize />
+        <MenuRow id="verifications" title="Client Verifications" meta={vivaMeta} />
+      </Section>
+
+      <Section label="Payments">
+        <MenuRow id="payments" title="Received & refunds" />
+      </Section>
+
+      <Section label="Master setup">
+        <MenuRow id="prices" title="Subscription prices" />
+        <MenuRow id="trial" title="24-hour trial link" />
+        <MenuRow id="affiliates" title="Affiliate links" />
+        <MenuRow id="passcode" title="Master passcode" />
+        <MenuRow id="prompt" title="Master system prompt" />
+        <MenuRow id="replies" title="Simulation reply library" />
+        <MenuRow id="signoff" title="Message sign-off" />
+      </Section>
     </div>
   );
 
   const memberMenu = (
-    <div className="space-y-3">
-      <div className="flex items-start justify-between gap-2">
+    <div className="space-y-4">
+      <div className="flex items-start justify-between gap-2 px-0.5">
         <div>
           <h2 className="hc-serif text-xl font-semibold text-[#fff5f7]">Settings</h2>
-          <p className="text-[12px] text-[#bfb0b9] mt-1">Open one section at a time</p>
         </div>
         {canAccessMasterAdmin && (
           <button
@@ -403,16 +459,16 @@ export default function SettingsPage({ onOpenChats = () => {} }) {
               setIsMasterAdmin(true);
               setPanel('menu');
             }}
-            className="px-2.5 py-1.5 rounded-xl text-xs font-extrabold border bg-slate-800 text-slate-300 border-slate-700"
+            className="px-2.5 py-1 rounded-lg text-[11px] font-semibold border flex-shrink-0 bg-slate-800/80 text-slate-300 border-slate-700"
           >
             Master Admin
           </button>
         )}
       </div>
-      <div className="space-y-2">
-        <MenuRow id="bot-setup" title="Bot setup" subtitle="Rates, hours, location, extras" icon={SlidersHorizontal} />
-        <MenuRow id="signoff" title="Message sign-off" subtitle="Optional reply signature" icon={Sparkles} />
-      </div>
+      <Section>
+        <MenuRow id="bot-setup" title="Bot setup" emphasize />
+        <MenuRow id="signoff" title="Message sign-off" />
+      </Section>
     </div>
   );
 
@@ -652,6 +708,105 @@ export default function SettingsPage({ onOpenChats = () => {} }) {
               >
                 New link
               </button>
+            </div>
+          </div>
+        </PanelShell>
+      )}
+
+      {isMasterAdmin && panel === 'payments' && (
+        <PanelShell title="Payments">
+          <div className="space-y-3">
+            <div className="grid grid-cols-2 gap-2">
+              <div className="rounded-xl border border-[#49303d] bg-[#161016] px-3 py-2.5">
+                <p className="text-[10px] uppercase tracking-[0.12em] text-[#8f7d87]">Received</p>
+                <p className="mt-1 text-lg font-semibold text-emerald-300">
+                  £{(paymentsSummary?.received_gbp ?? 0).toFixed(2)}
+                </p>
+                <p className="text-[11px] text-[#bfb0b9]">{paymentsSummary?.paid_count ?? 0} paid</p>
+              </div>
+              <div className="rounded-xl border border-[#49303d] bg-[#161016] px-3 py-2.5">
+                <p className="text-[10px] uppercase tracking-[0.12em] text-[#8f7d87]">Refunded</p>
+                <p className="mt-1 text-lg font-semibold text-[#f5a9bf]">
+                  £{(paymentsSummary?.refunded_gbp ?? 0).toFixed(2)}
+                </p>
+                <p className="text-[11px] text-[#bfb0b9]">{paymentsSummary?.refunded_count ?? 0} refunds</p>
+              </div>
+            </div>
+
+            {paymentsLoading && (
+              <p className="text-[12px] text-[#8f7d87] px-0.5">Loading payments…</p>
+            )}
+            {!paymentsLoading && payments.length === 0 && (
+              <p className="text-[12px] text-[#8f7d87] px-0.5">No payments recorded yet.</p>
+            )}
+
+            <div className="rounded-xl border border-[#49303d] bg-[#161016] divide-y divide-[#49303d]/70">
+              {payments.map((p) => {
+                const isRefunded = p.status === 'refunded';
+                const canRefund = Boolean(p.refundable) && !String(p.id).startsWith('legacy-');
+                const when = p.paid_at
+                  ? new Date(p.paid_at).toLocaleString(undefined, {
+                      day: 'numeric',
+                      month: 'short',
+                      hour: '2-digit',
+                      minute: '2-digit',
+                    })
+                  : '';
+                return (
+                  <div key={p.id} className="px-3 py-2.5 flex items-start gap-2">
+                    <div className="min-w-0 flex-1">
+                      <div className="flex items-center gap-2 flex-wrap">
+                        <p className="text-[13px] font-medium text-[#fff5f7] truncate">
+                          {p.model_name || p.email || `Client #${p.client_id || '—'}`}
+                        </p>
+                        <span
+                          className={`text-[10px] font-semibold px-1.5 py-0.5 rounded-full border ${
+                            isRefunded
+                              ? 'bg-rose-500/10 text-rose-200 border-rose-500/30'
+                              : 'bg-emerald-500/10 text-emerald-300 border-emerald-500/30'
+                          }`}
+                        >
+                          {isRefunded ? 'Refunded' : 'Received'}
+                        </span>
+                      </div>
+                      <p className="text-[11px] text-[#bfb0b9] mt-0.5 truncate">
+                        {p.plan_label || 'Subscription'}
+                        {p.amount != null ? ` · £${Number(p.amount).toFixed(2)}` : ''}
+                        {when ? ` · ${when}` : ''}
+                        {p.legacy ? ' · legacy' : ''}
+                      </p>
+                      {p.email ? (
+                        <p className="text-[11px] text-[#8f7d87] truncate">{p.email}</p>
+                      ) : null}
+                    </div>
+                    {canRefund ? (
+                      <button
+                        type="button"
+                        disabled={refundingId === p.id}
+                        onClick={async () => {
+                          const name = p.model_name || p.email || 'this payment';
+                          if (!window.confirm(`Refund ${name}? This reverses the Stripe charge and cancels the account.`)) {
+                            return;
+                          }
+                          setRefundingId(p.id);
+                          try {
+                            await refundPayment(p.id);
+                            await loadPayments();
+                            fetchClients();
+                          } catch (err) {
+                            alert(err.response?.data?.detail || err.message || 'Refund failed');
+                          } finally {
+                            setRefundingId(null);
+                          }
+                        }}
+                        className="text-[11px] font-semibold px-2.5 py-1 rounded-lg border border-rose-500/40 text-rose-200 flex-shrink-0 disabled:opacity-50"
+                      >
+                        {refundingId === p.id ? '…' : 'Refund'}
+                      </button>
+                    ) : null}
+                  </div>
+                );
+              })}
             </div>
           </div>
         </PanelShell>
