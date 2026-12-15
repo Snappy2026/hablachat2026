@@ -166,6 +166,102 @@ def _time_rank(value: str) -> int:
     return 0
 
 
+def _booking_day(value: str, fallback: datetime.date = None):
+    """Best-effort calendar day for a booking_date string."""
+    today = fallback or datetime.date.today()
+    raw = (value or "").strip()
+    if not raw:
+        return today
+    low = raw.lower()
+    if low in ("today", "tonight", "this evening", "this morning", "this afternoon"):
+        return today
+    if low == "tomorrow":
+        return today + datetime.timedelta(days=1)
+    iso = re.match(r"^(\d{4})-(\d{2})-(\d{2})", raw)
+    if iso:
+        try:
+            return datetime.date(int(iso.group(1)), int(iso.group(2)), int(iso.group(3)))
+        except ValueError:
+            return today
+    try:
+        parsed = datetime.datetime.strptime(raw[:10], "%Y-%m-%d").date()
+        return parsed
+    except Exception:
+        return today
+
+
+def _build_day_memory(history, pending_booking, session_obj) -> str:
+    """
+    Compact same-day memory so evening replies still know the morning thread
+    (time discussed, rates, place sent, open booking) without dumping the whole chat.
+    """
+    bits = []
+    name = (getattr(session_obj, "client_name", None) or "").strip()
+    if name:
+        bits.append(f"client={name}")
+    phone = (getattr(session_obj, "phone_number", None) or "").strip()
+    if phone and not phone.isalpha():
+        bits.append(f"phone={phone}")
+
+    covered = []
+    blob = " ".join((h.get("content") or "") for h in (history or [])).lower()
+    if re.search(r"\b\d{1,2}(:\d{2})?\s*(am|pm)\b", blob) or "asap" in blob:
+        covered.append("a visit time was already discussed")
+    if any(w in blob for w in ("£", "rate", "price", "how much", "mins for")):
+        covered.append("rates/prices already given")
+    if any(w in blob for w in ("postcode", "ox", "street", "message when", "in the street")):
+        covered.append("place / street instructions already given")
+    if any(w in blob for w in ("photo", "pic", "pics")):
+        covered.append("photos already discussed")
+    if covered:
+        bits.append("already covered: " + "; ".join(covered))
+
+    if pending_booking:
+        when = f"{pending_booking.booking_date or 'Today'} @ {pending_booking.booking_time or 'TBD'}"
+        dur = pending_booking.duration_minutes or 60
+        note = _clean_booking_notes(pending_booking.notes or "")
+        bits.append(f"open booking: {when}, {dur} mins" + (f", notes={note}" if note else ""))
+
+    user_lines = [h.get("content") for h in (history or []) if h.get("role") == "user"]
+    if user_lines:
+        first = (user_lines[0] or "").strip().replace("\n", " ")
+        last = (user_lines[-1] or "").strip().replace("\n", " ")
+        if first and first != last:
+            bits.append(f"earlier today he said: {first[:120]}")
+        if last:
+            bits.append(f"latest before this: {last[:120]}")
+
+    return " | ".join(bits)[:700]
+
+
+def _same_visit_booking(existing, new_date: str) -> bool:
+    """
+    Reuse a pending booking only for the same visit day.
+    Old pending rows from a previous day / already-arrived visit must not absorb a new chat.
+    """
+    if existing is None:
+        return False
+    notes = (existing.notes or "").lower()
+    # He already got the door / arrived once on this booking — next chat is a new visit
+    if "street_door=" in notes:
+        return False
+    today = datetime.date.today()
+    existing_day = _booking_day(existing.booking_date, today)
+    new_day = _booking_day(new_date, today)
+    if existing_day != new_day:
+        return False
+    created = getattr(existing, "created_at", None)
+    if created is not None:
+        try:
+            created_day = created.date() if hasattr(created, "date") else created
+            # Stale pending from an earlier calendar day → new visit
+            if created_day < today:
+                return False
+        except Exception:
+            pass
+    return True
+
+
 def _clean_booking_notes(notes: str) -> str:
     """Drop internal flags; keep human-readable special requests for the model."""
     if not notes:
@@ -343,12 +439,47 @@ async def process_inbound_message(
     tone_setting = get_setting(db, "tone", "Warm & Luxurious Spa")
     signature_setting = get_setting(db, "custom_signature", "thanks babe x")
 
-    # Retrieve conversation history (exclude the just-inserted client_msg at index 0)
-    history_msgs = db.query(Message).filter(Message.session_id == session_obj.id).order_by(Message.id.desc()).limit(11).all()
+    # Same-day memory: keep enough history that morning → evening still connects
+    history_msgs = (
+        db.query(Message)
+        .filter(Message.session_id == session_obj.id)
+        .order_by(Message.id.desc())
+        .limit(48)
+        .all()
+    )
+    # Drop the just-inserted client message (newest)
+    prior = list(reversed(history_msgs[1:])) if history_msgs else []
+    today = datetime.datetime.utcnow().date()
+    same_day = []
+    older = []
+    for m in prior:
+        ts = getattr(m, "timestamp", None) or getattr(m, "inserted_at", None)
+        try:
+            day = ts.date() if ts is not None and hasattr(ts, "date") else today
+        except Exception:
+            day = today
+        if day == today:
+            same_day.append(m)
+        else:
+            older.append(m)
+    # Prefer all of today's thread; pad with a little yesterday context if morning was thin
+    chosen = same_day if same_day else prior[-24:]
+    if same_day and len(same_day) < 8 and older:
+        chosen = older[-6:] + same_day
+    if len(chosen) > 36:
+        chosen = chosen[-36:]
     formatted_history = []
-    for m in reversed(history_msgs[1:]):
+    for m in chosen:
         role = "assistant" if m.sender in ["bot", "manager"] else "user"
         formatted_history.append({"role": role, "content": m.content})
+
+    pending_booking = (
+        db.query(Booking)
+        .filter(Booking.session_id == session_obj.id, Booking.status == "pending")
+        .order_by(Booking.id.desc())
+        .first()
+    )
+    day_memory = _build_day_memory(formatted_history, pending_booking, session_obj)
 
     # Check uploaded photos & videos (from matched Agency profile, reply_wizard_json, or active Client)
     photo_urls = []
@@ -573,6 +704,7 @@ async def process_inbound_message(
         model_name=matched_girl_name,
         door_number=profile_door,
         safety_report=safety_report,
+        day_memory=day_memory,
     )
 
     analysis, hours_alert = apply_hours(
@@ -741,6 +873,9 @@ async def process_inbound_message(
             # Ignore phantom bookings with no real clock/ASAP (e.g. LLM copied "available now")
             has_substance = _time_rank(new_time) >= 2 or bool(_clean_booking_notes(eb.notes or ""))
             if has_substance:
+                # Prefer today's ISO date when the model says "Today"
+                if str(new_date).strip().lower() in ("today", "tonight"):
+                    new_date = datetime.date.today().isoformat()
                 existing_booking = (
                     db.query(Booking)
                     .filter(Booking.session_id == session_obj.id, Booking.status == "pending")
@@ -749,12 +884,20 @@ async def process_inbound_message(
                 )
                 should_alert = False
                 prior_time_saved = False
-                if existing_booking:
+                reuse = _same_visit_booking(existing_booking, new_date)
+                if existing_booking and not reuse:
+                    # Previous-day pending left open — close it so tonight gets a clean card
+                    existing_booking.status = "cancelled"
+                    note = _clean_booking_notes(existing_booking.notes or "")
+                    tag = "auto_closed_stale_pending"
+                    existing_booking.notes = f"{note} | {tag}".strip(" |") if note else tag
+                    db.commit()
+                    existing_booking = None
+                if existing_booking and reuse:
                     prior_time_saved = _time_is_real(existing_booking.booking_time)
                     if eb.client_name and not str(eb.client_name).lower().startswith("valued"):
                         existing_booking.client_name = eb.client_name
-                    if eb.requested_date:
-                        existing_booking.booking_date = new_date
+                    existing_booking.booking_date = new_date
                     # Never replace a real clock (8:00 PM) with "now" / TBD
                     if _time_rank(new_time) > _time_rank(existing_booking.booking_time):
                         existing_booking.booking_time = new_time
@@ -767,6 +910,7 @@ async def process_inbound_message(
                         if clean_new:
                             prev_clean = _clean_booking_notes(existing_booking.notes or "")
                             flagged = "model_alerted" in (existing_booking.notes or "")
+                            # Same-day refine: keep notes; do not endlessly concatenate duplicates
                             merged = clean_new if not prev_clean else (
                                 prev_clean if clean_new.lower() in prev_clean.lower() else f"{prev_clean}; {clean_new}"
                             )

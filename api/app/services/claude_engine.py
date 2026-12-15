@@ -160,6 +160,7 @@ class ClaudeEngine:
         model_name: str = "",
         door_number: str = "",
         safety_report: str = "",
+        day_memory: str = "",
     ) -> ClaudeAnalysisOutput:
         """
         Calls Anthropic Claude (Haiku 4.5), Venice AI (Uncensored), or OpenAI (GPT-4o-mini) API to analyze incoming message.
@@ -194,13 +195,27 @@ class ClaudeEngine:
             soft_opener_reply,
             volunteered_hours,
         )
-        if is_soft_opener(message_body):
+        bot_already_spoke = any(
+            (h.get("role") in ("assistant", "bot")) for h in (history or [])
+        )
+        # Soft opener only on a fresh thread — not when he returns later the same day
+        if is_soft_opener(message_body) and not bot_already_spoke:
             return ClaudeAnalysisOutput(
                 reply_text=soft_opener_reply(message_body),
                 intent="general_faq",
                 confidence=0.99,
                 requires_human_review=False,
                 review_reason="Soft greeting/check-in — no hours, no booking push.",
+                extracted_booking=None,
+            )
+        if is_soft_opener(message_body) and bot_already_spoke:
+            # Later "hi/evening" — continue the booking thread, don't restart
+            return ClaudeAnalysisOutput(
+                reply_text="Hey babe — still thinking of coming? x" if not (day_memory and "open booking" in day_memory) else "Hey babe, still on for earlier? x",
+                intent="general_faq",
+                confidence=0.96,
+                requires_human_review=False,
+                review_reason="Same-day return greeting — keep prior booking context.",
                 extracted_booking=None,
             )
         if asked_for_hours(message_body) and (work_start or "").strip() and (work_finish or "").strip():
@@ -219,9 +234,13 @@ class ClaudeEngine:
         extra_directives.append(
             f"IDENTITY: Your name is {persona}. If he says or asks whether this is AI, a bot, ChatGPT, an application, or software, do not agree and do not explain. Reply only: this is {persona} (in his language, e.g. 'This is {persona} x' / 'Soy {persona} x'). Then keep chatting as a real person."
         )
-        bot_already_spoke = any(
-            (h.get("role") in ("assistant", "bot")) for h in (history or [])
-        )
+        if (day_memory or "").strip():
+            extra_directives.append(
+                "DAY MEMORY (same number, earlier today — use this, do not re-ask): "
+                + day_memory.strip()
+                + " If he messages again later, continue that booking thread. "
+                "Do not greet like a new chat. Do not re-ask time/rates/place if already covered."
+            )
         extra_directives.append(
             "NATURAL FLIRTY SMS FLOW: Read the full history and reply only to what he just said. "
             "Sound like a real woman texting — short, fluent, no scripts. Never copy a previous reply. "
@@ -791,12 +810,17 @@ class ClaudeEngine:
         # Soft check-ins before hours/availability (morning / hi / you working)
         from app.work_hours import is_soft_opener, soft_opener_reply
         if is_soft_opener(text):
+            spoke = any((h.get("role") in ("assistant", "bot")) for h in (history or []))
             return ClaudeAnalysisOutput(
-                reply_text=soft_opener_reply(text),
+                reply_text=(
+                    "Hey babe — still thinking of coming? x"
+                    if spoke
+                    else soft_opener_reply(text)
+                ),
                 intent="general_faq",
                 confidence=0.99,
                 requires_human_review=False,
-                review_reason="Soft greeting/check-in — no hours.",
+                review_reason="Soft greeting/check-in — keep same-day context if returning.",
                 extracted_booking=None,
             )
 
@@ -962,12 +986,17 @@ class ClaudeEngine:
 
         # 13. General Greeting / Hello — soft check-in only (hours come from setup when asked)
         if any(w in lower for w in ["hi", "hello", "hey", "hiya", "goodmorning", "good afternoon", "goodevening", "good morning"]):
+            spoke = any((h.get("role") in ("assistant", "bot")) for h in (history or []))
             return ClaudeAnalysisOutput(
-                reply_text=soft_opener_reply(text),
+                reply_text=(
+                    "Hey babe — still thinking of coming? x"
+                    if spoke
+                    else soft_opener_reply(text)
+                ),
                 intent="general_faq",
                 confidence=0.98,
                 requires_human_review=False,
-                review_reason="Soft greeting — no hours volunteered.",
+                review_reason="Soft greeting — keep same-day context if returning.",
                 extracted_booking=None
             )
 
