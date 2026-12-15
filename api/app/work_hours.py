@@ -3,6 +3,32 @@ import re
 
 _AMPM = re.compile(r"\b(\d{1,2})(?::(\d{2}))?\s*(am|pm)\b", re.I)
 _H24 = re.compile(r"\b([01]?\d|2[0-3]):([0-5]\d)\b")
+_SOFT_OPENER = re.compile(
+    r"^\s*("
+    r"hi+|hey+|hiya|hello|hola|oi|ol[aá]|"
+    r"(good\s*)?morning|gm|buenos\s*d[ií]as|bom\s*dia|"
+    r"(good\s*)?afternoon|(good\s*)?evening|"
+    r"how\s*(are|'?re|r)\s*(you|u)|what'?s\s*up|whats\s*up|sup|"
+    r"(you|u)\s*(working|workin|around)|working\??|"
+    r"checking\s+if\s+this\s+works(\s+you\s+working)?|"
+    r"morning\s+test|test\s+morning"
+    r")[\s!.?]*$",
+    re.I,
+)
+_ASKED_HOURS = re.compile(
+    r"\b("
+    r"what\s*time\s*(do\s*you\s*)?(open|start|finish|close)|"
+    r"when\s*(do\s*you\s*)?(open|start|finish|close|work)|"
+    r"working\s*hours|opening\s*hours|what\s*hours|hours\s*today|"
+    r"until\s*what\s*time|till\s*what\s*time|"
+    r"a\s*qu[eé]\s*hora|que\s*horas|hor[aá]rio"
+    r")\b",
+    re.I,
+)
+_VOLUNTEERED_WINDOW = re.compile(
+    r"\b(from|desde|das?)\s+\d{1,2}(:\d{2})?\s*(am|pm)?\s*(to|till|until|–|-|a|às|as)\s+\d{1,2}",
+    re.I,
+)
 
 _ACCEPTS = (
     "see you",
@@ -82,6 +108,39 @@ def outside_clocks(text: str, work_start: str, work_finish: str):
     return [minute for minute in message_clocks(text) if not within_window(minute, start, finish)]
 
 
+def is_soft_opener(text: str) -> bool:
+    """True for morning/hi/'you working' check-ins — not booking or hours questions."""
+    raw = (text or "").strip()
+    if not raw or len(raw) > 90:
+        return False
+    if _ASKED_HOURS.search(raw):
+        return False
+    return bool(_SOFT_OPENER.match(raw))
+
+
+def soft_opener_reply(text: str) -> str:
+    """Natural check-in — never list booking hours."""
+    low = (text or "").lower()
+    if any(w in low for w in ("morning", "buenos", "bom dia", "gm")):
+        return "Morning babe, how are you? x"
+    if any(w in low for w in ("working", "workin", "around")):
+        return "Hey babe, yeah I'm around — how are you? x"
+    if any(w in low for w in ("hola", "buenos")):
+        return "Hola amor, cómo estás? x"
+    if any(w in low for w in ("oi", "olá", "ola", "bom dia")):
+        return "Oi amor, tudo bem? x"
+    return "Hey babe, how are you? x"
+
+
+def volunteered_hours(reply: str) -> bool:
+    """True when a reply dumps a from–to availability window."""
+    return bool(_VOLUNTEERED_WINDOW.search(reply or ""))
+
+
+def asked_for_hours(text: str) -> bool:
+    return bool(_ASKED_HOURS.search(text or ""))
+
+
 def hours_directive(work_start: str, work_finish: str) -> str:
     start = parse_saved(work_start)
     finish = parse_saved(work_finish)
@@ -90,14 +149,13 @@ def hours_directive(work_start: str, work_finish: str) -> str:
     open_at = spoken(start)
     close_at = spoken(finish)
     return (
-        f"WORKING HOURS (internal): She starts at {open_at} and finishes at {close_at}. "
+        f"WORKING HOURS (internal only — never invent other clocks): She starts at {open_at} and finishes at {close_at}. "
         f"A new booking can start from {open_at} and must start before {close_at}. "
         f"If he names a time before {open_at} or at or after {close_at}, do not agree that time. "
         f"Offer the next day between {open_at} and {close_at}, and ask what time that day works. "
-        "Do not invent other hours. "
-        "Do NOT volunteer start/finish times in normal chat or morning available messages. "
-        "Only state the window if he asks when you start, finish, open, close, or what hours you work. "
-        "If he will not move off a time outside the window, say you will check and set requires_human_review true."
+        "HARD: Never write times like 'from 7am to 9pm' or any start–finish window unless he clearly asked "
+        "when you open, start, finish, close, or what hours you work. "
+        "Morning / hi / 'you working' = friendly check-in only (how are you?) — no clocks, no 'what time works'."
     )
 
 
@@ -117,7 +175,7 @@ def hours_answer(work_start: str, work_finish: str) -> str:
     finish = parse_saved(work_finish)
     if start is None or finish is None:
         return "Babe, im flexible just confirm when you want to come so we can make a booking"
-    return f"Babe I'm on from {spoken(start)} till {spoken(finish)}. What time works for you?"
+    return f"Babe I'm on from {spoken(start)} till {spoken(finish)} — what time were you thinking?"
 
 
 def _offered_already(history) -> bool:

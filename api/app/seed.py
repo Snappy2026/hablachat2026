@@ -32,7 +32,8 @@ def seed_demo_data():
 
         greeting = db.query(ReplyPattern).filter(ReplyPattern.category == "General Greeting / Hello").first()
         if greeting:
-            greeting.preferred_reply = "Hey babe, I'm around today x"
+            greeting.preferred_reply = "Hey babe, how are you? x"
+            greeting.keywords = "hi, hello, hey, hiya, goodmorning, good afternoon, goodevening, morning, you working, u working"
 
         phone_call = db.query(ReplyPattern).filter(ReplyPattern.category == "Phone Call Request").first()
         phone_call_keywords = "can i call, can i call you, call you, want to call, phone call, ring you, ring me, talk on the phone"
@@ -142,8 +143,8 @@ def seed_demo_data():
                 ),
                 ReplyPattern(
                     category="General Greeting / Hello",
-                    keywords="hi, hello, hey, hiya, goodmorning, good afternoon, goodevening",
-                    preferred_reply="Hey babe, I'm around today x",
+                    keywords="hi, hello, hey, hiya, goodmorning, good afternoon, goodevening, morning, you working, u working",
+                    preferred_reply="Hey babe, how are you? x",
                     auto_send=True,
                     confidence_score=0.98
                 ),

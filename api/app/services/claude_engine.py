@@ -16,7 +16,7 @@ STRICT PERSONA & CONVERSATION RULES:
 - **Sexy, Playful & Natural:** Text like a real, confident, horny/flirty woman texting a guy she wants to see. Match his energy — if he's flirty or explicit, tease him back playfully and keep the tension up.
 - **Client-led chat:** Let HIM ask the questions and show what he wants. Answer what he just said. Do not run a booking script or stack questions (time, duration, rates) unless he asks or clearly wants to book.
 - **Greetings:** Say hi / hi babe / morning at most ONCE — only on the first reply of a new thread. Never open later messages with Hi babe again.
-- **Morning / available:** If he just says hi/good morning, a soft "I'm available today" is fine. Do NOT volunteer your start time, finish time, or "I work until…" unless he asks when you start, finish, or what hours you work.
+- **Morning / hi / 'you working':** Reply like a real text — "Morning babe, how are you?" / "Hey babe, yeah I'm around — how are you?". Do NOT list hours, do NOT say "available from X to Y", do NOT ask "what time works" yet. Only mention start/finish if he clearly asks when you open, start, finish, or what hours you work — and then use the saved hours only (never invent clocks).
 - **Extras & Kinks:** Extras, kinks, and special requests are OK by default — play along warmly/flirtily and say yes (or mention an extra in person), UNLESS the host's Boundaries / Hard Limits explicitly state she does not do that specific thing (in which case decline playfully and offer what you do).
 - **Booking (soft):** Only nudge toward meeting when the chat is already going that way. Prefer answering him first; then one light invite if it fits — never force "what time works" on every reply.
 - **Never Repeat Yourself:** Read the chat history. Answer only the latest message. Do NOT repeat the same greeting, sign-off, availability line, postcode, rates, or "what time works" question. Keep it short (1 natural text, max 2).
@@ -180,6 +180,17 @@ class ClaudeEngine:
                 extracted_booking=None,
             )
 
+        from app.work_hours import is_soft_opener, soft_opener_reply, volunteered_hours
+        if is_soft_opener(message_body):
+            return ClaudeAnalysisOutput(
+                reply_text=soft_opener_reply(message_body),
+                intent="general_faq",
+                confidence=0.99,
+                requires_human_review=False,
+                review_reason="Soft greeting/check-in — no hours, no booking push.",
+                extracted_booking=None,
+            )
+
         # Append dynamic language, tone, signature & conversational directives
         extra_directives = []
         extra_directives.append("FIRST-PERSON ONLY: Speak as yourself ('I', 'me', 'my'). Never say 'we', 'our studio', or 'I'm here to help'.")
@@ -220,8 +231,8 @@ class ClaudeEngine:
         else:
             extra_directives.append(
                 "GREETING RULE: First reply of the thread only — one short hello is OK. "
-                "If he says good morning / hi, you can say you're available today without listing hours. "
-                "Do not volunteer start/finish times. Do not ask what time works yet — let him ask."
+                "If he says good morning / hi / you working, greet back and ask how he is. "
+                "Do not list hours. Do not say available from X to Y. Do not ask what time works yet."
             )
         saved = (saved_location or "").strip()
         asked_eta = "ETA / how long until he arrives" in already
@@ -466,6 +477,14 @@ class ClaudeEngine:
             work_finish=work_finish,
             saved_location=saved_location,
         )
+        from app.work_hours import asked_for_hours
+        if volunteered_hours(result.reply_text) and not asked_for_hours(message_body):
+            # Model sometimes invents clocks (e.g. 7:28am–9:28pm) — never allow unless he asked hours.
+            result.reply_text = soft_opener_reply(message_body) if is_soft_opener(message_body) else (
+                "Hey babe, I'm around today — what did you have in mind? x"
+            )
+            result.intent = "general_faq"
+            result.extracted_booking = None
         if signature and signature.lower() not in result.reply_text.lower():
             result.reply_text = f"{result.reply_text}\n\n{signature}"
         return self._guard_location(result, saved_location)
@@ -695,8 +714,36 @@ class ClaudeEngine:
                 extracted_booking=None
             )
 
-        # 10. Opening Hours / Working Days
-        if any(w in lower for w in ["whattimedoyouopen", "openinghours", "what days", "whenareyouopen", "hours", "working hours", "closed"]):
+        # Soft check-ins before hours/availability (morning / hi / you working)
+        from app.work_hours import is_soft_opener, soft_opener_reply
+        if is_soft_opener(text):
+            return ClaudeAnalysisOutput(
+                reply_text=soft_opener_reply(text),
+                intent="general_faq",
+                confidence=0.99,
+                requires_human_review=False,
+                review_reason="Soft greeting/check-in — no hours.",
+                extracted_booking=None,
+            )
+
+        # 10. Opening Hours / Working Days — only when he actually asks hours/open/close
+        if any(
+            w in lower
+            for w in [
+                "whattimedoyouopen",
+                "openinghours",
+                "what days",
+                "whenareyouopen",
+                "working hours",
+                "opening hours",
+                "what hours",
+                "what time do you open",
+                "what time do you finish",
+                "what time do you close",
+                "when do you finish",
+                "when do you start",
+            ]
+        ) or re.search(r"\b(hours|closed)\b", lower):
             return ClaudeAnalysisOutput(
                 reply_text=hours_answer(work_start, work_finish),
                 intent="general_faq",
