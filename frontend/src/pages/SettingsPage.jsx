@@ -1138,25 +1138,51 @@ export default function SettingsPage({ onOpenChats = () => {} }) {
 
       {panel === 'signoff' && (
         <PanelShell title="Message sign-off">
-          <form onSubmit={handleSave} className="glass-card p-4 rounded-2xl border border-slate-800 space-y-3">
-            <p className="text-[11px] text-slate-400">Added to the end of automated client replies when used</p>
-            <input
-              type="text"
-              value={signature}
-              onChange={(e) => setSignature(e.target.value)}
-              placeholder="e.g. thanks babe x"
-              className="w-full bg-slate-950 border border-slate-800 rounded-xl px-3.5 py-2.5 text-xs text-white focus:outline-none focus:ring-1 focus:ring-emerald-500 font-medium"
-            />
+          <form onSubmit={handleSave} className="rounded-xl border border-[#49303d] bg-[#161016] p-3 space-y-3">
+            <div>
+              <label className="block text-[11px] text-[#bfb0b9] mb-1">Reply language</label>
+              <select
+                value={language}
+                onChange={(e) => setLanguage(e.target.value)}
+                className="w-full bg-[#100a0e] border border-[#49303d] rounded-lg px-2.5 py-2 text-[12px] text-[#fff5f7]"
+              >
+                {languageOptions.map((opt) => (
+                  <option key={opt} value={opt}>{opt}</option>
+                ))}
+              </select>
+            </div>
+            <div>
+              <label className="block text-[11px] text-[#bfb0b9] mb-1">Tone</label>
+              <select
+                value={tone}
+                onChange={(e) => setTone(e.target.value)}
+                className="w-full bg-[#100a0e] border border-[#49303d] rounded-lg px-2.5 py-2 text-[12px] text-[#fff5f7]"
+              >
+                {toneOptions.map((opt) => (
+                  <option key={opt} value={opt}>{opt}</option>
+                ))}
+              </select>
+            </div>
+            <div>
+              <label className="block text-[11px] text-[#bfb0b9] mb-1">Sign-off</label>
+              <input
+                type="text"
+                value={signature}
+                onChange={(e) => setSignature(e.target.value)}
+                placeholder="e.g. thanks babe x"
+                className="w-full bg-[#100a0e] border border-[#49303d] rounded-lg px-2.5 py-2 text-[12px] text-[#fff5f7]"
+              />
+            </div>
             <button
               type="submit"
               disabled={loading}
-              className="w-full bg-red-600 hover:bg-red-500 text-white font-bold text-sm py-3 rounded-xl shadow-lg flex items-center justify-center gap-2 transition active:scale-95"
+              className="w-full hc-primary text-[12px] font-bold py-2.5 rounded-xl flex items-center justify-center gap-2"
             >
               <Save className="w-4 h-4" />
-              <span>{loading ? 'Saving…' : 'Save sign-off'}</span>
+              <span>{loading ? 'Saving…' : 'Save'}</span>
             </button>
             {savedMsg && (
-              <p className="text-center text-xs text-emerald-400 font-semibold">Saved</p>
+              <p className="text-center text-[11px] text-emerald-400 font-semibold">Saved</p>
             )}
           </form>
         </PanelShell>

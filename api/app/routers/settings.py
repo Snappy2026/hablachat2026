@@ -672,11 +672,17 @@ def get_agency_profiles(db: DBSession = Depends(get_db), user: dict = Depends(re
         profiles = owned_profiles(db, client)
         if not multi:
             profiles = profiles[:1]
-        return {"profiles": profiles[:5], "multi_girl": multi, "plan_type": plan}
+        return {
+            "profiles": profiles[:5],
+            "multi_girl": multi,
+            "plan_type": plan,
+            "phone_number": client.phone_number or "",
+            "model_name": client.model_name or "",
+        }
     profiles = _shared_profiles(db)
     if not profiles:
         profiles = [_blank_profile(Client(model_name="", email="unused@local", address="", postcode=""))]
-    return {"profiles": profiles[:5], "multi_girl": False, "plan_type": ""}
+    return {"profiles": profiles[:5], "multi_girl": False, "plan_type": "", "phone_number": ""}
 
 
 @router.post("/agency-profiles")

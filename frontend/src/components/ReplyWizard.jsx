@@ -296,42 +296,64 @@ export default function ReplyWizard({ modelName = '', onSaved = () => {}, compac
   const [whatsappInstance, setWhatsappInstance] = useState('');
   const [showGirls, setShowGirls] = useState(multiGirl);
   const [profileLoaded, setProfileLoaded] = useState(false);
+  const [loadError, setLoadError] = useState('');
   const [form, setForm] = useState({ ...EMPTY_FORM, model_name: modelName || '' });
+  const stepCardRef = useRef(null);
 
-  const loadProfileIntoForm = (prof) => {
+  const loadProfileIntoForm = (prof, accountPhone = '') => {
     if (!prof) return;
     const savedName = (prof.model_name || prof.wizard?.model_name || '').trim();
     const wizard = { ...(prof.wizard || {}) };
     const name = savedName || modelName || '';
+    const line = (prof.line_number || '').trim() || (accountPhone || '').trim();
     setActiveProfileId(prof.id);
-    setLineNumber(prof.line_number || '');
+    setLineNumber(line);
     setWhatsappInstance(prof.whatsapp_instance || '');
     setForm({
       ...EMPTY_FORM,
       ...wizard,
-      services: wizard.services || [],
-      extras: wizard.extras || [],
-      photo_urls: wizard.photo_urls || [],
+      services: Array.isArray(wizard.services) ? wizard.services : [],
+      extras: Array.isArray(wizard.extras) ? wizard.extras : [],
+      photo_urls: Array.isArray(wizard.photo_urls) ? wizard.photo_urls : [],
       model_name: name,
+      rate_15: wizard.rate_15 != null ? String(wizard.rate_15) : '',
+      rate_30: wizard.rate_30 != null ? String(wizard.rate_30) : '',
+      rate_60: wizard.rate_60 != null ? String(wizard.rate_60) : '',
+      rate_overnight: wizard.rate_overnight != null ? String(wizard.rate_overnight) : '',
+    });
+  };
+
+  const goToStep = (next) => {
+    setStep(next);
+    requestAnimationFrame(() => {
+      stepCardRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
     });
   };
 
   useEffect(() => {
     let cancelled = false;
     setProfileLoaded(false);
+    setLoadError('');
     const request = clientId ? getClientProfiles(clientId) : getAgencyProfiles();
     request
       .then((res) => {
         if (cancelled) return;
         setShowGirls(Boolean(res?.multi_girl) || multiGirl);
-        const list = res?.profiles || [];
+        const accountPhone = (res?.phone_number || '').trim();
+        const list = Array.isArray(res?.profiles) ? res.profiles : [];
         if (list.length > 0) {
           setProfiles(list);
           const picked = list.find((p) => p.id === initialProfileId) || list[0];
-          loadProfileIntoForm(picked);
+          loadProfileIntoForm(picked, accountPhone);
+        } else if (accountPhone) {
+          setLineNumber(accountPhone);
         }
       })
-      .catch(() => {})
+      .catch((err) => {
+        if (!cancelled) {
+          setLoadError(err?.response?.data?.detail || err?.message || 'Could not load saved setup');
+        }
+      })
       .finally(() => {
         if (!cancelled) setProfileLoaded(true);
       });
@@ -494,7 +516,10 @@ export default function ReplyWizard({ modelName = '', onSaved = () => {}, compac
                 <button
                   key={p.id}
                   type="button"
-                  onClick={() => loadProfileIntoForm(p)}
+                  onClick={() => {
+                    loadProfileIntoForm(p);
+                    goToStep(0);
+                  }}
                   className={`px-3 py-1 rounded-full text-xs font-semibold border transition flex items-center gap-1 ${
                     active
                       ? 'bg-[#351e2b] border-[#ed87a5] text-[#fff5f7]'
@@ -599,13 +624,24 @@ export default function ReplyWizard({ modelName = '', onSaved = () => {}, compac
         </div>
       )}
 
+      {!profileLoaded && (
+        <div className="rounded-xl border border-[#49303d] bg-[#100a0e]/60 px-3 py-4 text-center text-[12px] text-[#bfb0b9]">
+          Loading saved setup…
+        </div>
+      )}
+      {loadError ? (
+        <div className="rounded-xl border border-rose-500/40 bg-rose-500/10 px-3 py-2 text-[12px] text-rose-200">
+          {loadError}
+        </div>
+      ) : null}
+
       {/* Step Progress Pills */}
       <div className="flex items-center gap-1.5">
         {c.steps.map((st, idx) => (
           <button
-            key={st.title}
+            key={`step-${idx}`}
             type="button"
-            onClick={() => setStep(idx)}
+            onClick={() => goToStep(idx)}
             className={`flex-1 h-1.5 rounded-full transition ${
               idx === step ? 'bg-[#ed87a5]' : idx < step ? 'bg-[#a75b75]' : 'bg-[#33202c]'
             }`}
@@ -615,7 +651,10 @@ export default function ReplyWizard({ modelName = '', onSaved = () => {}, compac
       </div>
 
       {/* Active Step Card */}
-      <div className="bg-[#100a0e]/60 border border-[#49303d] rounded-2xl p-4 space-y-3">
+      <div
+        ref={stepCardRef}
+        className="bg-[#100a0e]/60 border border-[#49303d] rounded-2xl p-4 space-y-3"
+      >
         <div>
           <span className="text-[10px] uppercase tracking-widest text-[#ed87a5] font-semibold">
             {c.stepOf} {step + 1} / {c.steps.length}
@@ -1100,38 +1139,40 @@ export default function ReplyWizard({ modelName = '', onSaved = () => {}, compac
         )}
       </div>
 
-      {/* Footer Navigation */}
-      <div className="flex items-center justify-between gap-2 pt-1">
-        <button
-          type="button"
-          disabled={step === 0}
-          onClick={() => setStep((s) => Math.max(0, s - 1))}
-          className="px-4 py-2.5 rounded-xl bg-[#241722] border border-[#49303d] disabled:opacity-40 text-xs font-semibold text-[#fff5f7] flex items-center gap-1"
-        >
-          <ChevronLeft className="w-4 h-4" />
-          {c.back}
-        </button>
+      {/* Footer Navigation — sticky above bottom tab bar */}
+      <div className="sticky bottom-16 z-30 -mx-1 px-1 pt-2 pb-1 bg-gradient-to-t from-[#1c131c] via-[#1c131c] to-transparent">
+        <div className="flex items-center justify-between gap-2 rounded-xl border border-[#49303d] bg-[#161016]/95 px-2 py-2 backdrop-blur-sm">
+          <button
+            type="button"
+            disabled={step === 0}
+            onClick={() => goToStep(Math.max(0, step - 1))}
+            className="px-4 py-2.5 rounded-xl bg-[#241722] border border-[#49303d] disabled:opacity-40 text-xs font-semibold text-[#fff5f7] flex items-center gap-1"
+          >
+            <ChevronLeft className="w-4 h-4" />
+            {c.back}
+          </button>
 
-        {step < c.steps.length - 1 ? (
-          <button
-            type="button"
-            onClick={() => setStep((s) => Math.min(c.steps.length - 1, s + 1))}
-            className="hc-primary px-5 py-2.5 rounded-xl text-xs font-bold flex items-center gap-1"
-          >
-            {c.next}
-            <ChevronRight className="w-4 h-4" />
-          </button>
-        ) : (
-          <button
-            type="button"
-            disabled={saving || !profileLoaded}
-            onClick={handleSave}
-            className="hc-primary px-5 py-2.5 rounded-xl text-xs font-bold flex items-center gap-1.5"
-          >
-            {saving ? <Loader2 className="w-4 h-4 animate-spin" /> : <Check className="w-4 h-4" />}
-            <span>{c.save}</span>
-          </button>
-        )}
+          {step < c.steps.length - 1 ? (
+            <button
+              type="button"
+              onClick={() => goToStep(Math.min(c.steps.length - 1, step + 1))}
+              className="hc-primary px-5 py-2.5 rounded-xl text-xs font-bold flex items-center gap-1"
+            >
+              {c.next}
+              <ChevronRight className="w-4 h-4" />
+            </button>
+          ) : (
+            <button
+              type="button"
+              disabled={saving || !profileLoaded}
+              onClick={handleSave}
+              className="hc-primary px-5 py-2.5 rounded-xl text-xs font-bold flex items-center gap-1.5"
+            >
+              {saving ? <Loader2 className="w-4 h-4 animate-spin" /> : <Check className="w-4 h-4" />}
+              <span>{c.save}</span>
+            </button>
+          )}
+        </div>
       </div>
 
       {savedMsg && (

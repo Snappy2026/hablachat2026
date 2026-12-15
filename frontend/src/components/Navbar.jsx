@@ -8,8 +8,8 @@ export default function Navbar({ isConnected, onViewLanding, onLogout }) {
   const { t } = useLanguage();
 
   return (
-    <header className="sticky top-0 z-40 glass-panel border-b border-[#49303d] px-4 py-3">
-      <div className="max-w-md md:max-w-7xl mx-auto flex items-center justify-between">
+    <header className="sticky top-0 z-50 glass-panel border-b border-[#49303d] px-4 py-3 overflow-visible">
+      <div className="max-w-md md:max-w-7xl mx-auto flex items-center justify-between overflow-visible">
         <button
           type="button"
           onClick={onViewLanding}
