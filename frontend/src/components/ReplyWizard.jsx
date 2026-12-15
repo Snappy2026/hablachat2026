@@ -326,21 +326,6 @@ function formFromProfile(prof, { modelName = '', fallbackName = '' } = {}) {
   };
 }
 
-/** Keep non-empty local values when a silent refresh returns blanks (avoids rates flash-off). */
-function mergePreferFilled(prev, next) {
-  const out = { ...next };
-  for (const key of Object.keys(EMPTY_FORM)) {
-    const pv = prev?.[key];
-    const nv = out[key];
-    if (Array.isArray(nv)) {
-      if ((!nv || nv.length === 0) && Array.isArray(pv) && pv.length) out[key] = pv;
-      continue;
-    }
-    if ((nv == null || nv === '') && pv != null && pv !== '') out[key] = pv;
-  }
-  return out;
-}
-
 export default function ReplyWizard({
   modelName = '',
   onSaved = () => {},
@@ -387,7 +372,6 @@ export default function ReplyWizard({
   );
   const [showGirls, setShowGirls] = useState(multiGirl || Boolean(cachedBoot?.multi_girl));
   const [profileLoaded, setProfileLoaded] = useState(() => Boolean(bootPicked));
-  const [refreshing, setRefreshing] = useState(false);
   const [loadError, setLoadError] = useState('');
   const [form, setForm] = useState(() => (
     bootPicked
@@ -396,24 +380,21 @@ export default function ReplyWizard({
   ));
   const stepCardRef = useRef(null);
   const loadGenRef = useRef(0);
-  const mountedRef = useRef(true);
+  const paintedRef = useRef(Boolean(bootPicked));
   const formRef = useRef(form);
-  const profilesRef = useRef(profiles);
   formRef.current = form;
-  profilesRef.current = profiles;
 
-  const loadProfileIntoForm = (prof, accountPhone = '', { preserveFilled = false } = {}) => {
+  const loadProfileIntoForm = (prof, accountPhone = '') => {
     if (!prof) return;
     const line = (prof.line_number || '').trim() || (accountPhone || '').trim() || (initialLine || '').trim();
     const wa = (prof.whatsapp_instance || '').trim() || (initialWhatsapp || '').trim();
-    const next = formFromProfile(prof, { modelName });
     setActiveProfileId(prof.id);
-    setLineNumber((prev) => (preserveFilled ? (line || prev) : (line || prev || '')));
-    setWhatsappInstance((prev) => (preserveFilled ? (wa || prev) : (wa || prev || '')));
-    setForm((prev) => (preserveFilled ? mergePreferFilled(prev, next) : next));
+    setLineNumber(line || '');
+    setWhatsappInstance(wa || '');
+    setForm(formFromProfile(prof, { modelName }));
   };
 
-  const applySetupPayload = (res, preferredId = initialProfileId, { preserveFilled = false } = {}) => {
+  const applySetupPayload = (res, preferredId = initialProfileId) => {
     if (!res) return false;
     setShowGirls(Boolean(res?.multi_girl) || multiGirl);
     const accountPhone = (res?.phone_number || '').trim() || (initialLine || '').trim();
@@ -421,7 +402,8 @@ export default function ReplyWizard({
     if (list.length > 0) {
       setProfiles(list);
       const picked = (preferredId && list.find((p) => p.id === preferredId)) || list[0];
-      loadProfileIntoForm(picked, accountPhone, { preserveFilled });
+      loadProfileIntoForm(picked, accountPhone);
+      paintedRef.current = true;
       return true;
     }
     if (accountPhone) setLineNumber((prev) => prev || accountPhone);
@@ -431,37 +413,35 @@ export default function ReplyWizard({
 
   const goToStep = (next) => {
     setStep(next);
-    requestAnimationFrame(() => {
-      stepCardRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-    });
   };
 
-  const fetchSetup = ({ silent = false } = {}) => {
+  const fetchSetup = () => {
     const gen = ++loadGenRef.current;
     setLoadError('');
-    const hasUseful = wizardHasRates(formRef.current) || (profilesRef.current || []).length > 0;
-    if (silent || hasUseful) {
-      setRefreshing(true);
-      if (hasUseful) setProfileLoaded(true);
-    } else {
-      setProfileLoaded(false);
-    }
+    if (!paintedRef.current) setProfileLoaded(false);
     const request = clientId
-      ? getClientProfiles(clientId, { timeout: 20000 })
-      : getAgencyProfiles({ timeout: 20000 });
+      ? getClientProfiles(clientId, { timeout: 15000 })
+      : getAgencyProfiles({ timeout: 15000 });
     return request
       .then((res) => {
-        if (!mountedRef.current || loadGenRef.current !== gen) return;
+        if (loadGenRef.current !== gen) return;
         cacheSetupProfiles(clientId, res);
-        // Silent/background: never blank out rates already on screen
-        applySetupPayload(res, initialProfileId, { preserveFilled: silent || hasUseful });
+        if (!paintedRef.current) {
+          // First paint from network
+          applySetupPayload(res, initialProfileId);
+        } else {
+          // Already showing cache/user edits — refresh girl list only, do not jump the form
+          const list = Array.isArray(res?.profiles) ? res.profiles : [];
+          if (list.length) setProfiles(list);
+          setShowGirls(Boolean(res?.multi_girl) || multiGirl);
+        }
         setLoadError('');
       })
       .catch((err) => {
-        if (!mountedRef.current || loadGenRef.current !== gen) return;
+        if (loadGenRef.current !== gen) return;
         if (err?.code === 'ERR_CANCELED' || err?.name === 'CanceledError') return;
         const timedOut = err?.code === 'ECONNABORTED' || /timeout/i.test(err?.message || '');
-        if (!wizardHasRates(formRef.current) && !(profilesRef.current || []).length) {
+        if (!paintedRef.current && !wizardHasRates(formRef.current)) {
           setLoadError(
             timedOut
               ? 'Saved setup took too long. Tap Retry.'
@@ -472,27 +452,19 @@ export default function ReplyWizard({
         if (initialWhatsapp) setWhatsappInstance((prev) => prev || initialWhatsapp);
       })
       .finally(() => {
-        if (mountedRef.current && loadGenRef.current === gen) {
-          setProfileLoaded(true);
-          setRefreshing(false);
-        }
+        if (loadGenRef.current === gen) setProfileLoaded(true);
       });
   };
 
-  // Cache-first: paint saved rates immediately, then quiet refresh (never abort mid-load)
+  // Paint from cache once, fetch once. Never re-apply form mid-edit (stops jump / stuck Next).
   useEffect(() => {
-    mountedRef.current = true;
+    paintedRef.current = false;
     const cached = readSetupCache(clientId);
     if (cached?.profiles?.length) {
-      applySetupPayload(cached, initialProfileId, { preserveFilled: false });
+      applySetupPayload(cached, initialProfileId);
       setProfileLoaded(true);
-      fetchSetup({ silent: true });
-    } else {
-      fetchSetup({ silent: false });
     }
-    return () => {
-      mountedRef.current = false;
-    };
+    fetchSetup();
   }, [clientId]);
 
   useEffect(() => {
@@ -647,7 +619,9 @@ export default function ReplyWizard({
     }
   };
 
-  const currentStep = c.steps[step];
+  const currentStep = c.steps[step] || c.steps[0];
+  const formServices = Array.isArray(form.services) ? form.services : [];
+  const formExtras = Array.isArray(form.extras) ? form.extras : [];
 
   return (
     <div className={`rounded-3xl border border-[#49303d] bg-[#1c131c]/90 ${compact ? 'p-4' : 'p-5 sm:p-6'} space-y-4`}>
@@ -781,15 +755,15 @@ export default function ReplyWizard({
         </div>
       )}
 
-      {refreshing && profileLoaded ? (
-        <p className="text-[10px] text-[#6f5d67] px-0.5">Checking for updates…</p>
-      ) : null}
       {loadError ? (
         <div className="rounded-xl border border-[#49303d] bg-[#161016] px-3 py-2 flex items-center justify-between gap-2">
           <p className="text-[11px] text-[#bfb0b9] min-w-0">{loadError}</p>
           <button
             type="button"
-            onClick={() => fetchSetup({ silent: false })}
+            onClick={() => {
+              paintedRef.current = false;
+              fetchSetup();
+            }}
             className="shrink-0 text-[11px] font-semibold px-2.5 py-1 rounded-lg border border-[#ed87a5] text-[#ed87a5]"
           >
             Retry
@@ -984,7 +958,7 @@ export default function ReplyWizard({
               <label className="block text-[11px] text-[#bfb0b9] mb-1.5">{currentStep.servicesLabel}</label>
               <div className="flex flex-wrap gap-1.5">
                 {SERVICE_OPTIONS.map((srv) => {
-                  const active = form.services.includes(srv);
+                  const active = formServices.includes(srv);
                   return (
                     <button
                       key={srv}
@@ -1010,7 +984,7 @@ export default function ReplyWizard({
               ) : null}
               <div className="flex flex-wrap gap-1.5">
                 {EXTRAS_OPTIONS.map((item) => {
-                  const active = (form.extras || []).includes(item);
+                  const active = formExtras.includes(item);
                   return (
                     <button
                       key={item}
@@ -1029,13 +1003,13 @@ export default function ReplyWizard({
               </div>
               <input
                 type="text"
-                value={(form.extras || []).filter((x) => !EXTRAS_OPTIONS.includes(x)).join(', ')}
+                value={formExtras.filter((x) => !EXTRAS_OPTIONS.includes(x)).join(', ')}
                 onChange={(e) => {
                   const custom = e.target.value
                     .split(',')
                     .map((s) => s.trim())
                     .filter(Boolean);
-                  const picked = (form.extras || []).filter((x) => EXTRAS_OPTIONS.includes(x));
+                  const picked = formExtras.filter((x) => EXTRAS_OPTIONS.includes(x));
                   setForm({ ...form, extras: [...picked, ...custom] });
                 }}
                 placeholder="Custom extras (comma-separated)"
@@ -1301,9 +1275,9 @@ export default function ReplyWizard({
         )}
       </div>
 
-      {/* Footer Navigation — sticky above bottom tab bar */}
-      <div className="sticky bottom-16 z-30 -mx-1 px-1 pt-2 pb-1 bg-gradient-to-t from-[#1c131c] via-[#1c131c] to-transparent">
-        <div className="flex items-center justify-between gap-2 rounded-xl border border-[#49303d] bg-[#161016]/95 px-2 py-2 backdrop-blur-sm">
+      {/* Footer Navigation — above bottom tab bar, no scroll hijack */}
+      <div className="relative z-30 pt-1 pb-2">
+        <div className="flex items-center justify-between gap-2 rounded-xl border border-[#49303d] bg-[#161016] px-2 py-2">
           <button
             type="button"
             disabled={step === 0}
