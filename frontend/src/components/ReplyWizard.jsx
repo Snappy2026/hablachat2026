@@ -272,6 +272,75 @@ const EMPTY_FORM = {
   photo_urls: [],
 };
 
+const setupCacheKey = (clientId) => (clientId ? `hc_setup_${clientId}` : 'hc_setup_self');
+
+export function cacheSetupProfiles(clientId, data) {
+  try {
+    if (data && typeof data === 'object') {
+      sessionStorage.setItem(setupCacheKey(clientId), JSON.stringify(data));
+    }
+  } catch {
+    /* ignore quota */
+  }
+}
+
+export function readSetupCache(clientId) {
+  try {
+    const raw = sessionStorage.getItem(setupCacheKey(clientId));
+    if (!raw) return null;
+    const data = JSON.parse(raw);
+    return data && typeof data === 'object' ? data : null;
+  } catch {
+    return null;
+  }
+}
+
+function rateStr(value) {
+  if (value == null || value === '') return '';
+  return String(value);
+}
+
+function wizardHasRates(wizard = {}) {
+  return Boolean(
+    rateStr(wizard.rate_15)
+    || rateStr(wizard.rate_30)
+    || rateStr(wizard.rate_60)
+    || rateStr(wizard.rate_overnight)
+  );
+}
+
+function formFromProfile(prof, { modelName = '', fallbackName = '' } = {}) {
+  const wizard = { ...(prof?.wizard || {}) };
+  const name = (prof?.model_name || wizard.model_name || fallbackName || modelName || '').trim();
+  return {
+    ...EMPTY_FORM,
+    ...wizard,
+    services: Array.isArray(wizard.services) ? wizard.services : [],
+    extras: Array.isArray(wizard.extras) ? wizard.extras : [],
+    photo_urls: Array.isArray(wizard.photo_urls) ? wizard.photo_urls : [],
+    model_name: name,
+    rate_15: rateStr(wizard.rate_15),
+    rate_30: rateStr(wizard.rate_30),
+    rate_60: rateStr(wizard.rate_60),
+    rate_overnight: rateStr(wizard.rate_overnight),
+  };
+}
+
+/** Keep non-empty local values when a silent refresh returns blanks (avoids rates flash-off). */
+function mergePreferFilled(prev, next) {
+  const out = { ...next };
+  for (const key of Object.keys(EMPTY_FORM)) {
+    const pv = prev?.[key];
+    const nv = out[key];
+    if (Array.isArray(nv)) {
+      if ((!nv || nv.length === 0) && Array.isArray(pv) && pv.length) out[key] = pv;
+      continue;
+    }
+    if ((nv == null || nv === '') && pv != null && pv !== '') out[key] = pv;
+  }
+  return out;
+}
+
 export default function ReplyWizard({
   modelName = '',
   onSaved = () => {},
@@ -299,41 +368,65 @@ export default function ReplyWizard({
   const entranceVideoInputRef = useRef(null);
   const escortVideoInputRef = useRef(null);
 
-  // Agency 2-5 Girl Profiles state
-  const [profiles, setProfiles] = useState([]);
-  const [activeProfileId, setActiveProfileId] = useState(initialProfileId || 'girl-1');
-  const [lineNumber, setLineNumber] = useState(initialLine || '');
-  const [whatsappInstance, setWhatsappInstance] = useState(initialWhatsapp || '');
-  const [showGirls, setShowGirls] = useState(multiGirl);
-  const [profileLoaded, setProfileLoaded] = useState(false);
+  // Agency 2-5 Girl Profiles state — hydrate from session cache for instant rates
+  const cachedBoot = readSetupCache(clientId);
+  const [profiles, setProfiles] = useState(() => (
+    Array.isArray(cachedBoot?.profiles) ? cachedBoot.profiles : []
+  ));
+  const bootList = Array.isArray(cachedBoot?.profiles) ? cachedBoot.profiles : [];
+  const bootPicked = (initialProfileId && bootList.find((p) => p.id === initialProfileId)) || bootList[0];
+  const [activeProfileId, setActiveProfileId] = useState(bootPicked?.id || initialProfileId || 'girl-1');
+  const [lineNumber, setLineNumber] = useState(
+    (bootPicked?.line_number || '').trim()
+    || (cachedBoot?.phone_number || '').trim()
+    || initialLine
+    || ''
+  );
+  const [whatsappInstance, setWhatsappInstance] = useState(
+    (bootPicked?.whatsapp_instance || '').trim() || initialWhatsapp || ''
+  );
+  const [showGirls, setShowGirls] = useState(multiGirl || Boolean(cachedBoot?.multi_girl));
+  const [profileLoaded, setProfileLoaded] = useState(() => Boolean(bootPicked));
+  const [refreshing, setRefreshing] = useState(false);
   const [loadError, setLoadError] = useState('');
-  const [form, setForm] = useState({ ...EMPTY_FORM, model_name: modelName || '' });
+  const [form, setForm] = useState(() => (
+    bootPicked
+      ? formFromProfile(bootPicked, { modelName, fallbackName: modelName })
+      : { ...EMPTY_FORM, model_name: modelName || '' }
+  ));
   const stepCardRef = useRef(null);
   const loadGenRef = useRef(0);
   const mountedRef = useRef(true);
+  const formRef = useRef(form);
+  const profilesRef = useRef(profiles);
+  formRef.current = form;
+  profilesRef.current = profiles;
 
-  const loadProfileIntoForm = (prof, accountPhone = '') => {
+  const loadProfileIntoForm = (prof, accountPhone = '', { preserveFilled = false } = {}) => {
     if (!prof) return;
-    const savedName = (prof.model_name || prof.wizard?.model_name || '').trim();
-    const wizard = { ...(prof.wizard || {}) };
-    const name = savedName || modelName || '';
     const line = (prof.line_number || '').trim() || (accountPhone || '').trim() || (initialLine || '').trim();
     const wa = (prof.whatsapp_instance || '').trim() || (initialWhatsapp || '').trim();
+    const next = formFromProfile(prof, { modelName });
     setActiveProfileId(prof.id);
-    setLineNumber(line);
-    setWhatsappInstance(wa);
-    setForm({
-      ...EMPTY_FORM,
-      ...wizard,
-      services: Array.isArray(wizard.services) ? wizard.services : [],
-      extras: Array.isArray(wizard.extras) ? wizard.extras : [],
-      photo_urls: Array.isArray(wizard.photo_urls) ? wizard.photo_urls : [],
-      model_name: name,
-      rate_15: wizard.rate_15 != null && wizard.rate_15 !== '' ? String(wizard.rate_15) : '',
-      rate_30: wizard.rate_30 != null && wizard.rate_30 !== '' ? String(wizard.rate_30) : '',
-      rate_60: wizard.rate_60 != null && wizard.rate_60 !== '' ? String(wizard.rate_60) : '',
-      rate_overnight: wizard.rate_overnight != null && wizard.rate_overnight !== '' ? String(wizard.rate_overnight) : '',
-    });
+    setLineNumber((prev) => (preserveFilled ? (line || prev) : (line || prev || '')));
+    setWhatsappInstance((prev) => (preserveFilled ? (wa || prev) : (wa || prev || '')));
+    setForm((prev) => (preserveFilled ? mergePreferFilled(prev, next) : next));
+  };
+
+  const applySetupPayload = (res, preferredId = initialProfileId, { preserveFilled = false } = {}) => {
+    if (!res) return false;
+    setShowGirls(Boolean(res?.multi_girl) || multiGirl);
+    const accountPhone = (res?.phone_number || '').trim() || (initialLine || '').trim();
+    const list = Array.isArray(res?.profiles) ? res.profiles : [];
+    if (list.length > 0) {
+      setProfiles(list);
+      const picked = (preferredId && list.find((p) => p.id === preferredId)) || list[0];
+      loadProfileIntoForm(picked, accountPhone, { preserveFilled });
+      return true;
+    }
+    if (accountPhone) setLineNumber((prev) => prev || accountPhone);
+    if (initialWhatsapp) setWhatsappInstance((prev) => prev || initialWhatsapp);
+    return false;
   };
 
   const goToStep = (next) => {
@@ -343,60 +436,73 @@ export default function ReplyWizard({
     });
   };
 
-  const fetchSetup = (signal) => {
+  const fetchSetup = ({ silent = false } = {}) => {
     const gen = ++loadGenRef.current;
     setLoadError('');
-    setProfileLoaded(false);
+    const hasUseful = wizardHasRates(formRef.current) || (profilesRef.current || []).length > 0;
+    if (silent || hasUseful) {
+      setRefreshing(true);
+      if (hasUseful) setProfileLoaded(true);
+    } else {
+      setProfileLoaded(false);
+    }
     const request = clientId
-      ? getClientProfiles(clientId, { signal, timeout: 12000 })
-      : getAgencyProfiles({ signal, timeout: 12000 });
+      ? getClientProfiles(clientId, { timeout: 20000 })
+      : getAgencyProfiles({ timeout: 20000 });
     return request
       .then((res) => {
         if (!mountedRef.current || loadGenRef.current !== gen) return;
-        setShowGirls(Boolean(res?.multi_girl) || multiGirl);
-        const accountPhone = (res?.phone_number || '').trim() || (initialLine || '').trim();
-        const list = Array.isArray(res?.profiles) ? res.profiles : [];
-        if (list.length > 0) {
-          setProfiles(list);
-          const picked = (
-            (initialProfileId && list.find((p) => p.id === initialProfileId))
-            || list[0]
-          );
-          loadProfileIntoForm(picked, accountPhone);
-        } else {
-          if (accountPhone) setLineNumber((prev) => prev || accountPhone);
-          if (initialWhatsapp) setWhatsappInstance((prev) => prev || initialWhatsapp);
-        }
+        cacheSetupProfiles(clientId, res);
+        // Silent/background: never blank out rates already on screen
+        applySetupPayload(res, initialProfileId, { preserveFilled: silent || hasUseful });
+        setLoadError('');
       })
       .catch((err) => {
         if (!mountedRef.current || loadGenRef.current !== gen) return;
         if (err?.code === 'ERR_CANCELED' || err?.name === 'CanceledError') return;
         const timedOut = err?.code === 'ECONNABORTED' || /timeout/i.test(err?.message || '');
-        setLoadError(
-          timedOut
-            ? 'Saved setup took too long to load. Tap Retry.'
-            : (err?.response?.data?.detail || err?.message || 'Could not load saved setup')
-        );
+        if (!wizardHasRates(formRef.current) && !(profilesRef.current || []).length) {
+          setLoadError(
+            timedOut
+              ? 'Saved setup took too long. Tap Retry.'
+              : (err?.response?.data?.detail || err?.message || 'Could not load saved setup')
+          );
+        }
         if (initialLine) setLineNumber((prev) => prev || initialLine);
         if (initialWhatsapp) setWhatsappInstance((prev) => prev || initialWhatsapp);
       })
       .finally(() => {
         if (mountedRef.current && loadGenRef.current === gen) {
           setProfileLoaded(true);
+          setRefreshing(false);
         }
       });
   };
 
+  // Cache-first: paint saved rates immediately, then quiet refresh (never abort mid-load)
   useEffect(() => {
     mountedRef.current = true;
-    const controller = new AbortController();
-    fetchSetup(controller.signal);
+    const cached = readSetupCache(clientId);
+    if (cached?.profiles?.length) {
+      applySetupPayload(cached, initialProfileId, { preserveFilled: false });
+      setProfileLoaded(true);
+      fetchSetup({ silent: true });
+    } else {
+      fetchSetup({ silent: false });
+    }
     return () => {
       mountedRef.current = false;
-      controller.abort();
-      loadGenRef.current += 1;
     };
-  }, [clientId, initialProfileId]);
+  }, [clientId]);
+
+  useEffect(() => {
+    if (!initialProfileId || !profiles.length) return;
+    const picked = profiles.find((p) => p.id === initialProfileId);
+    if (picked && picked.id !== activeProfileId) {
+      loadProfileIntoForm(picked, initialLine);
+      setStep(0);
+    }
+  }, [initialProfileId]);
 
   const handleAddGirl = () => {
     if (profiles.length >= 5) return;
@@ -500,7 +606,7 @@ export default function ReplyWizard({
   };
 
   const handleSave = async () => {
-    if (!profileLoaded) return;
+    if (!profileLoaded && !wizardHasRates(form)) return;
     setSaving(true);
     setSavedMsg(false);
     try {
@@ -514,7 +620,17 @@ export default function ReplyWizard({
       const res = clientId
         ? await saveClientProfile(clientId, payload)
         : await saveAgencyProfile(payload);
-      if (res?.profiles) setProfiles(res.profiles);
+      if (res?.profiles) {
+        setProfiles(res.profiles);
+        const prevCache = readSetupCache(clientId) || {};
+        cacheSetupProfiles(clientId, {
+          ...prevCache,
+          profiles: res.profiles,
+          multi_girl: res.multi_girl ?? prevCache.multi_girl,
+          phone_number: prevCache.phone_number || lineNumber || '',
+          client_id: clientId,
+        });
+      }
       setSavedMsg(true);
       setPendingSave({
         system_prompt: res?.profile?.system_prompt,
@@ -665,15 +781,15 @@ export default function ReplyWizard({
         </div>
       )}
 
-      {!profileLoaded ? (
-        <p className="text-[11px] text-[#8f7d87] px-0.5">Loading saved rates…</p>
+      {refreshing && profileLoaded ? (
+        <p className="text-[10px] text-[#6f5d67] px-0.5">Checking for updates…</p>
       ) : null}
       {loadError ? (
         <div className="rounded-xl border border-[#49303d] bg-[#161016] px-3 py-2 flex items-center justify-between gap-2">
           <p className="text-[11px] text-[#bfb0b9] min-w-0">{loadError}</p>
           <button
             type="button"
-            onClick={() => fetchSetup()}
+            onClick={() => fetchSetup({ silent: false })}
             className="shrink-0 text-[11px] font-semibold px-2.5 py-1 rounded-lg border border-[#ed87a5] text-[#ed87a5]"
           >
             Retry
@@ -711,14 +827,13 @@ export default function ReplyWizard({
         {/* Step 1: Rates */}
         {step === 0 && (
           <div className="space-y-3">
-            <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+            <div className={`grid grid-cols-2 sm:grid-cols-4 gap-2 ${!profileLoaded ? 'opacity-70' : ''}`}>
               <div>
                 <label className="block text-[11px] text-[#bfb0b9] mb-1">{currentStep.rate15}</label>
                 <input
                   value={form.rate_15}
                   onChange={(e) => setForm({ ...form, rate_15: e.target.value })}
-                  placeholder={profileLoaded ? 'e.g. 60' : ''}
-                  disabled={!profileLoaded && !form.rate_15}
+                  placeholder="e.g. 60"
                   className={inputClass}
                 />
               </div>
@@ -727,8 +842,7 @@ export default function ReplyWizard({
                 <input
                   value={form.rate_30}
                   onChange={(e) => setForm({ ...form, rate_30: e.target.value })}
-                  placeholder={profileLoaded ? 'e.g. 80' : ''}
-                  disabled={!profileLoaded && !form.rate_30}
+                  placeholder="e.g. 80"
                   className={inputClass}
                 />
               </div>
@@ -737,8 +851,7 @@ export default function ReplyWizard({
                 <input
                   value={form.rate_60}
                   onChange={(e) => setForm({ ...form, rate_60: e.target.value })}
-                  placeholder={profileLoaded ? 'e.g. 130' : ''}
-                  disabled={!profileLoaded && !form.rate_60}
+                  placeholder="e.g. 130"
                   className={inputClass}
                 />
               </div>
@@ -747,8 +860,7 @@ export default function ReplyWizard({
                 <input
                   value={form.rate_overnight}
                   onChange={(e) => setForm({ ...form, rate_overnight: e.target.value })}
-                  placeholder={profileLoaded ? 'optional' : ''}
-                  disabled={!profileLoaded && !form.rate_overnight}
+                  placeholder="optional"
                   className={inputClass}
                 />
               </div>
@@ -1214,7 +1326,7 @@ export default function ReplyWizard({
           ) : (
             <button
               type="button"
-              disabled={saving || !profileLoaded}
+              disabled={saving || (!profileLoaded && !wizardHasRates(form))}
               onClick={handleSave}
               className="hc-primary px-5 py-2.5 rounded-xl text-xs font-bold flex items-center gap-1.5"
             >

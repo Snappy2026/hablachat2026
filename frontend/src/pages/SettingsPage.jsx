@@ -1,9 +1,9 @@
 import React, { useState, useEffect } from 'react';
 import { AlertCircle, Save, ChevronRight, ArrowLeft } from 'lucide-react';
-import { getSettings, updateSettings, getReplyPatterns, createReplyPattern, deleteReplyPattern, getOnboardingStatus, getAllClients, updateClientStatus, updateClientPhone, updateClientPasscode, updateClientPlan, updateClientGirlLine, deleteClientProfile, getWeeklyCharge, updateWeeklyCharge, getTrialLink, rotateTrialLink, getAffiliates, createAffiliate, deleteAffiliate, getVivastreetStatus, connectVivastreet, getReceivedPayments, refundPayment } from '../services/api';
+import { getSettings, updateSettings, getReplyPatterns, createReplyPattern, deleteReplyPattern, getOnboardingStatus, getAllClients, updateClientStatus, updateClientPhone, updateClientPasscode, updateClientPlan, updateClientGirlLine, deleteClientProfile, getWeeklyCharge, updateWeeklyCharge, getTrialLink, rotateTrialLink, getAffiliates, createAffiliate, deleteAffiliate, getVivastreetStatus, connectVivastreet, getReceivedPayments, refundPayment, getClientProfiles } from '../services/api';
 
 import { useLanguage } from '../context/LanguageContext';
-import ReplyWizard from '../components/ReplyWizard';
+import ReplyWizard, { cacheSetupProfiles, readSetupCache } from '../components/ReplyWizard';
 
 const PLAN_OPTIONS = [
   { id: 'independent_weekly', label: 'Independent weekly' },
@@ -147,6 +147,24 @@ export default function SettingsPage({ onOpenChats = () => {} }) {
     };
   }, [isMasterAdmin]);
 
+  const warmSetupCaches = (clients) => {
+    const queue = (Array.isArray(clients) ? clients : []).filter((c) => c?.id && !readSetupCache(c.id));
+    if (!queue.length) return;
+    const workers = Array.from({ length: Math.min(3, queue.length) }, async () => {
+      while (queue.length) {
+        const client = queue.shift();
+        if (!client?.id) continue;
+        try {
+          const data = await getClientProfiles(client.id, { timeout: 20000 });
+          cacheSetupProfiles(client.id, data);
+        } catch {
+          /* keep going — open setup still fetches */
+        }
+      }
+    });
+    Promise.all(workers).catch(() => {});
+  };
+
   const fetchClients = async () => {
     try {
       const data = await getAllClients();
@@ -156,6 +174,8 @@ export default function SettingsPage({ onOpenChats = () => {} }) {
           if (!current) return current;
           return data.find((item) => item.id === current.id) || current;
         });
+        // Warm rates/setup into session cache so opening each girl is instant
+        warmSetupCaches(data);
       }
     } catch (err) {
       console.error('Error fetching clients list:', err);
@@ -167,6 +187,12 @@ export default function SettingsPage({ onOpenChats = () => {} }) {
     setEditingProfileId(profileId || '');
     setPanel('girl-setup');
     window.scrollTo({ top: 0, behavior: 'smooth' });
+    // If roster warm missed this client, pull now so next remount is instant
+    if (client?.id && !readSetupCache(client.id)) {
+      getClientProfiles(client.id, { timeout: 20000 })
+        .then((data) => cacheSetupProfiles(client.id, data))
+        .catch(() => {});
+    }
   };
 
   const goMenu = () => {

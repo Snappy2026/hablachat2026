@@ -155,7 +155,12 @@ def plan_for_client(db: DBSession, client: Client) -> str:
 def profile_missing(profile: dict, account_phone: str = "", require_own_line: bool = False) -> list:
     wizard = profile.get("wizard") or {}
     missing = []
-    has_rate = any((wizard.get(key) or "").strip() for key in ("rate_15", "rate_30", "rate_60", "rate_overnight"))
+    def _rate_text(value):
+        if value is None:
+            return ""
+        return str(value).strip()
+
+    has_rate = any(_rate_text(wizard.get(key)) for key in ("rate_15", "rate_30", "rate_60", "rate_overnight"))
     if not has_rate:
         missing.append("rates")
     if not wizard.get("photo_urls"):
@@ -532,10 +537,10 @@ def build_prompt_from_wizard(data: dict) -> str:
     general_details = (data.get("general_details") or "").strip()
     from app.work_hours import hours_directive
     hours_rule = hours_directive(data.get("work_start") or "", data.get("work_finish") or "")
-    rate_15 = (data.get("rate_15") or "").strip()
-    rate_30 = (data.get("rate_30") or "").strip() or "Not set"
-    rate_60 = (data.get("rate_60") or "").strip() or "Not set"
-    rate_overnight = data.get("rate_overnight") or ""
+    rate_15 = str(data.get("rate_15") or "").strip()
+    rate_30 = str(data.get("rate_30") or "").strip() or "Not set"
+    rate_60 = str(data.get("rate_60") or "").strip() or "Not set"
+    rate_overnight = str(data.get("rate_overnight") or "").strip()
     discounts = (data.get("discounts") or "").strip() or "No discounts"
     road_postcode = (data.get("road_postcode") or "").strip()
     door = (data.get("door_number") or "").strip() or "Not saved. Never invent a door number."
