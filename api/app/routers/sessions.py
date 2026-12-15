@@ -1,14 +1,19 @@
 import datetime
-from typing import List
+from typing import List, Optional
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.orm import Session as DBSession
 
 from app.auth import require_auth
 from app.database import get_db
 from app.models import Client, Session, Message
-from app.routers.settings import _client_from_user
+from app.routers.settings import _client_from_user, owned_profiles
 from app.schemas import SessionOut, MessageOut, MessageCreate
-from app.services.httpsms_service import dispatch_sms
+from app.services.httpsms_service import (
+    SmsSendError,
+    dispatch_sms,
+    is_failed_sms_id,
+    outbound_status_for_sid,
+)
 from app.services.whatsapp_service import whatsapp_service
 from app.services.websocket_mgr import ws_manager
 from app.street import street_actions_for_session
@@ -113,6 +118,28 @@ def get_street_actions(
         raise HTTPException(status_code=404, detail="Session not found")
     return street_actions_for_session(db, session_id)
 
+def _whatsapp_instance_for_session(db: DBSession, session_obj: Session) -> Optional[str]:
+    """Prefer the girl's saved Evolution instance for this chat's owner account."""
+    owner_id = getattr(session_obj, "owner_client_id", None)
+    if not owner_id:
+        return None
+    client = db.query(Client).filter(Client.id == owner_id).first()
+    if not client:
+        return None
+    profiles = owned_profiles(db, client)
+    owner_line = (getattr(session_obj, "owner_line", None) or client.phone_number or "").replace(" ", "")
+    for p in profiles:
+        line = (p.get("line_number") or "").replace(" ", "")
+        inst = (p.get("whatsapp_instance") or "").strip()
+        if inst and (not owner_line or not line or line == owner_line):
+            return inst
+    for p in profiles:
+        inst = (p.get("whatsapp_instance") or "").strip()
+        if inst:
+            return inst
+    return None
+
+
 @router.post("/{session_id}/reply")
 async def send_manual_reply(
     session_id: int,
@@ -129,42 +156,55 @@ async def send_manual_reply(
 
     session_obj.last_message_at = datetime.datetime.utcnow()
 
-    # Create Manager Message
+    # Create Manager Message — start queued until provider accepts
     msg = Message(
         session_id=session_obj.id,
         sender="manager",
         content=payload.content,
         intent="manual_override",
         confidence=1.0,
-        status="sent"
+        status="queued"
     )
     db.add(msg)
     db.commit()
     db.refresh(msg)
 
-    # Dispatch via WhatsApp or SMS
-    if session_obj.channel == "whatsapp" and whatsapp_service.is_configured():
-        twilio_sid = whatsapp_service.send_text(
-            to_number=session_obj.phone_number,
-            body=payload.content
-        )
-    else:
-        twilio_sid = dispatch_sms(
-            to_number=session_obj.phone_number,
-            body=payload.content
-        )
-    msg.twilio_sid = twilio_sid
-    db.commit()
+    channel = (session_obj.channel or "sms").lower()
+    from_sim = (getattr(session_obj, "owner_line", None) or "").strip() or None
+    try:
+        if channel == "whatsapp" and whatsapp_service.is_configured():
+            twilio_sid = whatsapp_service.send_text(
+                to_number=session_obj.phone_number,
+                body=payload.content,
+                instance=_whatsapp_instance_for_session(db, session_obj),
+            )
+        else:
+            twilio_sid = dispatch_sms(
+                to_number=session_obj.phone_number,
+                body=payload.content,
+                from_number=from_sim,
+            )
+        if is_failed_sms_id(twilio_sid):
+            raise SmsSendError(twilio_sid)
+        msg.twilio_sid = twilio_sid
+        msg.status = outbound_status_for_sid(twilio_sid, channel)
+        db.commit()
+    except Exception as send_err:
+        msg.status = "failed"
+        msg.twilio_sid = msg.twilio_sid or f"SEND_ERR_{datetime.datetime.utcnow().timestamp():.0f}"
+        db.commit()
+        raise HTTPException(status_code=502, detail=f"Message saved but not delivered: {send_err}") from send_err
 
     await ws_manager.broadcast("MESSAGE_SENT", {
         "session_id": session_obj.id,
         "content": payload.content,
         "sender": "manager",
-        "twilio_sid": twilio_sid
+        "twilio_sid": twilio_sid,
+        "status": msg.status,
     })
 
     return {
-        "status": "success",
+        "status": msg.status,
         "message_id": msg.id,
         "twilio_sid": twilio_sid
     }

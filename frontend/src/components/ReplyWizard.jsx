@@ -310,16 +310,18 @@ export default function ReplyWizard({
   const [form, setForm] = useState({ ...EMPTY_FORM, model_name: modelName || '' });
   const stepCardRef = useRef(null);
   const loadGenRef = useRef(0);
+  const mountedRef = useRef(true);
 
   const loadProfileIntoForm = (prof, accountPhone = '') => {
     if (!prof) return;
     const savedName = (prof.model_name || prof.wizard?.model_name || '').trim();
     const wizard = { ...(prof.wizard || {}) };
     const name = savedName || modelName || '';
-    const line = (prof.line_number || '').trim() || (accountPhone || '').trim();
+    const line = (prof.line_number || '').trim() || (accountPhone || '').trim() || (initialLine || '').trim();
+    const wa = (prof.whatsapp_instance || '').trim() || (initialWhatsapp || '').trim();
     setActiveProfileId(prof.id);
     setLineNumber(line);
-    setWhatsappInstance(prof.whatsapp_instance || '');
+    setWhatsappInstance(wa);
     setForm({
       ...EMPTY_FORM,
       ...wizard,
@@ -327,10 +329,10 @@ export default function ReplyWizard({
       extras: Array.isArray(wizard.extras) ? wizard.extras : [],
       photo_urls: Array.isArray(wizard.photo_urls) ? wizard.photo_urls : [],
       model_name: name,
-      rate_15: wizard.rate_15 != null ? String(wizard.rate_15) : '',
-      rate_30: wizard.rate_30 != null ? String(wizard.rate_30) : '',
-      rate_60: wizard.rate_60 != null ? String(wizard.rate_60) : '',
-      rate_overnight: wizard.rate_overnight != null ? String(wizard.rate_overnight) : '',
+      rate_15: wizard.rate_15 != null && wizard.rate_15 !== '' ? String(wizard.rate_15) : '',
+      rate_30: wizard.rate_30 != null && wizard.rate_30 !== '' ? String(wizard.rate_30) : '',
+      rate_60: wizard.rate_60 != null && wizard.rate_60 !== '' ? String(wizard.rate_60) : '',
+      rate_overnight: wizard.rate_overnight != null && wizard.rate_overnight !== '' ? String(wizard.rate_overnight) : '',
     });
   };
 
@@ -341,24 +343,16 @@ export default function ReplyWizard({
     });
   };
 
-  useEffect(() => {
+  const fetchSetup = (signal) => {
     const gen = ++loadGenRef.current;
     setLoadError('');
-    // Keep existing fields visible — only mark unloaded on first paint for this client.
-    if (!profileLoaded) {
-      // keep spinner subtle; do not wipe line/whatsapp/form
-    }
+    setProfileLoaded(false);
     const request = clientId
-      ? getClientProfiles(clientId)
-      : getAgencyProfiles();
-    const timer = setTimeout(() => {
-      if (loadGenRef.current === gen && !profileLoaded) {
-        setLoadError('Still loading saved setup…');
-      }
-    }, 8000);
-    request
+      ? getClientProfiles(clientId, { signal, timeout: 12000 })
+      : getAgencyProfiles({ signal, timeout: 12000 });
+    return request
       .then((res) => {
-        if (loadGenRef.current !== gen) return;
+        if (!mountedRef.current || loadGenRef.current !== gen) return;
         setShowGirls(Boolean(res?.multi_girl) || multiGirl);
         const accountPhone = (res?.phone_number || '').trim() || (initialLine || '').trim();
         const list = Array.isArray(res?.profiles) ? res.profiles : [];
@@ -369,24 +363,38 @@ export default function ReplyWizard({
             || list[0]
           );
           loadProfileIntoForm(picked, accountPhone);
-        } else if (accountPhone) {
-          setLineNumber((prev) => prev || accountPhone);
-        }
-        if (initialWhatsapp && !whatsappInstance) {
-          setWhatsappInstance(initialWhatsapp);
+        } else {
+          if (accountPhone) setLineNumber((prev) => prev || accountPhone);
+          if (initialWhatsapp) setWhatsappInstance((prev) => prev || initialWhatsapp);
         }
       })
       .catch((err) => {
-        if (loadGenRef.current !== gen) return;
-        setLoadError(err?.response?.data?.detail || err?.message || 'Could not load saved setup');
+        if (!mountedRef.current || loadGenRef.current !== gen) return;
+        if (err?.code === 'ERR_CANCELED' || err?.name === 'CanceledError') return;
+        const timedOut = err?.code === 'ECONNABORTED' || /timeout/i.test(err?.message || '');
+        setLoadError(
+          timedOut
+            ? 'Saved setup took too long to load. Tap Retry.'
+            : (err?.response?.data?.detail || err?.message || 'Could not load saved setup')
+        );
         if (initialLine) setLineNumber((prev) => prev || initialLine);
         if (initialWhatsapp) setWhatsappInstance((prev) => prev || initialWhatsapp);
       })
       .finally(() => {
-        if (loadGenRef.current === gen) setProfileLoaded(true);
+        if (mountedRef.current && loadGenRef.current === gen) {
+          setProfileLoaded(true);
+        }
       });
+  };
+
+  useEffect(() => {
+    mountedRef.current = true;
+    const controller = new AbortController();
+    fetchSetup(controller.signal);
     return () => {
-      clearTimeout(timer);
+      mountedRef.current = false;
+      controller.abort();
+      loadGenRef.current += 1;
     };
   }, [clientId, initialProfileId]);
 
@@ -508,7 +516,12 @@ export default function ReplyWizard({
         : await saveAgencyProfile(payload);
       if (res?.profiles) setProfiles(res.profiles);
       setSavedMsg(true);
-      setPendingSave({ system_prompt: res?.profile?.system_prompt, wizard: form });
+      setPendingSave({
+        system_prompt: res?.profile?.system_prompt,
+        wizard: form,
+        line_number: lineNumber,
+        whatsapp_instance: whatsappInstance,
+      });
       setShowDone(true);
       setTimeout(() => setSavedMsg(false), 4000);
     } catch (err) {
@@ -656,8 +669,15 @@ export default function ReplyWizard({
         <p className="text-[11px] text-[#8f7d87] px-0.5">Loading saved rates…</p>
       ) : null}
       {loadError ? (
-        <div className="rounded-xl border border-[#49303d] bg-[#161016] px-3 py-2 text-[11px] text-[#bfb0b9]">
-          {loadError}
+        <div className="rounded-xl border border-[#49303d] bg-[#161016] px-3 py-2 flex items-center justify-between gap-2">
+          <p className="text-[11px] text-[#bfb0b9] min-w-0">{loadError}</p>
+          <button
+            type="button"
+            onClick={() => fetchSetup()}
+            className="shrink-0 text-[11px] font-semibold px-2.5 py-1 rounded-lg border border-[#ed87a5] text-[#ed87a5]"
+          >
+            Retry
+          </button>
         </div>
       ) : null}
 
@@ -697,7 +717,8 @@ export default function ReplyWizard({
                 <input
                   value={form.rate_15}
                   onChange={(e) => setForm({ ...form, rate_15: e.target.value })}
-                  placeholder="£50"
+                  placeholder={profileLoaded ? 'e.g. 60' : ''}
+                  disabled={!profileLoaded && !form.rate_15}
                   className={inputClass}
                 />
               </div>
@@ -706,7 +727,8 @@ export default function ReplyWizard({
                 <input
                   value={form.rate_30}
                   onChange={(e) => setForm({ ...form, rate_30: e.target.value })}
-                  placeholder="£80"
+                  placeholder={profileLoaded ? 'e.g. 80' : ''}
+                  disabled={!profileLoaded && !form.rate_30}
                   className={inputClass}
                 />
               </div>
@@ -715,7 +737,8 @@ export default function ReplyWizard({
                 <input
                   value={form.rate_60}
                   onChange={(e) => setForm({ ...form, rate_60: e.target.value })}
-                  placeholder="£130"
+                  placeholder={profileLoaded ? 'e.g. 130' : ''}
+                  disabled={!profileLoaded && !form.rate_60}
                   className={inputClass}
                 />
               </div>
@@ -724,7 +747,8 @@ export default function ReplyWizard({
                 <input
                   value={form.rate_overnight}
                   onChange={(e) => setForm({ ...form, rate_overnight: e.target.value })}
-                  placeholder="£600"
+                  placeholder={profileLoaded ? 'optional' : ''}
+                  disabled={!profileLoaded && !form.rate_overnight}
                   className={inputClass}
                 />
               </div>

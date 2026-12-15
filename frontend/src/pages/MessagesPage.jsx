@@ -349,9 +349,25 @@ export default function MessagesPage({ focusSessionId = null, onFocusHandled, fi
                     <p>{m.content}</p>
 
                     {/* Footer Status Tag */}
-                    <div className="flex items-center justify-end gap-1 text-[9px] opacity-60 mt-1">
-                      <span>{formatDateTime(m.timestamp)}</span>
-                      {m.twilio_sid && <span className="font-mono">✓✓</span>}
+                    <div className="flex items-center justify-end gap-1.5 text-[9px] mt-1">
+                      <span className="opacity-60">{formatDateTime(m.timestamp)}</span>
+                      {!isClient && (() => {
+                        const st = (m.status || '').toLowerCase();
+                        const ageMs = m.timestamp ? Date.now() - new Date(m.timestamp).getTime() : 0;
+                        if (st === 'failed') {
+                          return <span className="font-semibold text-rose-300">Failed</span>;
+                        }
+                        if (st === 'queued' && ageMs > 30000) {
+                          return <span className="font-semibold text-amber-300">Waiting on SIM phone…</span>;
+                        }
+                        if (st === 'queued') {
+                          return <span className="font-semibold text-amber-200/90">Queued</span>;
+                        }
+                        if (m.twilio_sid || st === 'sent') {
+                          return <span className="opacity-60 font-mono">✓✓</span>;
+                        }
+                        return null;
+                      })()}
                     </div>
                   </div>
                 </div>

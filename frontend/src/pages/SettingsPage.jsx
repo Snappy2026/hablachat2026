@@ -64,7 +64,14 @@ export default function SettingsPage({ onOpenChats = () => {} }) {
   const [affiliateName, setAffiliateName] = useState('');
   const [copiedRef, setCopiedRef] = useState('');
   const [viva, setViva] = useState({ connected: false, detail: 'Not signed in', warning: '' });
-  const [panel, setPanel] = useState('menu');
+  const [panel, setPanel] = useState(() => {
+    if (typeof window !== 'undefined'
+      && localStorage.getItem('hc_need_setup') === '1'
+      && localStorage.getItem('is_master_admin') !== 'true') {
+      return 'bot-setup';
+    }
+    return 'menu';
+  });
   const [payments, setPayments] = useState([]);
   const [paymentsSummary, setPaymentsSummary] = useState(null);
   const [paymentsLoading, setPaymentsLoading] = useState(false);
@@ -504,12 +511,22 @@ export default function SettingsPage({ onOpenChats = () => {} }) {
 
       {panel === 'bot-setup' && !isMasterAdmin && (
         <PanelShell title="Bot setup">
+          {typeof window !== 'undefined' && localStorage.getItem('hc_need_setup') === '1' ? (
+            <div className="rounded-xl border border-[#49303d] bg-[#161016] px-3 py-2 mb-2 text-[11px] text-[#bfb0b9]">
+              You&apos;re paid — finish rates and your line so replies go out correctly.
+            </div>
+          ) : null}
           <ReplyWizard
             modelName={typeof window !== 'undefined' ? (localStorage.getItem('onboarding_model_name') || '') : ''}
+            initialLine={
+              assignedPhone
+              || (typeof window !== 'undefined' ? (localStorage.getItem('purchased_phone_number') || '') : '')
+            }
             multiGirl={typeof window !== 'undefined' && localStorage.getItem('onboarding_plan') === 'agency_monthly'}
             onSaved={(res) => {
               if (res?.system_prompt) setSystemPrompt(res.system_prompt);
               if (res?.wizard?.signoff) setSignature(res.wizard.signoff);
+              localStorage.removeItem('hc_need_setup');
             }}
           />
         </PanelShell>

@@ -8,9 +8,14 @@ from app.auth import require_auth
 from app.database import get_db
 from app.models import ReviewItem, Message, Session, Booking
 from app.schemas import ReviewItemOut, ApproveReviewRequest
-from app.services.httpsms_service import dispatch_sms
+from app.services.httpsms_service import (
+    dispatch_sms,
+    is_failed_sms_id,
+    outbound_status_for_sid,
+)
 from app.services.whatsapp_service import whatsapp_service
 from app.services.websocket_mgr import ws_manager
+from app.routers.sessions import _whatsapp_instance_for_session
 
 logger = logging.getLogger("reviews_router")
 router = APIRouter(prefix="/api/reviews", tags=["Review Queue"], dependencies=[Depends(require_auth)])
@@ -62,25 +67,37 @@ async def approve_review(
         content=send_text,
         intent=review.intent,
         confidence=review.confidence,
-        status="sent"
+        status="queued"
     )
     db.add(outbound_msg)
     db.commit()
     db.refresh(outbound_msg)
 
-    # Dispatch via WhatsApp or SMS
-    if session_obj.channel == "whatsapp" and whatsapp_service.is_configured():
-        twilio_sid = whatsapp_service.send_text(
-            to_number=session_obj.phone_number,
-            body=send_text
-        )
-    else:
-        twilio_sid = dispatch_sms(
-            to_number=session_obj.phone_number,
-            body=send_text
-        )
-    outbound_msg.twilio_sid = twilio_sid
-    db.commit()
+    channel = (session_obj.channel or "sms").lower()
+    from_sim = (getattr(session_obj, "owner_line", None) or "").strip() or None
+    try:
+        if channel == "whatsapp" and whatsapp_service.is_configured():
+            twilio_sid = whatsapp_service.send_text(
+                to_number=session_obj.phone_number,
+                body=send_text,
+                instance=_whatsapp_instance_for_session(db, session_obj),
+            )
+        else:
+            twilio_sid = dispatch_sms(
+                to_number=session_obj.phone_number,
+                body=send_text,
+                from_number=from_sim,
+            )
+        if is_failed_sms_id(twilio_sid):
+            raise RuntimeError(twilio_sid)
+        outbound_msg.twilio_sid = twilio_sid
+        outbound_msg.status = outbound_status_for_sid(twilio_sid, channel)
+        db.commit()
+    except Exception as send_err:
+        logger.error("Review send failed: %s", send_err)
+        outbound_msg.status = "failed"
+        db.commit()
+        raise HTTPException(status_code=502, detail=f"Approved but not delivered: {send_err}") from send_err
 
     # Broadcast real-time update
     await ws_manager.broadcast("REVIEW_RESOLVED", {
@@ -91,7 +108,7 @@ async def approve_review(
     })
 
     return {
-        "status": "success",
+        "status": outbound_msg.status,
         "action": review.status,
         "sent_text": send_text,
         "twilio_sid": twilio_sid

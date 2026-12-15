@@ -181,7 +181,15 @@ export default function OnboardingFlow({ onComplete, onBack }) {
     }
   };
 
-  const finishOnboarding = () => {
+  const [setupReady, setSetupReady] = useState(false);
+  const [setupHint, setSetupHint] = useState('Save rates and your line before going live.');
+
+  const finishOnboarding = (force = false) => {
+    if (!force && !setupReady) {
+      setSetupHint('Add at least one rate and your SIM / WhatsApp line, then Save My Replies.');
+      return;
+    }
+    localStorage.removeItem('hc_need_setup');
     if (onComplete) onComplete();
   };
 
@@ -405,21 +413,58 @@ export default function OnboardingFlow({ onComplete, onBack }) {
         {currentStep === 3 && (
           <div className="space-y-4">
             <div className="text-center mb-2">
-              <h2 className="hc-serif text-2xl font-semibold text-[#fff5f7] mb-1">Personalize Your AI</h2>
-              <p className="text-xs text-[#bfb0b9]">Complete the 6 quick steps below — you can edit anytime in Settings</p>
+              <h2 className="hc-serif text-2xl font-semibold text-[#fff5f7] mb-1">You&apos;re paid — finish setup</h2>
+              <p className="text-xs text-[#bfb0b9]">Save rates and your line so clients get real replies</p>
+            </div>
+
+            <div className="rounded-xl border border-[#49303d] bg-[#161016] px-3 py-2.5 space-y-1.5 text-[11px]">
+              <p className={`font-semibold ${setupReady ? 'text-emerald-300' : 'text-[#f5a9bf]'}`}>
+                {setupReady ? 'Ready to go live' : setupHint}
+              </p>
+              <ul className="text-[#bfb0b9] space-y-0.5 list-disc pl-4">
+                <li>Rates (30 min or 1 hour)</li>
+                <li>Assigned SIM or WhatsApp instance</li>
+                <li>Save My Replies on the last step</li>
+              </ul>
             </div>
 
             <ReplyWizard
               compact
+              clientId={clientId}
               modelName={modelName}
+              initialLine={typeof window !== 'undefined' ? (localStorage.getItem('purchased_phone_number') || '') : ''}
               multiGirl={selectedPlan === 'agency_monthly'}
-              onSaved={() => finishOnboarding()}
+              onSaved={(res) => {
+                const wiz = res?.wizard || {};
+                const hasRate = Boolean(
+                  (wiz.rate_30 || '').toString().trim()
+                  || (wiz.rate_60 || '').toString().trim()
+                  || (wiz.rate_15 || '').toString().trim()
+                );
+                const hasLine = Boolean(
+                  (res?.line_number || localStorage.getItem('purchased_phone_number') || '').toString().trim()
+                  || (res?.whatsapp_instance || '').toString().trim()
+                );
+                if (hasRate && hasLine) {
+                  setSetupReady(true);
+                  setSetupHint('Saved. You can open the dashboard.');
+                  finishOnboarding(true);
+                } else {
+                  setSetupReady(false);
+                  setSetupHint(
+                    !hasRate
+                      ? 'Add a rate, then save again before going live.'
+                      : 'Add your SIM line or WhatsApp instance, then save again.'
+                  );
+                }
+              }}
             />
 
             <button
               type="button"
-              onClick={finishOnboarding}
-              className="w-full bg-[#1c131c] hover:border-[#ed87a5] text-[#f5a9bf] font-semibold text-xs py-3 rounded-xl border border-[#49303d] transition flex items-center justify-center gap-1.5"
+              onClick={() => finishOnboarding(false)}
+              disabled={!setupReady}
+              className="w-full bg-[#1c131c] hover:border-[#ed87a5] text-[#f5a9bf] font-semibold text-xs py-3 rounded-xl border border-[#49303d] transition flex items-center justify-center gap-1.5 disabled:opacity-40"
             >
               <span>Go to My Dashboard</span>
               <ArrowRight className="w-4 h-4" />

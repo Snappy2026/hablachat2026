@@ -22,3 +22,8 @@ scratch/
 api/data/
 .vercel
 .env*
+
+# Local-only reference docs (not for deploy)
+HablaChat_Accounts_Software_Inventory.pdf
+HablaChat_Girl_Setup_Guide.pdf
+*.local.pdf

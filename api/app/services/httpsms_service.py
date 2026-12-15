@@ -14,7 +14,26 @@ class SmsSendError(RuntimeError):
 
 def is_failed_sms_id(message_id: str) -> bool:
     sid = (message_id or "").upper()
-    return sid.startswith(("HTTPSMS_ERR_", "HTTPSMS_NO_SENDER_", "ZERNIO_ERR_", "ZERNIO_NO_SENDER_"))
+    return sid.startswith((
+        "HTTPSMS_ERR_",
+        "HTTPSMS_NO_SENDER_",
+        "ZERNIO_ERR_",
+        "ZERNIO_NO_SENDER_",
+        "WA_ERR_",
+        "WA_MEDIA_ERR_",
+    ))
+
+
+def outbound_status_for_sid(message_id: str, channel: str = "sms") -> str:
+    """Honest delivery label right after handoff to the provider."""
+    if is_failed_sms_id(message_id):
+        return "failed"
+    ch = (channel or "").lower()
+    sid = (message_id or "")
+    # httpSMS accepts then schedules on the Android phone — not delivered yet.
+    if ch == "sms" and sid and not sid.upper().startswith(("WA_", "ZERNIO_")):
+        return "queued"
+    return "sent"
 
 
 class HttpSmsService:

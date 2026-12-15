@@ -30,8 +30,11 @@ export const updateClientPlan = async (clientId, planType) => {
   return response.data;
 };
 
-export const getClientProfiles = async (clientId) => {
-  const response = await api.get(`/onboarding/clients/${clientId}/profiles`);
+export const getClientProfiles = async (clientId, { signal, timeout = 12000 } = {}) => {
+  const response = await api.get(`/onboarding/clients/${clientId}/profiles`, {
+    signal,
+    timeout,
+  });
   return response.data;
 };
 
@@ -152,8 +155,11 @@ export const saveReplyWizard = async (wizardData) => {
   return response.data;
 };
 
-export const getAgencyProfiles = async () => {
-  const response = await api.get('/settings/agency-profiles');
+export const getAgencyProfiles = async ({ signal, timeout = 12000 } = {}) => {
+  const response = await api.get('/settings/agency-profiles', {
+    signal,
+    timeout,
+  });
   return response.data;
 };
 

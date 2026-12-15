@@ -105,6 +105,7 @@ export default function App() {
             localStorage.setItem('app_view', 'dashboard');
             if (verified.email) localStorage.setItem('onboarding_email', verified.email);
             if (verified.model_name) localStorage.setItem('onboarding_model_name', verified.model_name);
+            localStorage.setItem('hc_need_setup', '1');
             setActiveTab('settings');
             showToast('✅ Payment verified! Complete your 6-step setup below.');
             setAppView('dashboard');

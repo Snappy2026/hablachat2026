@@ -13,7 +13,7 @@ from app.database import SessionLocal, get_db
 from app.models import Session, Message, ReviewItem, Booking, BotSetting, Client
 from app.schemas import SimulatorRequest
 from app.services.claude_engine import claude_engine
-from app.services.httpsms_service import SmsSendError, dispatch_sms, is_failed_sms_id
+from app.services.httpsms_service import SmsSendError, dispatch_sms, is_failed_sms_id, outbound_status_for_sid
 from app.services.whatsapp_service import whatsapp_service
 from app.services.websocket_mgr import ws_manager
 from app.phones import is_open_trial
@@ -587,7 +587,7 @@ async def process_inbound_message(
             if is_failed_sms_id(sid):
                 raise SmsSendError(sid)
             bot_msg.twilio_sid = sid
-            bot_msg.status = "sent"
+            bot_msg.status = outbound_status_for_sid(sid, "sms")
             db.commit()
         except Exception as send_err:
             logger.warning("Street arrival reply failed: %s", send_err)
@@ -826,20 +826,23 @@ async def process_inbound_message(
 
         # Send via WhatsApp (Evolution API) or SMS (httpSMS / Zernio)
         try:
+            send_instance = (wa_instance or "").strip()
+            if not send_instance and matched_profile:
+                send_instance = (matched_profile.get("whatsapp_instance") or "").strip() or None
             if channel == "whatsapp" and whatsapp_service.is_configured():
                 if attachments:
                     twilio_sid = whatsapp_service.send_media(
                         to_number=session_obj.phone_number,
                         media_url=attachments[0],
                         caption=analysis.reply_text,
-                        instance=wa_instance,
+                        instance=send_instance,
                         mediatype=media_type
                     )
                 else:
                     twilio_sid = whatsapp_service.send_text(
                         to_number=session_obj.phone_number,
                         body=analysis.reply_text,
-                        instance=wa_instance
+                        instance=send_instance
                     )
             else:
                 twilio_sid = dispatch_sms(
@@ -848,10 +851,10 @@ async def process_inbound_message(
                     from_number=from_sim_number,
                     attachments=attachments
                 )
-            if is_failed_sms_id(twilio_sid):
+            if is_failed_sms_id(twilio_sid) or (twilio_sid or "").upper().startswith("WA_ERR"):
                 raise SmsSendError(twilio_sid)
             bot_msg.twilio_sid = twilio_sid
-            bot_msg.status = "sent"
+            bot_msg.status = outbound_status_for_sid(twilio_sid, channel)
             db.commit()
         except Exception as send_err:
             logger.error("Auto-reply send failed for session %s: %s", session_obj.id, send_err)
