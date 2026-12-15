@@ -328,7 +328,8 @@ class ClaudeEngine:
         extra_directives.append(
             "FACTS: Rates, services, extras, boundaries, hours, and place details come only from settings and this prompt. "
             "When stating hours, use ONLY the saved work_start/work_finish clocks — never invent times. "
-            "When he asks about extras, use ONLY the extras list from setup. Do not invent a priced extras menu."
+            "When he asks about extras, use ONLY the extras list from setup (with any £ prices saved there). "
+            "Quote those prices when he asks; do not invent prices for extras that are missing or have no price saved."
         )
         if asked_time or asked_eta or winding_down:
             if saved and not location_sent:

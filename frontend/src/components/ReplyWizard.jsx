@@ -47,8 +47,12 @@ const WIZARD_COPY = {
       {
         title: 'Services, extras & boundaries',
         servicesLabel: 'Tap what you offer',
-        extrasLabel: 'Extras list (tap what you offer as extras)',
-        extrasHint: 'AI uses this list when he asks about extras — only what you save here.',
+        extrasLabel: 'Extras + prices (tap to offer, add £ next to each)',
+        extrasHint: 'When he asks extras/prices, the AI quotes only what you save here.',
+        extrasPrice: '£',
+        extrasCustomName: 'Custom extra name',
+        extrasCustomPrice: 'Price',
+        extrasAdd: 'Add',
         boundariesLabel: 'Your boundaries / limits',
         boundaryPresets: ['Protected only', 'No bareback', 'No rush / respectful only', 'Deposit for outcalls'],
       },
@@ -120,8 +124,12 @@ const WIZARD_COPY = {
       {
         title: 'Servicios, extras y límites',
         servicesLabel: 'Toca lo que ofreces',
-        extrasLabel: 'Lista de extras (toca lo que ofreces)',
-        extrasHint: 'La IA usa solo esta lista cuando pregunta por extras.',
+        extrasLabel: 'Extras + precios (toca y pon £ al lado)',
+        extrasHint: 'Cuando pregunte por extras, la IA usa solo esta lista con precios.',
+        extrasPrice: '£',
+        extrasCustomName: 'Extra personalizado',
+        extrasCustomPrice: 'Precio',
+        extrasAdd: 'Añadir',
         boundariesLabel: 'Tus límites',
         boundaryPresets: ['Siempre con protección', 'Sin natural', 'Trato respetuoso', 'Señal para salidas'],
       },
@@ -193,8 +201,12 @@ const WIZARD_COPY = {
       {
         title: 'Serviços, extras e limites',
         servicesLabel: 'Toque no que você oferece',
-        extrasLabel: 'Lista de extras (toque o que você oferece)',
-        extrasHint: 'A IA usa só esta lista quando ele pergunta por extras.',
+        extrasLabel: 'Extras + preços (toque e coloque £ ao lado)',
+        extrasHint: 'Quando ele perguntar extras, a IA usa só esta lista com preços.',
+        extrasPrice: '£',
+        extrasCustomName: 'Extra personalizado',
+        extrasCustomPrice: 'Preço',
+        extrasAdd: 'Adicionar',
         boundariesLabel: 'Seus limites',
         boundaryPresets: ['Só com proteção', 'Sem natural', 'Sem pressa / só educados', 'Sinal para saída'],
       },
@@ -309,6 +321,33 @@ function wizardHasRates(wizard = {}) {
   );
 }
 
+/** Normalize legacy string extras and {name,price} objects into one shape. */
+function normalizeExtras(raw) {
+  if (!Array.isArray(raw)) return [];
+  const out = [];
+  const seen = new Set();
+  for (const item of raw) {
+    let name = '';
+    let price = '';
+    if (typeof item === 'string') {
+      name = item.trim();
+    } else if (item && typeof item === 'object') {
+      name = String(item.name || item.label || item.extra || '').trim();
+      price = rateStr(item.price ?? item.cost ?? '');
+    }
+    if (!name) continue;
+    const key = name.toLowerCase();
+    if (seen.has(key)) continue;
+    seen.add(key);
+    out.push({ name, price });
+  }
+  return out;
+}
+
+function extraNames(list) {
+  return normalizeExtras(list).map((e) => e.name);
+}
+
 function formFromProfile(prof, { modelName = '', fallbackName = '' } = {}) {
   const wizard = { ...(prof?.wizard || {}) };
   const name = (prof?.model_name || wizard.model_name || fallbackName || modelName || '').trim();
@@ -316,7 +355,7 @@ function formFromProfile(prof, { modelName = '', fallbackName = '' } = {}) {
     ...EMPTY_FORM,
     ...wizard,
     services: Array.isArray(wizard.services) ? wizard.services : [],
-    extras: Array.isArray(wizard.extras) ? wizard.extras : [],
+    extras: normalizeExtras(wizard.extras),
     photo_urls: Array.isArray(wizard.photo_urls) ? wizard.photo_urls : [],
     model_name: name,
     rate_15: rateStr(wizard.rate_15),
@@ -349,6 +388,8 @@ export default function ReplyWizard({
   const [uploadingEntranceVideo, setUploadingEntranceVideo] = useState(false);
   const [uploadingEscortVideo, setUploadingEscortVideo] = useState(false);
   const [savedMsg, setSavedMsg] = useState(false);
+  const [customExtraName, setCustomExtraName] = useState('');
+  const [customExtraPrice, setCustomExtraPrice] = useState('');
   const photoInputRef = useRef(null);
   const entranceVideoInputRef = useRef(null);
   const escortVideoInputRef = useRef(null);
@@ -517,15 +558,51 @@ export default function ReplyWizard({
     });
   };
 
-  const toggleExtra = (item) => {
+  const toggleExtra = (itemName) => {
     setForm((prev) => {
-      const list = Array.isArray(prev.extras) ? prev.extras : [];
-      const exists = list.includes(item);
+      const list = normalizeExtras(prev.extras);
+      const exists = list.some((e) => e.name === itemName);
       return {
         ...prev,
-        extras: exists ? list.filter((s) => s !== item) : [...list, item],
+        extras: exists
+          ? list.filter((e) => e.name !== itemName)
+          : [...list, { name: itemName, price: '' }],
       };
     });
+  };
+
+  const setExtraPrice = (itemName, price) => {
+    setForm((prev) => {
+      const list = normalizeExtras(prev.extras);
+      return {
+        ...prev,
+        extras: list.map((e) => (e.name === itemName ? { ...e, price: rateStr(price) } : e)),
+      };
+    });
+  };
+
+  const addCustomExtra = () => {
+    const name = customExtraName.trim();
+    if (!name) return;
+    setForm((prev) => {
+      const list = normalizeExtras(prev.extras);
+      if (list.some((e) => e.name.toLowerCase() === name.toLowerCase())) {
+        return {
+          ...prev,
+          extras: list.map((e) => (
+            e.name.toLowerCase() === name.toLowerCase()
+              ? { ...e, price: customExtraPrice.trim() || e.price }
+              : e
+          )),
+        };
+      }
+      return {
+        ...prev,
+        extras: [...list, { name, price: customExtraPrice.trim() }],
+      };
+    });
+    setCustomExtraName('');
+    setCustomExtraPrice('');
   };
 
   const handlePhotoUpload = async (e) => {
@@ -613,7 +690,8 @@ export default function ReplyWizard({
 
   const currentStep = c.steps[step] || c.steps[0];
   const formServices = Array.isArray(form.services) ? form.services : [];
-  const formExtras = Array.isArray(form.extras) ? form.extras : [];
+  const formExtras = normalizeExtras(form.extras);
+  const formExtraNames = extraNames(formExtras);
 
   return (
     <div className={`rounded-3xl border border-[#49303d] bg-[#1c131c]/90 ${compact ? 'p-4' : 'p-5 sm:p-6'} space-y-4`}>
@@ -999,39 +1077,104 @@ export default function ReplyWizard({
               {currentStep.extrasHint ? (
                 <p className="text-[10px] text-[#8f7a86] mb-1.5">{currentStep.extrasHint}</p>
               ) : null}
-              <div className="flex flex-wrap gap-1.5">
+              <div className="space-y-1.5">
                 {EXTRAS_OPTIONS.map((item) => {
-                  const active = formExtras.includes(item);
+                  const active = formExtraNames.includes(item);
+                  const row = formExtras.find((e) => e.name === item);
                   return (
-                    <button
+                    <div
                       key={item}
-                      type="button"
-                      onClick={() => toggleExtra(item)}
-                      className={`px-3 py-1.5 rounded-full text-xs font-medium border transition ${
+                      className={`flex items-center gap-2 rounded-xl border px-2 py-1.5 ${
                         active
-                          ? 'bg-[#351e2b] border-[#ed87a5] text-[#fff5f7]'
-                          : 'bg-[#241722] border-[#49303d] text-[#bfb0b9]'
+                          ? 'bg-[#351e2b] border-[#ed87a5]'
+                          : 'bg-[#241722] border-[#49303d]'
                       }`}
                     >
-                      {active ? '✓ ' : ''}{item}
-                    </button>
+                      <button
+                        type="button"
+                        onClick={() => toggleExtra(item)}
+                        className={`flex-1 min-w-0 text-left text-xs font-medium ${
+                          active ? 'text-[#fff5f7]' : 'text-[#bfb0b9]'
+                        }`}
+                      >
+                        {active ? '✓ ' : ''}{item}
+                      </button>
+                      <span className="text-[10px] text-[#8f7d87] shrink-0">{currentStep.extrasPrice || '£'}</span>
+                      <input
+                        type="text"
+                        inputMode="decimal"
+                        disabled={!active}
+                        value={active ? (row?.price || '') : ''}
+                        onChange={(e) => setExtraPrice(item, e.target.value)}
+                        placeholder="e.g. 50"
+                        className="w-[4.5rem] shrink-0 bg-[#1c131c] border border-[#49303d] rounded-lg px-2 py-1 text-xs text-[#fff5f7] focus:outline-none focus:border-[#ed87a5] disabled:opacity-40"
+                      />
+                    </div>
                   );
                 })}
+                {formExtras
+                  .filter((e) => !EXTRAS_OPTIONS.includes(e.name))
+                  .map((row) => (
+                    <div
+                      key={row.name}
+                      className="flex items-center gap-2 rounded-xl border border-[#ed87a5] bg-[#351e2b] px-2 py-1.5"
+                    >
+                      <button
+                        type="button"
+                        onClick={() => toggleExtra(row.name)}
+                        className="flex-1 min-w-0 text-left text-xs font-medium text-[#fff5f7]"
+                      >
+                        ✓ {row.name}
+                      </button>
+                      <span className="text-[10px] text-[#8f7d87] shrink-0">{currentStep.extrasPrice || '£'}</span>
+                      <input
+                        type="text"
+                        inputMode="decimal"
+                        value={row.price || ''}
+                        onChange={(e) => setExtraPrice(row.name, e.target.value)}
+                        placeholder="e.g. 50"
+                        className="w-[4.5rem] shrink-0 bg-[#1c131c] border border-[#49303d] rounded-lg px-2 py-1 text-xs text-[#fff5f7] focus:outline-none focus:border-[#ed87a5]"
+                      />
+                    </div>
+                  ))}
               </div>
-              <input
-                type="text"
-                value={formExtras.filter((x) => !EXTRAS_OPTIONS.includes(x)).join(', ')}
-                onChange={(e) => {
-                  const custom = e.target.value
-                    .split(',')
-                    .map((s) => s.trim())
-                    .filter(Boolean);
-                  const picked = formExtras.filter((x) => EXTRAS_OPTIONS.includes(x));
-                  setForm({ ...form, extras: [...picked, ...custom] });
-                }}
-                placeholder="Custom extras (comma-separated)"
-                className={`${inputClass} mt-2`}
-              />
+              <div className="flex items-center gap-2 mt-2">
+                <input
+                  type="text"
+                  value={customExtraName}
+                  onChange={(e) => setCustomExtraName(e.target.value)}
+                  placeholder={currentStep.extrasCustomName || 'Custom extra name'}
+                  className={`${inputClass} flex-1 min-w-0`}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter') {
+                      e.preventDefault();
+                      addCustomExtra();
+                    }
+                  }}
+                />
+                <span className="text-[10px] text-[#8f7d87] shrink-0">{currentStep.extrasPrice || '£'}</span>
+                <input
+                  type="text"
+                  inputMode="decimal"
+                  value={customExtraPrice}
+                  onChange={(e) => setCustomExtraPrice(e.target.value)}
+                  placeholder={currentStep.extrasCustomPrice || 'Price'}
+                  className="w-[4.5rem] shrink-0 bg-[#1c131c] border border-[#49303d] rounded-xl px-2 py-2 text-xs text-[#fff5f7] focus:outline-none focus:border-[#ed87a5]"
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter') {
+                      e.preventDefault();
+                      addCustomExtra();
+                    }
+                  }}
+                />
+                <button
+                  type="button"
+                  onClick={addCustomExtra}
+                  className="shrink-0 px-2.5 py-2 rounded-xl border border-[#ed87a5] text-[11px] font-semibold text-[#ed87a5]"
+                >
+                  {currentStep.extrasAdd || 'Add'}
+                </button>
+              </div>
             </div>
 
             <div>

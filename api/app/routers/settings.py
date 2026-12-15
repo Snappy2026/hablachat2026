@@ -546,7 +546,20 @@ def build_prompt_from_wizard(data: dict) -> str:
     door = (data.get("door_number") or "").strip() or "Not saved. Never invent a door number."
     arrival = data.get("arrival_note") or "Just buzz when you get to the door."
     services = ", ".join(data.get("services") or []) or "Standard companionship & massage"
-    extras_list = [str(x).strip() for x in (data.get("extras") or []) if str(x).strip()]
+
+    def _format_extra(item):
+        if isinstance(item, dict):
+            name = str(item.get("name") or item.get("label") or item.get("extra") or "").strip()
+            price = str(item.get("price") or item.get("cost") or "").strip()
+        else:
+            name = str(item or "").strip()
+            price = ""
+        if not name:
+            return ""
+        return f"{name} £{price}" if price else name
+
+    extras_bits = [_format_extra(x) for x in (data.get("extras") or [])]
+    extras_list = [x for x in extras_bits if x]
     extras_line = ", ".join(extras_list) if extras_list else ""
     boundaries = data.get("boundaries") or "Respectful clients only."
     style = data.get("style") or "flirty"
@@ -599,7 +612,8 @@ MY DETAILS & RULES:
 - **Facts:** Use only the rates, services, extras, boundaries, hours, and place details written here. Do not invent them. The model can type a different detail herself.
 {f'- {hours_rule}' if hours_rule else ''}
 - **Services Offered:** {services}
-{f'- **Extras I offer (use these when he asks about extras/kinks/add-ons):** {extras_line}' if extras_line else '- **Extras:** None listed in setup — do not invent a priced extras menu; keep it light and say extras are talked in person if needed.'}
+{f'- **Extras I offer (with prices when saved — quote these when he asks extras/kinks/add-ons):** {extras_line}. If a price is listed, give it in one short line (e.g. "Kissing £50 babe"). Do not invent prices for extras not listed.' if extras_line else '- **Extras:** None listed in setup — do not invent a priced extras menu; keep it light and say extras are talked in person if needed.'}
+{'- **Extras pricing:** Prefer the £ amounts saved next to each extra. If an extra has no price saved, say it is confirmed in person — never invent a number.' if extras_line else ''}
 - **Boundaries / Hard Limits (ONLY decline these; extras above are OK unless listed here):** {boundaries}
 {f'- **Personal Knowledge Base (About Me & My Vibe):** {about_me}' if about_me else ''}
 {f'- **Extra Notes:** {extra}' if extra else ''}
