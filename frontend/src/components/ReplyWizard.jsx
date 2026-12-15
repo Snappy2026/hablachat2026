@@ -45,8 +45,10 @@ const WIZARD_COPY = {
         ],
       },
       {
-        title: 'Services & boundaries',
+        title: 'Services, extras & boundaries',
         servicesLabel: 'Tap what you offer',
+        extrasLabel: 'Extras list (tap what you offer as extras)',
+        extrasHint: 'AI uses this list when he asks about extras — only what you save here.',
         boundariesLabel: 'Your boundaries / limits',
         boundaryPresets: ['Protected only', 'No bareback', 'No rush / respectful only', 'Deposit for outcalls'],
       },
@@ -116,8 +118,10 @@ const WIZARD_COPY = {
         ],
       },
       {
-        title: 'Servicios y límites',
+        title: 'Servicios, extras y límites',
         servicesLabel: 'Toca lo que ofreces',
+        extrasLabel: 'Lista de extras (toca lo que ofreces)',
+        extrasHint: 'La IA usa solo esta lista cuando pregunta por extras.',
         boundariesLabel: 'Tus límites',
         boundaryPresets: ['Siempre con protección', 'Sin natural', 'Trato respetuoso', 'Señal para salidas'],
       },
@@ -187,8 +191,10 @@ const WIZARD_COPY = {
         ],
       },
       {
-        title: 'Serviços e limites',
+        title: 'Serviços, extras e limites',
         servicesLabel: 'Toque no que você oferece',
+        extrasLabel: 'Lista de extras (toque o que você oferece)',
+        extrasHint: 'A IA usa só esta lista quando ele pergunta por extras.',
         boundariesLabel: 'Seus limites',
         boundaryPresets: ['Só com proteção', 'Sem natural', 'Sem pressa / só educados', 'Sinal para saída'],
       },
@@ -226,6 +232,18 @@ const WIZARD_COPY = {
 };
 
 const SERVICE_OPTIONS = ['Incall', 'Outcall', 'GFE', 'OWO', 'Couples', 'Massage', 'Overnight', 'Dinner Date'];
+const EXTRAS_OPTIONS = [
+  'Kissing',
+  'Oral',
+  'CIM',
+  'COF',
+  'Anal',
+  'Toys',
+  'Massage extras',
+  'Duo',
+  'Overnight extras',
+  'Fetish (ask in person)',
+];
 
 const EMPTY_FORM = {
   model_name: '',
@@ -240,6 +258,7 @@ const EMPTY_FORM = {
   door_number: '',
   arrival_note: '',
   services: [],
+  extras: [],
   boundaries: '',
   style: '',
   signoff: '',
@@ -291,6 +310,7 @@ export default function ReplyWizard({ modelName = '', onSaved = () => {}, compac
       ...EMPTY_FORM,
       ...wizard,
       services: wizard.services || [],
+      extras: wizard.extras || [],
       photo_urls: wizard.photo_urls || [],
       model_name: name,
     });
@@ -365,6 +385,17 @@ export default function ReplyWizard({ modelName = '', onSaved = () => {}, compac
       return {
         ...prev,
         services: exists ? prev.services.filter((s) => s !== srv) : [...prev.services, srv],
+      };
+    });
+  };
+
+  const toggleExtra = (item) => {
+    setForm((prev) => {
+      const list = prev.extras || [];
+      const exists = list.includes(item);
+      return {
+        ...prev,
+        extras: exists ? list.filter((s) => s !== item) : [...list, item],
       };
     });
   };
@@ -745,7 +776,7 @@ export default function ReplyWizard({ modelName = '', onSaved = () => {}, compac
           </div>
         )}
 
-        {/* Step 3: Services & Boundaries */}
+        {/* Step 3: Services, Extras & Boundaries */}
         {step === 2 && (
           <div className="space-y-3">
             <div>
@@ -769,6 +800,46 @@ export default function ReplyWizard({ modelName = '', onSaved = () => {}, compac
                   );
                 })}
               </div>
+            </div>
+
+            <div>
+              <label className="block text-[11px] text-[#bfb0b9] mb-1.5">{currentStep.extrasLabel}</label>
+              {currentStep.extrasHint ? (
+                <p className="text-[10px] text-[#8f7a86] mb-1.5">{currentStep.extrasHint}</p>
+              ) : null}
+              <div className="flex flex-wrap gap-1.5">
+                {EXTRAS_OPTIONS.map((item) => {
+                  const active = (form.extras || []).includes(item);
+                  return (
+                    <button
+                      key={item}
+                      type="button"
+                      onClick={() => toggleExtra(item)}
+                      className={`px-3 py-1.5 rounded-full text-xs font-medium border transition ${
+                        active
+                          ? 'bg-[#351e2b] border-[#ed87a5] text-[#fff5f7]'
+                          : 'bg-[#241722] border-[#49303d] text-[#bfb0b9]'
+                      }`}
+                    >
+                      {active ? '✓ ' : ''}{item}
+                    </button>
+                  );
+                })}
+              </div>
+              <input
+                type="text"
+                value={(form.extras || []).filter((x) => !EXTRAS_OPTIONS.includes(x)).join(', ')}
+                onChange={(e) => {
+                  const custom = e.target.value
+                    .split(',')
+                    .map((s) => s.trim())
+                    .filter(Boolean);
+                  const picked = (form.extras || []).filter((x) => EXTRAS_OPTIONS.includes(x));
+                  setForm({ ...form, extras: [...picked, ...custom] });
+                }}
+                placeholder="Custom extras (comma-separated)"
+                className={`${inputClass} mt-2`}
+              />
             </div>
 
             <div>

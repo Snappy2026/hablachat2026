@@ -502,6 +502,7 @@ DEFAULT_WIZARD_DATA = {
     "door_number": "Door 5",
     "arrival_note": "Message me when you are in the street and buzz when you get to the door.",
     "services": ["Incall", "GFE", "Massage"],
+    "extras": [],
     "boundaries": "Protected only, respectful clients only.",
     "style": "flirty",
     "signoff": "thanks babe x",
@@ -540,11 +541,15 @@ def build_prompt_from_wizard(data: dict) -> str:
     door = (data.get("door_number") or "").strip() or "Not saved. Never invent a door number."
     arrival = data.get("arrival_note") or "Just buzz when you get to the door."
     services = ", ".join(data.get("services") or []) or "Standard companionship & massage"
+    extras_list = [str(x).strip() for x in (data.get("extras") or []) if str(x).strip()]
+    extras_line = ", ".join(extras_list) if extras_list else ""
     boundaries = data.get("boundaries") or "Respectful clients only."
     style = data.get("style") or "flirty"
     signoff = data.get("signoff") or "thanks babe x"
     about_me = (data.get("about_me") or "").strip()
     extra = data.get("extra_notes") or ""
+    work_start = (data.get("work_start") or "").strip()
+    work_finish = (data.get("work_finish") or "").strip()
 
     style_desc = {
         "flirty": "Warm, casual, flirty, direct text message style. Use 'Hi babe', 'hiya babe'.",
@@ -583,12 +588,14 @@ MY DETAILS & RULES:
 - **Location you may send (exact postcode and street name only):** {location_line}. Do not add a building number, another street, or the door.
 - **Door number (MODEL ONLY — never you):** {door}. {arrival}
 - **Client-led chat:** Let him ask the questions and show what he wants. Answer his last message. Do not stack booking questions. Never repeat "Hi babe" after the first reply of a thread.
-- **Morning / hi / you working:** Greet back and ask how he is. Never list start–finish clocks. Never ask "what time works" on a plain morning/hi. Only state saved hours if he asks when you open/start/finish/close.
+- **Morning / hi / you working:** Greet back and ask how he is. Never list start–finish clocks. Never ask "what time works" on a plain morning/hi.
+- **Hours (HARD):** When he asks open/start/finish/close/hours, use ONLY the saved window{f' ({work_start}–{work_finish})' if work_start and work_finish else ''}. Never invent other clocks (no 7:28am, no random pm windows).
 - **Meeting order:** If he asks "available now", reply you are available and ask how long until he gets to the saved postcode/street. Do not ask "what time works" when he already said now. For a later booking (when he asks to book / names a day), ask what time. Once a time is agreed, send the saved place if not already sent, then tell him to message when he is in the street. Never resend the postcode after he has it. Never send the door — if he is outside/going up, say "One moment babe x" and wait for the model. Keep replies short; never repeat the same question or line.
-- **Facts:** Use only the rates, services, boundaries, hours, and place details written here. Do not invent them. The model can type a different detail herself.
+- **Facts:** Use only the rates, services, extras, boundaries, hours, and place details written here. Do not invent them. The model can type a different detail herself.
 {f'- {hours_rule}' if hours_rule else ''}
 - **Services Offered:** {services}
-- **Boundaries / Hard Limits (ONLY decline these; all other extras/kinks are OK by default):** {boundaries}
+{f'- **Extras I offer (use these when he asks about extras/kinks/add-ons):** {extras_line}' if extras_line else '- **Extras:** None listed in setup — do not invent a priced extras menu; keep it light and say extras are talked in person if needed.'}
+- **Boundaries / Hard Limits (ONLY decline these; extras above are OK unless listed here):** {boundaries}
 {f'- **Personal Knowledge Base (About Me & My Vibe):** {about_me}' if about_me else ''}
 {f'- **Extra Notes:** {extra}' if extra else ''}
 

@@ -276,7 +276,11 @@ class ClaudeEngine:
                 extra_directives.append(
                     "AVAILABLE NOW: You already asked how long until he arrives. Do not ask ETA or time again — just acknowledge and move the chat forward."
                 )
-        extra_directives.append("FACTS: Rates, services, boundaries, and place details come only from settings and the knowledge in this prompt. Do not make up a price, service, street, or number. The model can override those details by typing the message herself. You cannot.")
+        extra_directives.append(
+            "FACTS: Rates, services, extras, boundaries, hours, and place details come only from settings and this prompt. "
+            "When stating hours, use ONLY the saved work_start/work_finish clocks — never invent times. "
+            "When he asks about extras, use ONLY the extras list from setup. Do not invent a priced extras menu."
+        )
         if asked_time or asked_eta or winding_down:
             if saved and not location_sent:
                 extra_directives.append(
@@ -477,8 +481,13 @@ class ClaudeEngine:
             work_finish=work_finish,
             saved_location=saved_location,
         )
-        from app.work_hours import asked_for_hours
-        if volunteered_hours(result.reply_text) and not asked_for_hours(message_body):
+        from app.work_hours import asked_for_hours, hours_answer
+        if asked_for_hours(message_body) and (work_start or "").strip() and (work_finish or "").strip():
+            # Always answer hours from setup — never trust model-invented clocks.
+            result.reply_text = hours_answer(work_start, work_finish)
+            result.intent = "general_faq"
+            result.extracted_booking = None
+        elif volunteered_hours(result.reply_text) and not asked_for_hours(message_body):
             # Model sometimes invents clocks (e.g. 7:28am–9:28pm) — never allow unless he asked hours.
             result.reply_text = soft_opener_reply(message_body) if is_soft_opener(message_body) else (
                 "Hey babe, I'm around today — what did you have in mind? x"
